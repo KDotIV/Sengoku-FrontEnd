@@ -1,0 +1,57 @@
+<section class="subscription" aria-labelledby="connection-title">
+  <div class="heading"><h2 id="connection-title">Your Discord subscription</h2>
+    <button type="button" (click)="refresh()" [disabled]="!!busy">Refresh status</button>
+  </div>
+  @if (error) { <p class="error" role="alert">{{ error }}</p> }
+  @if (message) { <p class="notice" role="status">{{ message }}</p> }
+  @if (busy === 'refresh') { <p role="status">Checking the saved subscription…</p> }
+  @if (!unavailable) {
+    <div class="states"><span>{{ current.connectionStatus === 'AwaitingDiscord' ? 'Awaiting Discord' : current.connectionStatus }}</span><span>{{ current.enabled ? 'Delivery enabled' : 'Delivery paused' }}</span></div>
+    @if (current.discordChannelId) { <p class="destination">Server ID: {{ current.discordGuildId }} · Channel ID: {{ current.discordChannelId }}</p> }
+    @if (!current.enabled) { <p class="warning">Delivery is paused or this feed is disabled. Review its status before reconnecting.</p> }
+    @if (ambiguous) { <p class="warning">A previous delivery has an unknown outcome and may already be in Discord. Check the channel before reconnecting.</p> }
+    @if (options.discordWebhookConnectionAvailable) {
+      <form (ngSubmit)="connectWebhook()">
+        <h3>{{ current.connectionStatus === 'Connected' ? 'Replace or reconnect a webhook' : 'Connect a Discord webhook' }}</h3>
+        <p>In your Discord server, create an incoming channel webhook and copy its URL here. Keep the URL private.</p>
+        <label for="feed-webhook">Discord webhook URL</label>
+        <input id="feed-webhook" type="password" name="webhookUrl" [(ngModel)]="webhookUrl" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…" [disabled]="!canWrite" />
+        <p class="muted">The URL is cleared after every attempt. Connecting sends an acknowledgement to your channel.</p>
+        <button class="primary" type="submit" [disabled]="!canWrite || !webhookUrl.trim()">{{ busy === 'webhook' ? 'Connecting…' : current.connectionStatus === 'Connected' ? 'Reconnect webhook' : 'Connect webhook' }}</button>
+      </form>
+    } @else { <p class="warning">Webhook connections are currently unavailable.</p> }
+    @if (options.discordConnectionAvailable) {
+      <div class="oauth"><p>Alternatively, authorize a channel through Discord.</p>
+        <button type="button" (click)="connectOAuth()" [disabled]="!canWrite">Connect through Discord</button>
+        @if (busy === 'oauth') { <button type="button" (click)="cancelOAuth()">Cancel Discord setup</button> }
+      </div>
+    }
+    <div class="history">
+      <div class="heading"><h3>Delivery history</h3><button type="button" (click)="loadHistory()" [disabled]="historyLoading || !!busy">Refresh history</button></div>
+      <p>Confirmed event digests are sent at least <strong>five hours apart</strong>. Connecting or reconnecting does not reset this cooldown.</p>
+      <p class="muted">A saved connection does not guarantee delivery. New events may take time to arrive.</p>
+      @if (lastSent; as sent) { <p>Last confirmed send: {{ sent | date:'medium' }}</p> }
+      @if (current.nextRunAtUtc) { <p class="muted">Next scheduled check: {{ utc(current.nextRunAtUtc) | date:'medium' }}. This is not a promised send time.</p> }
+      @if (historyLoading) { <p role="status">Loading delivery history…</p> }
+      @if (historyError) { <p class="error" role="alert">{{ historyError }}</p> }
+      @if (!historyLoading && !historyError) {
+        <ol aria-label="Recent deliveries">
+          @for (delivery of history; track delivery.id) {
+            <li><div class="heading"><strong>{{ delivery.status }}</strong><time>{{ utc(delivery.scheduledFor) | date:'medium' }}</time></div>
+              <p>{{ statusDetail(delivery.status) }}</p>
+              <small>Attempts: {{ delivery.attempts }}@if (delivery.completedAt) { · Completed: {{ utc(delivery.completedAt) | date:'medium' }} }</small>
+            </li>
+          } @empty { <li>No deliveries yet. A connection acknowledgement is not an event digest.</li> }
+        </ol>
+      }
+      <p class="muted">Latest 50 deliveries. All times are in your timezone.</p>
+    </div>
+    <div class="remove">
+      @if (confirmUnsubscribe) {
+        <p>Unsubscribe from {{ current.name }}? This stops your subscription and leaves the shared feed and remote webhook unchanged.</p>
+        <button type="button" (click)="unsubscribe()" [disabled]="!canWrite">{{ busy === 'unsubscribe' ? 'Unsubscribing…' : 'Confirm unsubscribe' }}</button>
+        <button type="button" (click)="confirmUnsubscribe = false" [disabled]="!!busy">Keep subscription</button>
+      } @else { <button type="button" (click)="confirmUnsubscribe = true" [disabled]="!canWrite">Unsubscribe</button> }
+    </div>
+  }
+</section>

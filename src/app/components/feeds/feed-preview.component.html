@@ -1,0 +1,28 @@
+<section class="preview" aria-labelledby="preview-title">
+  <div class="heading"><h2 id="preview-title">Upcoming events</h2><button type="button" (click)="refresh()" [disabled]="loading">Refresh preview</button></div>
+  <p class="muted">Bracket times are shown in your timezone and can change. Announced majors may appear beyond the look-ahead window.</p>
+  @if (loading) { <p role="status">Finding matching events…</p> }
+  @if (error) { <p role="alert" class="error">{{ error }}</p> }
+  @if (preview; as result) {
+    <p class="muted">{{ result.events.length }} matching {{ result.events.length === 1 ? 'edition' : 'editions' }} · Updated {{ utc(result.generatedAtUtc) | date:'short' }}</p>
+    @for (group of groups; track group.id) {
+      <section class="game" [attr.aria-label]="group.name">
+        @if (header(group.id); as image) { <img class="game-header" [src]="image" alt="" (error)="failedImages.add(group.id)" /> }
+        <h3>{{ group.name }}</h3>
+        @for (item of group.events; track item.event.editionId) {
+          <article>
+            <h4>{{ item.event.name }}</h4><p class="muted">{{ location(item.event) }}</p>
+            @for (bracket of item.brackets; track $index) {
+              <div class="bracket">
+                <time>{{ bracketTime(item.event, bracket) | date:'medium' }}</time>
+                <span>current entrants: {{ bracket.entrants ?? '?' }}</span>
+                @if (signup(bracket.urlSlug || item.event.urlSlug); as link) { <a [href]="link" target="_blank" rel="noopener noreferrer">{{ item.brackets.length > 1 ? 'View bracket ' + ($index + 1) : 'Register' }}</a> }
+              </div>
+            }
+          </article>
+        }
+      </section>
+    } @empty { <p>No upcoming brackets match this feed right now.</p> }
+    @if (result.hasMore) { <p class="more">More editions match this feed. This preview shows up to {{ feed.filter.maxEvents }} parent editions.</p> }
+  }
+</section>

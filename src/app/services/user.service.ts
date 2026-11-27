@@ -7,7 +7,7 @@ import { normalizeUserSlug } from '../shared/startgg-url';
 
 export interface CreateUserRequest { userName: string; email: string; password: string; }
 export interface RegistrationResult { userId: number; playerId: number; response: string; }
-export interface AccountIdentity { userId: number; playerId: number; userName: string; }
+export interface AccountIdentity { userId: number; playerId: number; userName: string; isAdmin: boolean; }
 export interface VerifiedStartggLink {
   userId: number; playerId: number; startggUserId: number; startggPlayerId: number; slug: string; verifiedAt: string;
 }
@@ -44,10 +44,10 @@ export class UserService {
       tap(account => { if (epoch === this.epoch) this.setAccount(account); }),
       catchError(error => {
         if (error instanceof HttpErrorResponse && error.status === 401) {
-          this.clearSession();
+          if (epoch === this.epoch) this.clearSession();
           return of(null);
         }
-        this.sessionError.set('Your sign-in status could not be checked. Please try again.');
+        if (epoch === this.epoch) this.sessionError.set('Your sign-in status could not be checked. Please try again.');
         return throwError(() => error);
       }),
       finalize(() => this.ready.set(true))
@@ -56,7 +56,8 @@ export class UserService {
 
   private setAccount(account: AccountIdentity): void {
     const previous = this.account();
-    if (previous?.userId !== account.userId || previous?.playerId !== account.playerId) {
+    if (previous?.userId !== account.userId || previous?.playerId !== account.playerId || previous?.isAdmin !== account.isAdmin) {
+      this.epoch++;
       this.csrfRequest = undefined;
       this.startgg.set(null);
     }
@@ -72,38 +73,62 @@ export class UserService {
   }
 
   private csrf(): Observable<string> {
+    const epoch = this.epoch;
     return this.csrfRequest ??= this.http.get<{ requestToken: string }>(`${this.url}/user/Csrf`, { withCredentials: true }).pipe(
       map(result => {
         if (!result.requestToken) throw new Error('Unable to prepare this request. Please try again.');
         return result.requestToken;
       }),
-      catchError(error => { this.csrfRequest = undefined; return throwError(() => error); }),
+      catchError(error => { if (epoch === this.epoch) this.csrfRequest = undefined; return throwError(() => error); }),
       shareReplay({ bufferSize: 1, refCount: true })
     );
   }
 
   // Only explicit user actions call this. Never replay a mutation after a network/CSRF failure.
   protectedPost<T>(path: string, body: unknown): Observable<T> {
-    return defer(() => this.csrf()).pipe(
-      tap(() => { if (path === '/user/Startgg/Authorize') startggDebug('CSRF ready; sending authorization POST'); }),
-      switchMap(token => this.http.post<T>(`${this.url}${path}`, body, {
-        withCredentials: true, headers: { 'X-CSRF-TOKEN': token }
-      })),
-      catchError(error => {
-        if (error instanceof HttpErrorResponse && error.status === 401) this.clearSession();
-        if (error instanceof HttpErrorResponse && error.status === 400) this.csrfRequest = undefined;
-        return throwError(() => error);
-      })
-    );
+    return this.protectedMutation('POST', path, body);
+  }
+
+  protectedPut<T>(path: string, body: unknown): Observable<T> {
+    return this.protectedMutation('PUT', path, body);
+  }
+
+  protectedDelete<T = void>(path: string): Observable<T> {
+    return this.protectedMutation('DELETE', path);
+  }
+
+  private protectedMutation<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Observable<T> {
+    return defer(() => {
+      const epoch = this.epoch;
+      return this.csrf().pipe(
+        switchMap(token => {
+          if (epoch !== this.epoch) return throwError(() => new Error('Your account changed. Review the request before trying again.'));
+          if (path === '/user/Startgg/Authorize') startggDebug('CSRF ready; sending authorization POST');
+          return this.http.request<T>(method, `${this.url}${path}`, {
+            body, withCredentials: true, headers: { 'X-CSRF-TOKEN': token }
+          });
+        }),
+        catchError(error => {
+          if (epoch === this.epoch && error instanceof HttpErrorResponse) {
+            if (error.status === 401) this.clearSession();
+            if (error.status === 400) this.csrfRequest = undefined;
+          }
+          return throwError(() => error);
+        })
+      );
+    });
   }
 
   authenticatedGet<T>(path: string): Observable<T> {
-    return this.http.get<T>(`${this.url}${path}`, { withCredentials: true }).pipe(
-      catchError(error => {
-        if (error instanceof HttpErrorResponse && error.status === 401) this.clearSession();
-        return throwError(() => error);
-      })
-    );
+    return defer(() => {
+      const epoch = this.epoch;
+      return this.http.get<T>(`${this.url}${path}`, { withCredentials: true }).pipe(
+        catchError(error => {
+          if (epoch === this.epoch && error instanceof HttpErrorResponse && error.status === 401) this.clearSession();
+          return throwError(() => error);
+        })
+      );
+    });
   }
 
   createNewUser(request: CreateUserRequest): Observable<RegistrationResult> {

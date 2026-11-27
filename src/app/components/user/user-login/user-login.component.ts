@@ -34,10 +34,10 @@ export class UserLoginComponent {
     ).subscribe({
       next: () => {
         const requested = this.route.snapshot.queryParamMap.get('returnTo');
-        const destination = requested && ['/bracket-runner', '/user-register', '/account'].includes(requested) ? requested : '/';
+        const destination = requested && ['/bracket-runner', '/user-register', '/account', '/feeds'].includes(requested) ? requested : '/';
         void this.router.navigateByUrl(destination);
       },
-      error: error => this.error = apiErrorMessage(error, 'Unable to sign in. Check your email and password and try again.')
+      error: error => this.error = apiErrorMessage(error, 'Unable to sign in. Check your email and password and try again.', 'sign-in')
     });
   }
 }

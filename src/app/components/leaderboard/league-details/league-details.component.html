@@ -10,7 +10,6 @@
       @if (league?.isActive) {
         <td><a (click)="navigateToRegister()">Register</a></td>
       }
-      <td><a (click)="openSubscribeOverlay(league?.leagueId)">Subscribe to Feed</a></td>
       <button (click)="goBack()">Back to Leagues</button>
     </div>
     <!-- No Events Found Message -->
@@ -73,7 +72,4 @@
       </tbody>
     </table>
   </div>
-  @if (selectedFeed) {
-    <app-feeds-subscribe-overlay [feedData]="selectedFeed" (back)="clearSelection()"></app-feeds-subscribe-overlay>
-  }
 </div>

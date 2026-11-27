@@ -1,1 +1,93 @@
-<p>feeds works!</p>
+<section class="feeds" aria-labelledby="feeds-title">
+  <header class="intro">
+    <p class="eyebrow">Your next bracket starts here</p><h1 id="feeds-title">Event Feeds</h1>
+    <p>Follow the games and regions you care about. Send upcoming events straight to your Discord channel.</p>
+  </header>
+  @if (!users.ready()) { <p role="status">Checking your session…</p> }
+  @else if (!users.account()) {
+    <div class="panel"><h2>Keep your community in the loop</h2><p>Sign in to browse curated feeds and manage your subscriptions.</p>
+      <a routerLink="/user-login" [queryParams]="{returnTo: '/feeds'}">Sign in to Event Feeds</a>
+    </div>
+  } @else {
+    <div class="toolbar" aria-label="Feed views">
+      <button type="button" [attr.aria-pressed]="view === 'catalogue'" (click)="view = 'catalogue'">Catalogue</button>
+      <button type="button" [attr.aria-pressed]="view === 'subscriptions'" (click)="view = 'subscriptions'">My Subscriptions ({{ subscriptions.length }})</button>
+      <button type="button" (click)="reload()" [disabled]="loading || subscribing">Reload feeds</button>
+    </div>
+    @if (loading) { <p role="status">Loading feeds…</p> }
+    @if (error) { <p role="alert" class="error">{{ error }}</p> }
+    @if (notice) { <p role="status" class="notice">{{ notice }}</p> }
+    @if (options; as catalogue) {
+      @if (!catalogue.deliveryEnabled) { <p class="warning">Feed delivery is currently unavailable. You can still browse and manage your subscriptions.</p> }
+      <div class="filters">
+        <label>Find a feed<input type="search" [(ngModel)]="query" placeholder="Search by name" /></label>
+        <label>Game<select [(ngModel)]="gameId"><option value="">All games</option>
+          @for (game of catalogue.games; track game.id) { <option [value]="game.id">{{ game.name }}</option> }
+        </select></label>
+      </div>
+      <div class="workspace">
+        <section class="feed-list" [attr.aria-label]="view === 'catalogue' ? 'Feed catalogue' : 'My subscriptions'">
+          <h2>{{ view === 'catalogue' ? 'Curated feeds' : 'My Subscriptions' }}</h2>
+          @if (view === 'catalogue') {
+            @for (feed of visibleDefinitions; track feed.id) {
+              <button type="button" class="feed-card" [class.selected]="selected?.id === feed.id" [disabled]="subscribing" (click)="select(feed)">
+                <strong>{{ feed.name }}</strong><span>{{ gameNames(feed.filter.gameIds) }}</span><span>{{ regions(feed) }}</span>
+                <small>{{ feed.enabled ? 'Preview & subscribe' : 'Disabled feed' }}</small>
+              </button>
+            } @empty { <p>{{ definitions.length ? 'No feeds match your search.' : 'No curated feeds are available yet. Check back soon.' }}</p> }
+          } @else {
+            @for (sub of visibleSubscriptions; track sub.id) {
+              <button type="button" class="feed-card" [class.selected]="selected?.id === sub.feedId" [disabled]="subscribing" (click)="selectSubscription(sub)">
+                <strong>{{ sub.name }}</strong><span>{{ gameNames(sub.filter.gameIds) }}</span>
+                <small>Discord · {{ sub.connectionStatus === 'Connected' ? 'Connected' : 'Connection needed' }} · {{ sub.enabled ? 'Enabled' : 'Paused' }}</small>
+              </button>
+            } @empty { <p>{{ subscriptions.length ? 'No subscriptions match your search.' : 'No subscriptions yet. Choose a feed from the catalogue to get started.' }}</p> }
+          }
+        </section>
+        <div class="detail">
+          @if (selected; as feed) {
+            <section class="panel" aria-label="Selected feed">
+              <p class="eyebrow">Curated event feed</p><h2>{{ feed.name }}</h2>
+              <p>{{ gameNames(feed.filter.gameIds) }}</p><p>{{ regions(feed) }} · {{ feed.filter.attendance === 'Both' ? 'Online & in person' : feed.filter.attendance === 'Online' ? 'Online' : 'In person' }}</p>
+              <p class="muted">{{ schedule(feed.schedule) }} · Up to {{ feed.filter.maxEvents }} editions · {{ feed.filter.lookAheadDays }}-day look-ahead</p>
+              <p class="muted">{{ feed.filter.registrationOpenOnly ? 'Open registration only' : 'All registration windows' }} · Minimum entrants: {{ feed.filter.minimumEntrants }}</p>
+              <h3>Choose a destination</h3>
+              <div class="channels" role="group" aria-label="Delivery channel">
+                @for (item of channels; track item.id) {
+                  <button type="button" [attr.aria-pressed]="channel === item.id" (click)="channel = item.id">
+                    <strong>{{ item.name }}</strong><small>{{ item.planned ? 'Planned' : 'Recommended' }}</small><span>{{ item.description }}</span>
+                  </button>
+                }
+              </div>
+              @if (channel !== 'discord') {
+                <div class="planned" role="status">
+                  <h3>{{ channel === 'email' ? 'Email with an Excel attachment' : channel === 'twitter' ? 'Twitter / X updates' : 'Instagram updates' }}</h3>
+                  <p>This delivery option is planned and cannot send updates yet. Use Discord to subscribe now.</p>
+                  @if (channel === 'email') {
+                    <label>Recipient email<input type="email" disabled placeholder="you@example.com" /></label>
+                    <p>Planned format: an email message with an Excel (.xlsx) sheet of upcoming events, game brackets, dates, entrants, and registration links.</p>
+                    <button type="button" disabled>Set up email delivery — unavailable</button>
+                  } @else { <button type="button" disabled>Connect account — unavailable</button> }
+                </div>
+              } @else if (!currentSubscription) {
+                <p>Subscribe, then paste a Discord channel webhook. No Start.gg connection is needed.</p>
+                @if (!feed.enabled) { <p class="warning">This feed is disabled and cannot accept new subscriptions.</p> }
+                @if (!discordAvailable) { <p class="warning">Discord connections are unavailable. Reload feeds to check again.</p> }
+                <button class="primary" type="button" (click)="subscribe()" [disabled]="!feed.enabled || !discordAvailable || subscribing || recoveryRequired || loading">{{ subscribing ? 'Checking subscription…' : 'Subscribe with Discord' }}</button>
+                @if (actionError) { <p role="alert" class="error">{{ actionError }}</p> }
+              }
+            </section>
+            @if (currentSubscription; as subscription) {
+              @for (item of [subscription]; track item.id) {
+                <app-feed-subscription [subscription]="item" [options]="catalogue" (updated)="updateSubscription($event)" (removed)="removed($event)" />
+              }
+            }
+            <app-feed-preview [feed]="feed" [options]="catalogue" />
+          } @else {
+            <section class="panel empty"><h2>Pick your next event feed</h2><p>Select a feed to preview upcoming brackets and set up delivery.</p><p class="muted">Discord webhooks are the quickest way to get started.</p></section>
+          }
+        </div>
+      </div>
+    }
+  }
+</section>

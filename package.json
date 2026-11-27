@@ -6,7 +6,12 @@
     "start": "npx http-server ./dist/sengoku-frontend-web/browser -p 8080",
     "build": "ng build",
     "test": "ng test",
-    "dev:https": "ng serve --ssl --host localhost --port 4200"
+    "test:unit": "ng test --watch=false --browsers=ChromeHeadless",
+    "test:e2e:local": "playwright test --config=playwright.local.config.ts",
+    "dev:https": "ng serve --configuration development"
+  },
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "private": true,
   "dependencies": {
@@ -27,6 +32,7 @@
     "@angular-devkit/build-angular": "^22.0.2",
     "@angular/cli": "^22.0.2",
     "@angular/compiler-cli": "^22.0.1",
+    "@playwright/test": "^1.65.1",
     "@types/jasmine": "~5.1.0",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "~5.2.0",

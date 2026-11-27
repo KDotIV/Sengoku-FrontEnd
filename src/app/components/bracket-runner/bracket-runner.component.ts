@@ -129,7 +129,7 @@ export class BracketRunnerComponent {
     this.importing = true;
     this.requests.add(this.runner.onboard(url).pipe(finalize(() => this.importing = false)).subscribe({
       next: result => this.handleResult(result),
-      error: error => this.importError = apiErrorMessage(error, 'Import could not be confirmed. Refresh your paths before submitting again.')
+      error: error => this.importError = apiErrorMessage(error, 'Import could not be confirmed. Refresh your paths before submitting again.', 'bracket-import')
     }));
   }
 
@@ -195,7 +195,7 @@ export class BracketRunnerComponent {
       this.runner.clearOperation();
       this.importError = 'This import is not available to your account. Refresh your paths before starting another import.';
     } else {
-      this.importError = apiErrorMessage(error, 'Unable to check this import. Try again without submitting a new bracket.');
+      this.importError = apiErrorMessage(error, 'Unable to check this import. Try again without submitting a new bracket.', 'bracket-import');
     }
   }
 }

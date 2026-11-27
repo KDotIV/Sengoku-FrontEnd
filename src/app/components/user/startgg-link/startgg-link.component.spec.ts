@@ -9,7 +9,7 @@ describe('Start.gg consent window', () => {
   const link = { userId: 1, playerId: 99, startggUserId: 8, startggPlayerId: 9, slug: 'user/oni', verifiedAt: '2026-10-09' };
   function setup() {
     const users = {
-      account: signal({ userId: 1, playerId: 42, userName: 'Oni' }),
+      account: signal({ userId: 1, playerId: 42, userName: 'Oni', isAdmin: false }),
       startgg: signal<StartggLinkStatus | null>({ enabled: true, link: null }),
       loadStartggLink: jasmine.createSpy().and.returnValue(of({ enabled: true, link: null })),
       authorizeStartgg: jasmine.createSpy().and.returnValue(of({ authorizationUrl: 'https://start.gg/oauth/authorize?state=server-owned' })),
