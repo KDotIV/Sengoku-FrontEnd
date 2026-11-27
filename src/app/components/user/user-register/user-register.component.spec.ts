@@ -15,7 +15,7 @@ describe('Two-step registration', () => {
       account: signal<AccountIdentity | null>(null), ready: signal(true), startgg: signal<StartggLinkStatus | null>(null),
       createNewUser: jasmine.createSpy().and.returnValue(of({ userId: 1, playerId: 42, response: 'Created' })),
       login: jasmine.createSpy().and.callFake(() => {
-        const account = { userId: 1, playerId: 42, userName: 'Oni_Shogi' };
+        const account = { userId: 1, playerId: 42, userName: 'Oni_Shogi', isAdmin: false };
         users.account.set(account); return of(account);
       }),
       loadStartggLink: jasmine.createSpy().and.returnValue(of({ enabled: false, link: null }))

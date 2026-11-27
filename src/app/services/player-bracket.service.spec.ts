@@ -7,7 +7,7 @@ import { environment } from '../../environments/environment-api';
 
 const operationId = '11111111-2222-3333-4444-555555555555';
 const bracket = 'https://start.gg/tournament/test/event/singles/brackets/123/456';
-const owner = { userId: 1, playerId: 42, userName: 'Oni_Shogi' };
+const owner = { userId: 1, playerId: 42, userName: 'Oni_Shogi', isAdmin: false };
 
 describe('PlayerBracketService', () => {
   let runner: PlayerBracketService;

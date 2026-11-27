@@ -20,6 +20,7 @@ export const routes: Routes = [
     ]
   },
   { path: 'tournament-finder', component: TournamentFinderComponent },
+  { path: 'feeds', loadComponent: () => import('./components/feeds/feeds.component').then(m => m.FeedsComponent) },
   { path: 'bracket-runner', component: BracketRunnerComponent },
   { path: 'co-op', component: CoOpComponent },
   { path: 'account', component: UserComponent },

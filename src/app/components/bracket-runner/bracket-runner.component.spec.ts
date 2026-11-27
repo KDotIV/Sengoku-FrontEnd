@@ -18,7 +18,7 @@ const path: BracketVictoryPathData = {
 };
 
 describe('BracketRunner states', () => {
-  const account = { userId: 1, playerId: 42, userName: 'Oni_Shogi' };
+  const account = { userId: 1, playerId: 42, userName: 'Oni_Shogi', isAdmin: false };
   let fixture: ComponentFixture<BracketRunnerComponent>;
   let users: { account: ReturnType<typeof signal<AccountIdentity | null>>; ready: ReturnType<typeof signal<boolean>>; startgg: ReturnType<typeof signal<StartggLinkStatus | null>>; loadStartggLink: jasmine.Spy };
   let runner: Omit<jasmine.SpyObj<PlayerBracketService>, 'operation'> & { operation: ReturnType<typeof signal<RunnerOperation | null>> };

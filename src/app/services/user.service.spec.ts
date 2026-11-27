@@ -8,7 +8,7 @@ describe('Account HTTP contracts', () => {
   let users: UserService;
   let http: HttpTestingController;
   const url = environment.apiUrl;
-  const account = { userId: 1, playerId: 42, userName: 'Oni_Shogi' };
+  const account = { userId: 1, playerId: 42, userName: 'Oni_Shogi', isAdmin: false };
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     users = TestBed.inject(UserService); http = TestBed.inject(HttpTestingController);
@@ -108,5 +108,82 @@ describe('Account HTTP contracts', () => {
     http.expectOne(url + '/user/Startgg/Link').flush({ enabled: true, link: { userId: 1 } });
     expect(users.account()).toBeNull();
     expect(users.startgg()).toBeNull();
+  });
+
+  it('shares credentials and CSRF across PUT and bodyless DELETE, including 204 responses', () => {
+    users.protectedPut('/event-feeds/feed', { expectedVersion: 2 }).subscribe();
+    users.protectedDelete('/event-feeds/subscriptions/subscription').subscribe(value => expect(value).toBeNull());
+    csrf('write-token');
+    const put = http.expectOne(url + '/event-feeds/feed');
+    const remove = http.expectOne(url + '/event-feeds/subscriptions/subscription');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ expectedVersion: 2 });
+    expect(remove.request.method).toBe('DELETE');
+    expect(remove.request.body).toBeNull();
+    for (const request of [put, remove]) {
+      expect(request.request.withCredentials).toBeTrue();
+      expect(request.request.headers.get('X-CSRF-TOKEN')).toBe('write-token');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+    }
+  });
+
+  for (const status of [0, 400, 401, 403, 409, 429, 503]) {
+    it(`does not replay PUT/DELETE after ${status}`, () => {
+      users.account.set(account);
+      users.protectedPut('/event-feeds/feed', {}).subscribe({ error: () => {} });
+      csrf('first');
+      const put = http.expectOne(url + '/event-feeds/feed');
+      if (status === 0) put.error(new ProgressEvent('error'));
+      else put.flush(null, { status, statusText: 'Rejected' });
+      http.expectNone(url + '/event-feeds/feed');
+      http.expectNone(url + '/user/Csrf');
+      if (status === 401) expect(users.account()).toBeNull();
+      else expect(users.account()).toEqual(account);
+      users.protectedDelete('/event-feeds/subscriptions/subscription').subscribe({ error: () => {} });
+      if (status === 400 || status === 401) csrf('refreshed');
+      const remove = http.expectOne(url + '/event-feeds/subscriptions/subscription');
+      expect(remove.request.headers.get('X-CSRF-TOKEN')).toBe(status === 400 || status === 401 ? 'refreshed' : 'first');
+      if (status === 0) remove.error(new ProgressEvent('error'));
+      else remove.flush(null, { status, statusText: 'Rejected' });
+      http.expectNone(url + '/event-feeds/subscriptions/subscription');
+    });
+  }
+
+  it('cancels writes waiting for CSRF when the account changes', () => {
+    users.account.set(account);
+    let error = '';
+    users.protectedPut('/event-feeds/feed', {}).subscribe({ error: value => error = value.message });
+    users.clearSession();
+    csrf('stale');
+    http.expectNone(url + '/event-feeds/feed');
+    expect(error).toContain('account changed');
+  });
+
+  it('does not let an old request 401 clear a newly restored account', () => {
+    users.account.set(account);
+    users.authenticatedGet('/event-feeds').subscribe({ error: () => {} });
+    users.protectedPut('/event-feeds/feed', {}).subscribe({ error: () => {} });
+    csrf('old');
+    users.clearSession();
+    users.restoreSession().subscribe();
+    http.expectOne(url + '/user/Session').flush({ ...account, userId: 2, isAdmin: true });
+    http.expectOne(url + '/event-feeds').flush(null, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne(url + '/event-feeds/feed').flush(null, { status: 401, statusText: 'Unauthorized' });
+    expect(users.account()?.userId).toBe(2);
+    expect(users.account()?.isAdmin).toBeTrue();
+  });
+
+  it('refreshes admin roles and invalidates cached CSRF after a role change', () => {
+    users.restoreSession().subscribe();
+    http.expectOne(url + '/user/Session').flush({ ...account, isAdmin: true });
+    users.protectedPut('/event-feeds/feed', {}).subscribe();
+    csrf('admin');
+    http.expectOne(url + '/event-feeds/feed').flush({});
+    users.restoreSession().subscribe();
+    http.expectOne(url + '/user/Session').flush(account);
+    expect(users.account()?.isAdmin).toBeFalse();
+    users.protectedDelete('/event-feeds/subscriptions/subscription').subscribe();
+    csrf('regular');
+    http.expectOne(url + '/event-feeds/subscriptions/subscription').flush(null);
   });
 });

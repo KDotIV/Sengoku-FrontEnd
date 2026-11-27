@@ -1,0 +1,26 @@
+:host{display:block}
+.subscription{padding:24px;border:1px solid #4d617a;background:#090e20e6;margin-bottom:20px;line-height:1.5}
+.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h2{margin:0}
+h3{font-size:1.15rem}
+.states{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
+.states span{padding:5px 12px;border:1px solid #526982;background:#102439}
+.destination{overflow-wrap:anywhere;font-size:.875rem}
+.muted,small,time{color:#b7c5d9;font-size:.875rem}
+form{border-top:1px solid #334158;margin-top:20px}
+label{display:block;margin-bottom:8px}
+input{width:100%;padding:12px;font:inherit;color:#fff;background:#060b19;border:1px solid #65728b}
+.primary{border-color:#81dffa}
+.oauth{padding:12px 0}
+.history,.remove{border-top:1px solid #334158;margin-top:24px;padding-top:16px}
+ol{list-style:none;padding:0}
+li{padding:16px 0;border-bottom:1px solid #334158}
+li p{margin:8px 0}
+.error{color:#ffb5b5}
+.notice{color:#91e5d3}
+.warning{color:#f5d79c}
+button:disabled,input:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid #8ce4ff;outline-offset:4px}
+.remove button+button,.oauth button+button{margin-left:8px}
+@media(max-width:480px){.subscription{padding:16px}
+}

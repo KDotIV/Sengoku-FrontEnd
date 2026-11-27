@@ -69,12 +69,18 @@
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "host": "localhost",
+            "port": 4200,
+            "ssl": true
+          },
           "configurations": {
             "production": {
               "buildTarget": "sengoku-frontend-web:build:production"
             },
             "development": {
-              "buildTarget": "sengoku-frontend-web:build:development"
+              "buildTarget": "sengoku-frontend-web:build:development",
+              "proxyConfig": "proxy.local.json"
             }
           },
           "defaultConfiguration": "development"
