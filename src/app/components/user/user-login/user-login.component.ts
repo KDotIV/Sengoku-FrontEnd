@@ -4,6 +4,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { UserService } from '../../../services/user.service';
+import { accountReturnTo } from '../../../shared/account-return-to';
 import { apiErrorMessage } from '../../../shared/api-error';
 
 @Component({
@@ -19,6 +20,7 @@ export class UserLoginComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  readonly returnTo = accountReturnTo(this.route.snapshot.queryParamMap.get('returnTo'));
   email = '';
   password = '';
   busy = false;
@@ -33,9 +35,7 @@ export class UserLoginComponent {
       takeUntilDestroyed(this.destroyRef), finalize(() => { this.busy = false; this.password = ''; })
     ).subscribe({
       next: () => {
-        const requested = this.route.snapshot.queryParamMap.get('returnTo');
-        const destination = requested && ['/bracket-runner', '/user-register', '/account', '/feeds'].includes(requested) ? requested : '/';
-        void this.router.navigateByUrl(destination);
+        void this.router.navigateByUrl(this.returnTo);
       },
       error: error => this.error = apiErrorMessage(error, 'Unable to sign in. Check your email and password and try again.', 'sign-in')
     });

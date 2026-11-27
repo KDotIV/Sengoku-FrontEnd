@@ -13,6 +13,7 @@ export default defineConfig({
     baseURL: 'https://localhost:4200',
     channel: 'chrome',
     headless: true,
+    actionTimeout: 15_000,
     // Applies only to this local browser context, not the OS or production.
     ignoreHTTPSErrors: true,
     trace: 'off'

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, output, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subscription, exhaustMap, finalize, switchMap, take, takeWhile, timer } from 'rxjs';
+import { EMPTY, Subscription, exhaustMap, finalize, switchMap, takeUntil, takeWhile, timeout, timer } from 'rxjs';
 import { UserService } from '../../../services/user.service';
 import { startggDebug } from '../../../shared/startgg-debug';
 import { apiErrorMessage } from '../../../shared/api-error';
@@ -41,7 +41,7 @@ export class StartggLinkComponent {
     this.error = '';
     this.message = '';
     startggDebug('Checking link availability');
-    this.statusRequest = this.users.loadStartggLink().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading = false))
+    this.statusRequest = this.users.loadStartggLink().pipe(timeout(30_000), takeUntilDestroyed(this.destroyRef), finalize(() => this.loading = false))
       .subscribe({
         next: status => startggDebug(status.enabled ? 'Linking available' : 'Linking unavailable: backend OAuth configuration is incomplete', { enabled: status.enabled, linked: !!status.link }),
         error: error => {
@@ -78,6 +78,7 @@ export class StartggLinkComponent {
     this.message = 'Finish signing in to Start.gg in the new window. You can close it after the confirmation appears.';
     let success = false;
     this.pending = this.users.authorizeStartgg().pipe(
+      timeout(30_000),
       switchMap(result => {
         startggDebug('Authorization response received');
         const url = new URL(result.authorizationUrl);
@@ -87,10 +88,10 @@ export class StartggLinkComponent {
         this.popup.location.href = url.href;
         startggDebug('Consent window navigated to Start.gg; polling for verified link');
         return timer(0, 5000).pipe(
-          exhaustMap(() => this.users.loadStartggLink()),
+          exhaustMap(() => this.users.loadStartggLink().pipe(timeout(30_000))),
           // Check the server one last time even if the consent window just closed.
           takeWhile(status => !status.link && !!this.popup && !this.popup.closed, true),
-          take(121)
+          takeUntil(timer(10 * 60_000))
         );
       }),
       takeUntilDestroyed(this.destroyRef),
@@ -105,7 +106,7 @@ export class StartggLinkComponent {
         startggDebug('Link poll completed', { linked: !!status.link, enabled: status.enabled, popupClosed: !this.popup || this.popup.closed });
         if (!status.link) return;
         success = true;
-        this.users.refreshAfterLink().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        this.users.refreshAfterLink().pipe(timeout(30_000), takeUntilDestroyed(this.destroyRef)).subscribe({
           next: () => { startggDebug('Account refreshed after verified linking'); this.message = 'Your Start.gg account is linked.'; this.linked.emit(); },
           error: error => { startggDebug('Account refresh failed after linking', undefined, error); this.error = apiErrorMessage(error, 'The link was saved, but your account could not be refreshed. Sign in again.'); }
         });

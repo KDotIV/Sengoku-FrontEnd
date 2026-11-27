@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-export type ApiErrorContext = 'general' | 'sign-in' | 'bracket-import' | 'feed' | 'feed-admin' | 'discord-connect';
+export type ApiErrorContext = 'general' | 'sign-in' | 'bracket-import' | 'feed' | 'feed-admin' | 'discord-connect' | 'league-registration';
 
 function publicMessage(value: unknown): string | undefined {
   if (typeof value !== 'string' || !value.trim() || value.length >= 300 ||
@@ -10,6 +10,11 @@ function publicMessage(value: unknown): string | undefined {
 
 export function apiErrorMessage(error: unknown, fallback: string, context: ApiErrorContext = 'general'): string {
   if (error instanceof HttpErrorResponse) {
+    if (context === 'league-registration') {
+      if (error.status === 0 || error.status >= 500) return 'Registration could not be confirmed. Check membership before trying again.';
+      if (error.status === 403) return 'Verify your Start.gg account and refresh your account before joining this league.';
+      if (error.status === 404) return 'This league or the registration service is unavailable. Reload the league before trying again.';
+    }
     const feed = context === 'feed' || context === 'feed-admin' || context === 'discord-connect';
     if (error.status === 0) return feed
       ? 'Unable to confirm the request. Reload the feed or subscription to check its state before trying again.'

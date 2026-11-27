@@ -1,67 +1,54 @@
-<div>
-  <h2>Register for {{ newPlayer.LeagueId }}</h2>
-  <h3>YOU WILL NEED A START.GG ACCOUNT TO PARTICIPATE IN THIS EVENT</h3>
-  <!-- Email -->
-  <div class="newuser-form">
-    <label for="newPlayer.PlayerEmail">Email*</label>
-    <input
-      type="text"
-      id="newPlayer.PlayerEmail"
-      [(ngModel)]="newPlayer.PlayerEmail"
-      placeholder="Enter Email"
-    />
-  </div>
-
-  <!-- Username -->
-  <div class="newPlayer-form">
-    <label for="newPlayer.PlayerName">UserName*</label>
-    <input
-      type="text"
-      id="newPlayer.PlayerName"
-      [(ngModel)]="newPlayer.PlayerName"
-      placeholder="Enter UserName"
-    />
-  </div>
-
-  <!-- Start.gg Linking -->
-  <div class="newPlayer-form">
-    <label>Link Start.gg Profile*</label>
-    <input
-      type="text"
-      id="userLink"
-      [(ngModel)]="userLink"
-      placeholder="Insert the User URL slug"
-    />
-    <button (click)="syncStartggDataToRegisterPlayer(newPlayer.PlayerName, userLink)">
-      Link User Profile
-    </button>
-
-    <h2>You only need the URL part after "https://start.gg/", for example: user/b2a1u9d8</h2>
-  </div>
-
-  <!-- Sync error or success message -->
-  @if (errorMessage) {
-    <div class="error-message">{{ errorMessage }}</div>
-  }
-  @if (syncSuccess) {
-    <div class="success-message">
-      Successfully linked profile. You can now register!
+<section class="league-registration" aria-labelledby="league-registration-title">
+  <a routerLink="/leaderboards">← League catalogue</a>
+  <p class="eyebrow">League registration</p>
+  <h2 id="league-registration-title">{{ league ? 'Join ' + league.leagueName : 'Join a league' }}</h2>
+  @if (leagueLoading) { <p role="status">Loading league…</p> }
+  @if (leagueError) { <p role="alert">{{ leagueError }}</p> }
+  @if (league) {
+    @if (!league.isActive) { <p role="status">This league is not accepting registrations.</p> }
+    <div class="panel">
+      <h3>Preview your Start.gg profile</h3>
+      <p>Optional: look up your gamer tag before joining. A preview does not verify account ownership.</p>
+      <form (ngSubmit)="previewProfile()">
+        <label for="league-profile">Start.gg profile URL or user slug</label>
+        <input id="league-profile" name="profileSlug" [(ngModel)]="profileSlug" (ngModelChange)="clearPreview()" placeholder="user/your-slug" />
+        <button type="submit" [disabled]="previewLoading">{{ previewLoading ? 'Looking up profile…' : 'Preview profile' }}</button>
+      </form>
+      @if (previewError) { <p role="alert">{{ previewError }}</p> }
+      @if (preview; as profile) {
+        <p role="status"><strong>{{ profile.playerName }}</strong> · Profile found</p>
+        @if (!profile.localPlayerId) {
+          <p>This profile does not have a local Sengoku player yet. Create an account or sign in, then verify Start.gg to connect your player.</p>
+        } @else { <p>A local player exists. Verify Start.gg to confirm that this profile belongs to you.</p> }
+      }
+    </div>
+    <div class="panel">
+      <h3>Join with your verified player</h3>
+      @if (!users.ready()) { <p role="status">Checking your session…</p> }
+      @else if (!users.account()) {
+        <p>Your Sengoku account provides the local player used for league membership.</p>
+        <div class="actions">
+          <a routerLink="/user-register" [queryParams]="{returnTo}">Create an account</a>
+          <a routerLink="/user-login" [queryParams]="{returnTo}">Sign in</a>
+        </div>
+      } @else {
+        <p>Signed in as <strong>{{ users.account()?.userName }}</strong>. Verify Start.gg before joining.</p>
+        <app-startgg-link />
+        @if (verified && !profileMatches) {
+          <p role="alert">Your verified Start.gg account differs from the preview. Check the profile you intend to use.</p>
+          <button type="button" (click)="clearPreview()">Use my verified profile</button>
+        }
+        @if (checking) { <p role="status">Checking league membership…</p> }
+        @if (membership?.registered) {
+          <p class="success" role="status">You are registered for {{ league.leagueName }}.</p>
+        } @else {
+          <button type="button" (click)="register()" [disabled]="!canRegister">{{ saving ? 'Joining league…' : 'Join league with my verified player' }}</button>
+        }
+        @if (error) { <p [attr.role]="needsReview ? 'alert' : 'status'">{{ error }}</p> }
+        @if (needsReview) {
+          <button type="button" (click)="checkRegistration()" [disabled]="checking || saving">Check membership</button>
+        }
+      }
     </div>
   }
-
-  <!-- Cancel & Submit Buttons -->
-  <button (click)="goBack()">Cancel</button>
-
-  <!-- Only show the Submit button if syncSuccess is true -->
-  @if (syncSuccess && !regSuccess) {
-    <button
-      (click)="sendNewPlayerRegistration()">
-      Submit
-    </button>
-  }
-
-  <!-- If regSuccess is true, show a success message or hide the form altogether -->
-  <div class="success-message">
-    {{regSuccess ? regSuccess : errorMessage}}
-  </div>
-</div>
+</section>

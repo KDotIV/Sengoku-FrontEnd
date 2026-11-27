@@ -13,6 +13,12 @@ const event = (overrides: Partial<AddressEventResult> = {}): AddressEventResult 
 });
 
 describe('Tournament card game matching', () => {
+  it('distinguishes Tekken 7, Tag Tournament 2 and Tekken 8', () => {
+    expect(getTournamentCardHeader(event({ gameId: 17 })).image).toBe('/assets/game-headers/17.jpg');
+    expect(getTournamentCardHeader(event({ gameId: 4985 })).image).toBe('/assets/game-headers/4985.png');
+    expect(getTournamentCardHeader(event({ eventName: 'TTT2 Singles' })).className).toBe('game-ttt2');
+    expect(getTournamentCardHeader(event({ gameId: 49783, eventName: 'Tekken 7' })).className).toBe('game-t8');
+  });
   it('uses game IDs and explicit game names before a multi-game event description', () => {
     expect(getTournamentCardHeader(event({ gameId: 610, eventName: 'Street Fighter 6 / Third Strike' })).className)
       .toBe('game-third-strike');
@@ -33,7 +39,7 @@ describe('Tournament card game matching', () => {
   it('distinguishes sequels and uses whole-word abbreviations', () => {
     expect(getTournamentCardHeader(event({ eventName: 'Street Fighter III: 3rd Strike' })).className).toBe('game-third-strike');
     expect(getTournamentCardHeader(event({ eventName: 'Super Smash Bros. Melee' })).className).toBe('game-melee');
-    for (const name of ['Street Fighter V', 'Street Fighter III: 2nd Impact', 'Tekken 7', 'KOF XIV', 'MK11', 'SSBUltimateFans weekly']) {
+    for (const name of ['Street Fighter V', 'Street Fighter III: 2nd Impact', 'Tekken 6', 'KOF XIV', 'MK11', 'SSBUltimateFans weekly']) {
       expect(getTournamentCardHeader(event({ eventName: name })).className).toBe('game-default');
     }
   });
@@ -42,7 +48,7 @@ describe('Tournament card game matching', () => {
     expect(getTournamentCardHeader(event(), [114292]).className).toBe('game-avatar');
     expect(getTournamentCardHeader(event(), [107706, 114292]).className).toBe('game-default');
     expect(getTournamentCardHeader(event({ gameId: 999999 }), [114292]).className).toBe('game-default');
-    expect(getTournamentCardHeader(event({ gameName: 'Tekken 7' }), [49783]).className).toBe('game-default');
+    expect(getTournamentCardHeader(event({ gameName: 'Tekken 7' }), [49783]).className).toBe('game-t7');
     expect(getTournamentCardHeader(event({ eventName: 'TOKON / Avatar Legends' })).className).toBe('game-default');
   });
 });

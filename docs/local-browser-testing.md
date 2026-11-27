@@ -58,6 +58,14 @@ By default the browser test owns the frontend server. To test against a delibera
 
 The backend limits account-entry operations to ten per minute. Tests use one worker and no automatic retries. If rerunning after a failed attempt returns 429, allow the rate-limit window to expire before explicitly rerunning. Do not weaken the server limit.
 
+The admin workflow also opens `/feeds/admin`, creates and edits a Daily feed, induces a real version conflict through a concurrent API write, retains and saves the reviewed draft, and deletes the feed. It loads a researched starter, creates a calendar edition, handles another real conflict, preserves a concurrently assigned parent Start.gg ID, reloads the version after saving, and withdraws the edition. Calendar cleanup uses `active: false`; the disposable database server is stopped with the harness (ignored files remain for diagnosis). A shared test fixture leaves a full minute between workflows to respect account-entry limits. Traces remain disabled.
+
+The league workflow starts at `/leaderboards/900021/register` with a profile that has no local player. It previews the profile, creates/signs into an account, returns to the league, verifies Start.gg, and joins using the session's local identity. It deliberately drops a successful write response and recovers through a membership read, checks idempotence, reload/sign-in return destinations, inactive leagues, and another account's isolated membership. The local harness now seeds two synthetic leagues and stubs Start.gg identity/token responses. Only the browser's external consent navigation is intercepted; the actual Provider callback validates its session-bound OAuth state. Start.gg and Discord external consent/transport still require separate QA acceptance.
+
+Run the full suite against a fresh disposable harness database: the newcomer fixture becomes linked during the league test and is deliberately not destructively unlinked afterward. Restart the harness before repeating that workflow. No synthetic account or membership is written to QA.
+
+On this workstation, .NET SDK 11.0.100 produced a duplicate Blazor static-asset endpoint error while building `LocalEnvironment`. Building the solution with installed SDK 10.0.402 succeeded. To reproduce that workaround without changing the backend's SDK policy, create an ignored temporary directory containing `global.json` with `{"sdk":{"version":"10.0.402","rollForward":"disable"}}`, run `dotnet build <absolute-backend-path>/SengokuProvider.API/SengokuProvider.API.sln -m:1` from that directory, then run `tests/Run-LocalTests.ps1 -Serve -NoBuild` from the backend checkout. Use an SDK actually installed on your machine. If Ctrl+C stops the APIs but leaves the owned PostgreSQL process running on Windows, identify that run's `.local-e2e/run-*/postgres` directory and stop only that cluster with `pg_ctl -D <verified-cluster-path> -m fast -w stop`.
+
 ## Client conventions
 
 - Use `FeedsService` with `feeds.models.ts`. Feed and subscription GUIDs are independent; league numbers are rejected. The old league subscription action was removed because no league-to-feed mapping exists.
@@ -69,4 +77,16 @@ The backend limits account-entry operations to ten per minute. Tests use one wor
 
 ## Validation on November 27, 2026
 
-Production build, 95 Angular unit tests, browser-test TypeScript checking, and the local Chrome integration workflow passed using Node 24.22.3. The browser workflow exercised the routed feeds screen and actual local Provider/Dispatcher and PostgreSQL, with external transports replaced by the backend harness. Desktop and mobile screenshots were reviewed. No backend source changes were required.
+Batch three passed the production build, 110 Angular unit tests, browser-test TypeScript checking, and both local Chrome workflows using Node 24.22.3. This includes administration, calendar conflicts, and real non-admin API rejection; see [feed administration](feed-administration.md). Browser tests exercise the actual local Provider/Dispatcher and PostgreSQL, with external transports replaced by the backend harness. Desktop and mobile screenshots were reviewed. No backend source changes were required.
+
+Batch four adds the companion backend membership endpoint and local fixtures described in [the handoff gap review](backend-handoff-gap-review.md). The frontend suite now has 123 passing tests. All six backend regression harnesses passed, including session ownership, CSRF, verified identity, idempotent membership and inactive/expired/missing-league checks. Start.gg requests have individual timeouts and a ten-minute wall-clock consent deadline.
+
+Final batch-four verification: production build, browser-test TypeScript checking, all 123 Angular tests, all six backend regression harnesses, and all three local Chrome workflows passed. Desktop and mobile league screenshots were reviewed. The local servers and owned database clusters were stopped after testing. Real-provider QA and the other remaining items are listed in the handoff gap review.
+
+## Batch five
+
+The shared game catalogue adds Tekken 7 and Tag Tournament 2 to Tournament Finder, keeps the newer game IDs, and supplies league/feed labels from the same source. Feed options still restrict available subscriptions. The local league browser workflow now also checks anonymous legacy requests (401), non-admin shared writes and cross-account actions (403), the retired registration endpoint (410), the expanded game picker and real Provider artwork URLs.
+
+Backend `LegacyLeagueChecks` exercises all protected legacy actions through real session/CSRF middleware with workflow spies, so denial is checked before any downstream action. It covers admin access, role revocation, personal and organization ownership, safe errors and invalid commands. This is independent of external Discord/Start.gg services. See the updated [handoff gap review](backend-handoff-gap-review.md) and the backend's `docs/legacy-league-authorization.md` for compatibility changes.
+
+Validated November 27, 2026: production build, browser-test TypeScript checking, 128 Angular tests, all six backend regression harnesses, and all three local Chrome workflows passed. The expanded mobile game picker was visually reviewed. The backend build used SDK 10.0.402; browser/frontend tooling used Node 24.22.3. No QA data or real external notifications were used.

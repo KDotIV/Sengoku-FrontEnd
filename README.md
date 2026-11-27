@@ -10,6 +10,8 @@ The production build continues to use the QA Provider configured in `src/environ
 
 Event Feeds is routed at `/feeds`, with catalogue previews, Discord webhook setup, My Subscriptions, delivery history, and unsubscribe. Twitter / X, Instagram, and email with Excel are planned UI options awaiting backend support. See [feed destinations](docs/feed-channels.md).
 
+Administrators can create/edit/delete shared feeds and manage major-calendar editions at `/feeds/admin`, including version-conflict review and researched starter drafts. See [feed administration](docs/feed-administration.md).
+
 ## Code scaffolding
 
 Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
@@ -30,10 +32,8 @@ Start the isolated backend harness, then run `npm run test:e2e:local`. This star
 
 To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
 
-## Registration and BracketRunner
+## Backend integration status
 
-See [the integration handoff](docs/registration-bracket-runner-integration.md) for supported frontend flows, API contracts, backend blockers, and verification steps.
+League registration at `/leaderboards/:leagueId/register` supports Start.gg profiles without a local player through account creation and verified linking. It requires the companion authenticated membership endpoint in the backend checkout. See [the handoff gap review](docs/backend-handoff-gap-review.md) for contracts, completed batches, remaining gaps and deployment acceptance.
 
-## Account and BracketRunner integration
-
-See [the current frontend completion report](docs/frontend-e2e-completion.md) for the before/after comparison, search/import contracts, and deployment acceptance checks. Local cookie-authenticated testing uses the same-origin development proxy; the isolated harness does not need a CORS change.
+Batch five restricts legacy league writes by role and ownership, retires the old registration route, shares one game presentation catalogue across finder/leagues/feeds, and removes unused runner services and the placeholder overlay. The backend Core Postman collection includes the required CSRF handling.

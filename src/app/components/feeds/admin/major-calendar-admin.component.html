@@ -1,0 +1,65 @@
+<details class="panel">
+  <summary>Starter majors · researched November 27, 2026</summary>
+  <p>Start with a dated edition of Capcom Cup, Tekken World Tour, Combo Breaker, CEO, Frosty Faustings, or DreamHack. Each city and year is a separate edition; dates do not repeat automatically.</p>
+  <p>Drafts start inactive. Date-only announcements use local calendar-day boundaries, not bracket start times. No registration windows or Start.gg IDs are guessed. Only supported, verified games are preselected; review the lineup before saving.</p>
+  <div class="choices">
+    @for (starter of starters; track starter.key) {
+      <article class="panel"><h3>{{ starter.edition.name }}</h3><p>{{ starter.dates }}</p><p class="muted">{{ starter.note }}</p>
+        <div class="actions">@for (source of starter.sources; track source.url) { <a [href]="source.url" target="_blank" rel="noopener noreferrer">{{ source.label }}</a> }</div>
+        <button type="button" (click)="useStarter(starter)" [disabled]="!canWrite || starterExists(starter)">{{ starterExists(starter) ? 'Already in calendar' : 'Use starter draft' }}</button>
+      </article>
+    }
+  </div>
+</details>
+<div class="layout">
+  <section class="list" aria-label="Calendar editions">
+    <div class="actions"><h2>Major-event calendar</h2><button type="button" (click)="startNew()" [disabled]="!canWrite">New edition</button></div>
+    <label>Find an edition<input type="search" [(ngModel)]="query" /></label>
+    <button type="button" (click)="reload()" [disabled]="busy">Reload calendar</button>
+    @for (item of visibleItems; track item.id) {
+      <button type="button" class="item" (click)="select(item)" [disabled]="!canWrite" [attr.aria-pressed]="selected?.id === item.id">
+        <strong>{{ item.name }}</strong><span>{{ utc(item.startsAt) | date:'mediumDate' }} · {{ item.active ? 'Active' : 'Inactive / withdrawn' }} · Version {{ item.version }}</span>
+      </button>
+    } @empty { <p>{{ query ? 'No matching editions.' : 'No calendar editions yet. Create one or choose a starter draft.' }}</p> }
+  </section>
+  <section class="panel" aria-label="Calendar editor">
+    <h2>{{ selected ? 'Edit calendar edition' : 'Create calendar edition' }}</h2>
+    <p>Announced majors can appear in matching feeds before brackets arrive, including beyond the usual look-ahead window.</p>
+    @if (busy) { <p role="status">Checking saved calendar…</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (notice) { <p role="status">{{ notice }}</p> }
+    @if (source) {
+      <p class="muted">Starter reference: {{ source.edition.name }} · {{ source.dates }}. {{ source.note }}</p>
+      <div class="actions">@for (link of source.sources; track link.url) { <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }}</a> }</div>
+    }
+    @if (reviewRequired) {
+      <app-admin-review [rows]="reviewRows" [version]="latest?.version" [recovered]="recovered" [editing]="!!selected" [found]="!!latest" [busy]="busy"
+        (reload)="reload()" (keep)="keepDraft()" (reset)="useSaved()" />
+    }
+    <form (ngSubmit)="save()">
+      <fieldset [disabled]="!canWrite">
+        <label>Edition name<input name="name" [(ngModel)]="draft.name" maxlength="180" required /></label>
+        <label>Circuit or series (optional)<input name="circuit" [(ngModel)]="draft.circuit" /></label>
+        <label class="check"><input type="checkbox" name="active" [(ngModel)]="draft.active" /> Active in matching feeds</label>
+        <p class="muted">Clear Active and save to withdraw an edition. Its record is retained.</p>
+        <fieldset><legend>Announced games</legend><div class="choices">
+          @for (game of options.games; track game.id) { <label class="check"><input type="checkbox" [checked]="draft.gameIds.includes(game.id)" (change)="toggleGame(game.id)" />{{ game.name }}</label> }
+        </div></fieldset>
+        <p id="calendar-dates">Enter ISO dates with an explicit offset: 2026-05-22T09:00:00-05:00 or 2026-05-22T14:00:00Z. Saved values may display in UTC. Leave unknown optional dates blank.</p>
+        <div class="grid">
+          <label>Starts at<input name="startsAt" [(ngModel)]="draft.startsAt" aria-describedby="calendar-dates" required /></label>
+          <label>Ends at (optional)<input name="endsAt" [(ngModel)]="draft.endsAt" aria-describedby="calendar-dates" /></label>
+          <label>Registration opens (optional)<input name="registrationOpens" [(ngModel)]="draft.registrationOpensAt" aria-describedby="calendar-dates" /></label>
+          <label>Registration closes (optional)<input name="registrationCloses" [(ngModel)]="draft.registrationClosesAt" aria-describedby="calendar-dates" /></label>
+        </div>
+        <label class="check"><input type="checkbox" name="online" [(ngModel)]="draft.online" /> Online edition</label>
+        <div class="grid"><label>City<input name="city" [(ngModel)]="draft.city" /></label>
+          <label>State / province<input name="state" [(ngModel)]="draft.state" [required]="!draft.online" /></label>
+          <label>Country code<input name="country" [(ngModel)]="draft.country" placeholder="US" [required]="!draft.online" /></label></div>
+        <label>Parent Start.gg tournament ID (optional)<input type="number" name="startggId" [(ngModel)]="draft.startggId" min="1" step="1" [disabled]="selected?.startggId != null" /></label>
+        <p class="muted">Use the parent tournament ID, not a game bracket ID. Once assigned, this association cannot be changed or removed.</p>
+        <button class="primary" type="submit">{{ selected ? 'Save calendar changes' : 'Create calendar edition' }}</button>
+      </fieldset>
+    </form>
+  </section>
+</div>

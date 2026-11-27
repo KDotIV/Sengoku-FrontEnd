@@ -65,3 +65,13 @@ input[type="text"] {
   background-color: rgba(8, 12, 26, .74);
   padding: 10px;
 }
+
+.main-leaderboard-container { max-width: 1200px; margin: 0 auto; }
+section, .display-container { min-width: 0; }
+.display-container { padding: 0; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+a { color: var(--aether-cyan, #89dbff); }
+small { display: block; font-weight: normal; margin-top: .35rem; }
+[role=alert] { color: #ffc2b6; }
+input { min-width: 0; max-width: 100%; padding: .7rem; }
+:focus-visible { outline: 2px solid #a3c9f9; outline-offset: 3px; }

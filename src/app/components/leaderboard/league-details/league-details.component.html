@@ -1,75 +1,71 @@
-<div class="league-details-wrapper">
-  <div class="left-container">
-    <div class="league-details-container">
-      <h2>{{ league?.leagueName }} Details</h2>
-      <p>League ID: {{ league?.leagueId }}</p>
-      <p>Organization: {{ league?.orgId }}</p>
-      <p>Circuit Start Date: {{ league?.startDate | date: 'short' }}</p>
-      <p>Circuit End Date: {{ league?.endDate | date: 'short' }}</p>
-      <p>Last Updated: {{ league?.lastUpdated | date: 'short' }}</p>
-      @if (league?.isActive) {
-        <td><a (click)="navigateToRegister()">Register</a></td>
-      }
-      <button (click)="goBack()">Back to Leagues</button>
-    </div>
-    <!-- No Events Found Message -->
-    @if (!loading && leagueEvents.length === 0) {
-      <div>
-        <p>No Tournaments Scheduled... Check back again!</p>
-      </div>
-    }
-    <!--Schedule Display-->
-    @if (!loading && leagueEvents.length > 0) {
-      <div class="schedule-container">
-        <div class="table-wrapper">
+<main class="league-details-wrapper">
+  <a class="back-link" routerLink="/leaderboards">← League catalogue</a>
+  @if (routeError) { <h1>League unavailable</h1><p role="alert">{{ routeError }}</p> }
+  @else if (league.status === 'loading') { <h1>League details</h1><p role="status">Loading league details…</p> }
+  @else if (league.status === 'error') {
+    <h1>League details</h1><p role="alert">{{ league.error }}</p><button type="button" (click)="loadLeague()">Retry league details</button>
+  } @else if (league.status === 'loaded' && !league.data) {
+    <h1>League not found</h1><p role="status">This league is unavailable. Return to the catalogue to find another league.</p>
+  } @else if (league.data; as details) {
+    <header class="league-details-container">
+      <p class="eyebrow">League {{ details.leagueId }} · {{ details.gameName }}</p>
+      <h1>{{ details.leagueName }}</h1>
+      <dl>
+        <div><dt>Season starts</dt><dd><time [attr.datetime]="details.startDate">{{ details.startDate | calendarDate }}</time></dd></div>
+        <div><dt>Season ends</dt><dd><time [attr.datetime]="details.endDate">{{ details.endDate | calendarDate }}</time></dd></div>
+        <div><dt>Registration</dt><dd>{{ details.isActive ? 'Open' : 'Closed' }}</dd></div>
+      </dl>
+      @if (details.isActive) { <a class="register-link" [routerLink]="['/leaderboards', details.leagueId, 'register']">Join this league</a> }
+      @if (details.lastUpdated) { <p class="muted">League updated {{ details.lastUpdated | date:'medium' }}</p> }
+    </header>
+    <section class="schedule-container" aria-labelledby="schedule-title" [attr.aria-busy]="schedule.status === 'loading'">
+      <div class="section-heading"><h2 id="schedule-title">Schedule</h2><button type="button" (click)="loadSchedule()" [disabled]="schedule.status === 'loading'">Refresh schedule</button></div>
+      <p class="muted">Bracket times are shown in your local time zone.</p>
+      @if (schedule.status === 'loading') { <p role="status">Loading schedule…</p> }
+      @else if (schedule.status === 'error') { <p role="alert">{{ schedule.error }}</p><button type="button" (click)="loadSchedule()">Retry schedule</button> }
+      @else if (schedule.status === 'loaded' && !schedule.data?.length) { <p role="status">No tournaments are scheduled for this league yet.</p> }
+      @else if (schedule.data?.length) {
+        <div class="table-wrapper" tabindex="0" role="region" aria-label="League schedule table">
           <table>
-            <thead>
-              <tr>
-                <th>Tournament Name</th>
-                <th>Entrants</th>
-                <th>Start Time</th>
-                <th>Game</th>
-                <th>Registry</th>
-              </tr>
-            </thead>
+            <thead><tr><th scope="col">Tournament</th><th scope="col">Game</th><th scope="col">Bracket starts</th><th scope="col">Entrants</th></tr></thead>
             <tbody>
-              @for (event of leagueEvents; track event) {
-                <tr [ngClass]="{'past-event': event.isPast}">
-                  <td>{{ event.tournamentName }}</td>
-                  <td>{{ event.entrantsNum }}</td>
-                  <td>{{ event.startTime ? (event.startTime | date:'short'): 'N/A'}}</td>
-                  <td>{{ event.gameName}}</td>
-                  <td><a [href]="'https://www.start.gg/' + event.urlSlug" target="_blank" rel="noopener noreferrer">View Event</a></td>
+              @for (event of schedule.data; track event.leagueId + ':' + event.tournamentLinkId) {
+                <tr [class.past-event]="event.isPast">
+                  <th scope="row">@if (event.eventUrl) { <a [href]="event.eventUrl" target="_blank" rel="noopener noreferrer">{{ event.tournamentName }} ↗</a> } @else { {{ event.tournamentName }} }</th>
+                  <td>{{ event.gameName }}</td>
+                  <td>@if (event.startTime) { <time [attr.datetime]="event.startTime.toISOString()">{{ event.startTime | date:'medium' }}</time> @if (event.isPast) { <small>Started</small> } } @else { To be announced }</td>
+                  <td>{{ event.entrantsNum ?? 'Unknown' }}</td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-      </div>
-    }
-  </div>
-  <div class="player-rankings-container">
-    <table>
-      <thead>
-        <tr>
-          <th>Player</th>
-          <th>Points</th>
-          <th>Score Change</th>
-          <th>Participation</th>
-          <th>Last Updated</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (playerCard of totalRankingCards; track playerCard) {
-          <tr>
-            <td>{{ playerCard.playerName }}</td>
-            <td>{{ playerCard.currentScore }}</td>
-            <td>{{ playerCard.scoreDifference !== null ? playerCard.scoreDifference : '-' }}</td>
-            <td>{{ playerCard.tournamentCount }}</td>
-            <td>{{ playerCard.lastUpdated ? (playerCard.lastUpdated | date:'short') : 'N/A' }}</td>
-          </tr>
+      }
+    </section>
+    <section class="player-rankings-container" aria-labelledby="standings-title" [attr.aria-busy]="rankings.status === 'loading'">
+      <div class="section-heading"><h2 id="standings-title">Standings</h2><button type="button" (click)="loadRankings()" [disabled]="rankings.status === 'loading'">Refresh standings</button></div>
+      <p class="muted">Best {{ topN }} results per player, ranked separately for each game. Scoring results count only the tournaments included in these points.</p>
+      @if (rankings.status === 'loading') { <p role="status">Loading standings…</p> }
+      @else if (rankings.status === 'error') { <p role="alert">{{ rankings.error }}</p><button type="button" (click)="loadRankings()">Retry standings</button> }
+      @else if (rankings.status === 'loaded' && !rankings.data?.length) { <p role="status">No standings have been recorded for this league yet. Registered players appear after results are processed.</p> }
+      @else if (rankings.data?.length) {
+        @for (group of rankingGroups; track group.key) {
+          <h3>{{ group.gameName }}</h3>
+          <div class="table-wrapper" tabindex="0" role="region" [attr.aria-label]="group.gameName + ' standings table'">
+            <table>
+              <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Scoring results</th><th scope="col">League change</th><th scope="col">Updated</th></tr></thead>
+              <tbody>
+                @for (player of group.players; track player.playerId) {
+                  <tr><td>{{ player.rank }}</td><th scope="row">{{ player.playerName }}</th><td>{{ player.points }}</td><td>{{ player.resultCount }}</td>
+                    <td>{{ player.leagueChange === null ? 'Unknown' : (player.leagueChange > 0 ? '+' : '') + player.leagueChange }}</td>
+                    <td>{{ player.lastUpdated ? (player.lastUpdated | date:'medium') : 'Unknown' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
-      </tbody>
-    </table>
-  </div>
-</div>
+        <p class="muted">League change is reported for the whole league, not calculated for each game.</p>
+      }
+    </section>
+  }
+</main>

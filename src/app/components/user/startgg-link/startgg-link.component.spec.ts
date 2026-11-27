@@ -31,6 +31,24 @@ describe('Start.gg consent window', () => {
     expect(fixture.componentInstance.error).toContain('Allow popups');
   });
 
+  it('bounds a hung authorization request and closes its popup', fakeAsync(() => {
+    const { users, fixture, popup } = setup();
+    spyOn(window, 'open').and.returnValue(popup as unknown as Window);
+    spyOn(console, 'warn');
+    users.authorizeStartgg.and.returnValue(new Subject());
+    fixture.componentInstance.verify(); tick(30_001);
+    expect(fixture.componentInstance.verifying).toBeFalse();
+    expect(fixture.componentInstance.error).toBeTruthy(); expect(popup.closed).toBeTrue();
+  }));
+
+  it('stops polling at the wall-clock consent deadline', fakeAsync(() => {
+    const { users, fixture, popup } = setup();
+    spyOn(window, 'open').and.returnValue(popup as unknown as Window);
+    fixture.componentInstance.verify(); tick(10 * 60_000);
+    expect(fixture.componentInstance.verifying).toBeFalse(); expect(popup.closed).toBeTrue();
+    expect(users.refreshAfterLink).not.toHaveBeenCalled();
+  }));
+
   it('uses the server link status, refreshes the adopted identity, and closes the popup', fakeAsync(() => {
     const { users, fixture, popup } = setup();
     spyOn(window, 'open').and.returnValue(popup as unknown as Window);
