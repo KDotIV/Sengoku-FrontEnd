@@ -1,6 +1,6 @@
 .league-details-wrapper {
   display: grid;
-  grid-template-columns: minmax(280px, 35%) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
 }
 
@@ -109,3 +109,21 @@ a:hover {
     grid-template-columns: 1fr;
   }
 }
+
+.league-details-wrapper { max-width: 1200px; margin: 0 auto; }
+.schedule-container, .league-details-container { min-width: 0; }
+h1 { margin: .5rem 0 1.5rem; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+h3 { margin: 1.5rem 0 .5rem; }
+dl { display: flex; gap: 1rem 3rem; flex-wrap: wrap; }
+dt { color: #b9c5d9; font-size: .9rem; }
+dd { margin: .4rem 0; }
+.eyebrow { color: #e7b76f; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.section-heading button, .section-heading h2 { margin: 0; }
+p.muted { color: #b9c5d9; font-size: .9rem; line-height: 1.5; }
+small { display: block; margin-top: .4rem; font-weight: normal; }
+[role=alert] { color: #ffc2b6; }
+[aria-busy=true] { min-height: 120px; }
+.table-wrapper { margin-top: 1rem; }
+tbody th { background: rgba(8, 12, 26, .58); }
+:focus-visible { outline: 2px solid #a3c9f9; outline-offset: 3px; }

@@ -12,7 +12,7 @@
       <p>Welcome, {{ users.account()?.userName }}. Your Sengoku account is ready. Link Start.gg now or come back to it from your account page.</p>
       <app-startgg-link />
       <button class="finish" type="button" (click)="finish()">
-        {{ users.startgg()?.link ? 'Finish and explore Sengoku' : 'Skip for now and explore Sengoku' }}
+        {{ returnTo !== '/' ? 'Continue to your destination' : (users.startgg()?.link ? 'Finish and explore Sengoku' : 'Skip for now and explore Sengoku') }}
       </button>
     </div>
   } @else if (!accountCreated) {
@@ -31,12 +31,12 @@
         <input id="confirm-password" name="confirmPassword" type="password" [(ngModel)]="confirmPassword" autocomplete="new-password" required />
         <button type="submit">{{ saving ? 'Creating account…' : 'Create account and continue' }}</button>
       </fieldset>
-      <p>Already registered? <a routerLink="/user-login">Sign in</a></p>
+      <p>Already registered? <a routerLink="/user-login" [queryParams]="{returnTo}">Sign in</a></p>
     </form>
   } @else if (!saving) {
     <div class="panel">
       <h2>Your account has been created</h2>
-      <a routerLink="/user-login" [queryParams]="{returnTo: '/user-register'}">Sign in to continue</a>
+      <a routerLink="/user-login" [queryParams]="{returnTo: returnTo === '/' ? '/user-register' : returnTo}">Sign in to continue</a>
     </div>
   }
   @if (errorMessage) { <p role="alert" class="error">{{ errorMessage }}</p> }

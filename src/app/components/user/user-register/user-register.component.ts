@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, switchMap, tap } from 'rxjs';
 import { UserService } from '../../../services/user.service';
+import { accountReturnTo } from '../../../shared/account-return-to';
 import { apiErrorMessage } from '../../../shared/api-error';
 import { StartggLinkComponent } from '../startgg-link/startgg-link.component';
 
@@ -19,6 +20,7 @@ export class UserRegisterComponent {
   readonly users = inject(UserService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  readonly returnTo = accountReturnTo(inject(ActivatedRoute).snapshot.queryParamMap.get('returnTo'));
   userName = '';
   email = '';
   password = '';
@@ -52,6 +54,6 @@ export class UserRegisterComponent {
   }
 
   finish(): void {
-    void this.router.navigateByUrl('/');
+    void this.router.navigateByUrl(this.returnTo);
   }
 }

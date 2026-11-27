@@ -22,6 +22,12 @@ describe('Event feed HTTP contracts', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+  it('uses shared labels without adding games the backend did not enable', () => {
+    feeds.getOptions().subscribe(options => {
+      expect(options.games).toEqual([{ id: 17, name: 'Tekken 7' }, { id: 999, name: 'Future game' }]);
+    });
+    http.expectOne(base + '/options').flush({ games: [{ id: 17, name: 'TEKKEN7' }, { id: 999, name: 'Future game' }] });
+  });
   function csrf(): void {
     const request = http.expectOne(environment.apiUrl + '/user/Csrf');
     expect(request.request.withCredentials).toBeTrue();

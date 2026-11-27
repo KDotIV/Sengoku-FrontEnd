@@ -11,16 +11,12 @@ import { LeagueDetailsComponent } from './components/leaderboard/league-details/
 import { LeagueRegisterComponent } from './components/leaderboard/league-register/league-register.component';
 
 export const routes: Routes = [
-  {
-    path: 'leaderboards',
-    component: LeaderboardComponent,
-    children: [
-      { path: ':leagueId', component: LeagueDetailsComponent },
-      { path: ':leagueId/register', component: LeagueRegisterComponent }
-    ]
-  },
+  { path: 'leaderboards/:leagueId/register', component: LeagueRegisterComponent },
+  { path: 'leaderboards/:leagueId', component: LeagueDetailsComponent },
+  { path: 'leaderboards', component: LeaderboardComponent },
   { path: 'tournament-finder', component: TournamentFinderComponent },
   { path: 'feeds', loadComponent: () => import('./components/feeds/feeds.component').then(m => m.FeedsComponent) },
+  { path: 'feeds/admin', loadComponent: () => import('./components/feeds/admin/feed-admin.component').then(m => m.FeedAdminComponent) },
   { path: 'bracket-runner', component: BracketRunnerComponent },
   { path: 'co-op', component: CoOpComponent },
   { path: 'account', component: UserComponent },

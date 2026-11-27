@@ -5,12 +5,8 @@ import { FeedsService } from '../../services/feeds.service';
 import { EventFeedOptions, EventFeedPreview, FeedBracket, UpcomingFeedEvent } from '../../services/feeds.models';
 import { apiErrorMessage } from '../../shared/api-error';
 import { parseUtcDate } from '../../shared/utc-date';
-import { environment } from '../../../environments/environment-api';
+import { feedGameHeader, gameName } from '../../shared/game-catalogue';
 import type { FeedSummary } from './feeds.component';
-
-const HEADERS: Record<number, string> = { 33945: '33945.jpg', 1386: '1386.jpg', 43868: '43868.jpg', 49783: '49783.png',
-  17: '17.jpg', 4985: '4985.png', 48548: '48548.jpg', 610: '610.jpg', 36963: '36963.jpg', 5582: '5582.jpg',
-  48599: '48599.jpg', 287: '287.jpg', 1: '1.jpg' };
 
 @Component({
   selector: 'app-feed-preview', imports: [DatePipe], templateUrl: './feed-preview.component.html',
@@ -40,7 +36,7 @@ export class FeedPreviewComponent implements OnChanges, OnDestroy {
   }
   get groups() {
     return this.feed.filter.gameIds.map(gameId => ({
-      id: gameId, name: this.options.games.find(game => game.id === gameId)?.name ?? `Game ${gameId}`,
+      id: gameId, name: gameName(gameId, this.options.games.find(game => game.id === gameId)?.name),
       events: (this.preview?.events ?? []).map(event => ({ event,
         brackets: event.brackets.filter(bracket => bracket.gameId === gameId).sort((a, b) => this.sortTime(event, a) - this.sortTime(event, b))
       })).filter(item => item.brackets.length).sort((a, b) => this.sortTime(a.event, a.brackets[0]) - this.sortTime(b.event, b.brackets[0]))
@@ -57,9 +53,7 @@ export class FeedPreviewComponent implements OnChanges, OnDestroy {
     return (this.bracketTime(event, bracket) ?? parseUtcDate(event.startTimeUtc))?.getTime() ?? Number.MAX_SAFE_INTEGER;
   }
   header(gameId: number): string | null {
-    if (!HEADERS[gameId] || this.failedImages.has(gameId)) return null;
-    const origin = environment.apiUrl.startsWith('https://') ? new URL(environment.apiUrl).origin : '';
-    return `${origin}/assets/game-headers/${HEADERS[gameId]}`;
+    return this.failedImages.has(gameId) ? null : feedGameHeader(gameId);
   }
   signup(slug: string): string | null {
     return /^tournament\/[a-z\d/_-]+$/i.test(slug) ? `https://www.start.gg/${slug}` : null;

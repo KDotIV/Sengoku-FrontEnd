@@ -1,4 +1,5 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test } from './test-support';
 import type { EventFeedDefinition, EventFeedOptions, EventFeedSubscription, FeedDelivery } from '../../src/app/services/feeds.models';
 import type { AccountIdentity } from '../../src/app/services/user.service';
 
@@ -89,7 +90,7 @@ test('browser session, feed writes, conflicts, captured delivery and logout', as
     }, { timeout: 90_000, intervals: [1000, 2000, 5000] }).toBe(true);
     await page.getByRole('button', { name: 'Refresh preview', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Guilty Gear Strive', exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Granblue Fantasy Versus Rising', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Granblue Fantasy Versus: Rising', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Refresh history', exact: true }).click();
     await expect(page.getByRole('list', { name: 'Recent deliveries' })).toContainText('Sent');
     await page.getByRole('button', { name: /My Subscriptions/ }).click();

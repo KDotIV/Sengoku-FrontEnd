@@ -1,6 +1,6 @@
 # Event feed destinations
 
-The `/feeds` route is available from the main navigation. Signed-in users can search the catalogue, preview game-grouped upcoming events, subscribe, manage My Subscriptions, inspect delivery history, and unsubscribe. Start.gg linking is not required. Shared definition and major-calendar administration remain a separate batch.
+The `/feeds` route is available from the main navigation. Signed-in users can search the catalogue, preview game-grouped upcoming events, subscribe, manage My Subscriptions, inspect delivery history, and unsubscribe. Start.gg linking is not required. Admins can manage shared definitions and major-calendar editions at `/feeds/admin`; see [administration](feed-administration.md).
 
 ## Discord: available
 

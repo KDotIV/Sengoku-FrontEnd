@@ -2,7 +2,7 @@
   <h1 id="login-title">Welcome back</h1>
   @if (users.account()) {
     <p>You are signed in as {{ users.account()?.userName }}.</p>
-    <a routerLink="/">Explore Sengoku</a>
+    <a [routerLink]="returnTo">Continue</a>
   } @else {
     <form #form="ngForm" class="panel" (ngSubmit)="login(form)">
       <fieldset [disabled]="busy || !users.ready()">
@@ -13,7 +13,7 @@
         <button type="submit">{{ busy ? 'Signing in…' : 'Sign in' }}</button>
       </fieldset>
       @if (error) { <p role="alert" class="error">{{ error }}</p> }
-      <p>New here? <a routerLink="/user-register">Create your account</a></p>
+      <p>New here? <a routerLink="/user-register" [queryParams]="{returnTo}">Create your account</a></p>
     </form>
   }
 </section>

@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EventLocationService, AddressEventResult } from '../../services/event-location.service';  // Adjust path as necessary
 import { catchError, EMPTY, tap } from 'rxjs';
-import { TOURNAMENT_GAMES, getTournamentCardHeader } from './tournament-games';
+import { getTournamentCardHeader } from './tournament-games';
+import { GAME_CATALOGUE } from '../../shared/game-catalogue';
 
 @Component({
   selector: 'app-tournament-finder',
@@ -19,7 +20,7 @@ export class TournamentFinderComponent {
   events: AddressEventResult[] = [];
   selectedGames: number[] = [];
   searchRadius: string[] = ['local'];
-  readonly availableGames = TOURNAMENT_GAMES;
+  readonly availableGames = GAME_CATALOGUE;
   currentPriorities = [
     { value: 'local', name: 'Local'},
     { value: 'default', name: 'Regional'},

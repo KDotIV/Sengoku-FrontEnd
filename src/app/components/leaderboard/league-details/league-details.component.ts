@@ -1,132 +1,46 @@
-import { Component, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
-import { LeagueByOrgData, LeaguePlayerRankingData, LeagueService, LeagueTournamentData, TotalPlayerRankingCard } from '../../../services/league.service';
-import { FormsModule } from '@angular/forms';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { catchError, EMPTY, tap } from 'rxjs';
-import { ActivatedRoute, Router } from '@angular/router';
-import { LeagueStateService } from '../../../services/LeagueStateService.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { tap } from 'rxjs';
+import { LeagueByOrgData, LeaguePlayerRankingData, LeagueService, LeagueTournamentData } from '../../../services/league.service';
+import { CalendarDatePipe } from '../../../shared/date-only';
+import { LeagueLoadState } from '../league-load-state';
+import { leagueRankings } from '../league-rankings';
 
 @Component({
-  selector: 'app-league-details',
-  imports: [CommonModule, FormsModule],
-  templateUrl: './league-details.component.html',
-  styleUrl: './league-details.component.css',
-  changeDetection: ChangeDetectionStrategy.Default,
-  standalone: true,
+  selector: 'app-league-details', standalone: true,
+  imports: [CommonModule, RouterLink, CalendarDatePipe],
+  templateUrl: './league-details.component.html', styleUrl: './league-details.component.css',
+  changeDetection: ChangeDetectionStrategy.Eager
 })
-export class LeagueDetailsComponent implements OnInit {
-  league: LeagueByOrgData | undefined = undefined;
-  leagueEvents: LeagueTournamentData[] = [];
-  playerRankings: LeaguePlayerRankingData[] = [];
-  totalRankingCards: TotalPlayerRankingCard[] = [];
-  leagueId: string | undefined = undefined;
-  errorMessage: string = '';
-  loading: boolean = false;
-
-  constructor(private leagueState: LeagueStateService, private leagueService: LeagueService,
-    private cdr: ChangeDetectorRef, private router: Router, private route: ActivatedRoute) { }
-
-  goBack(): void {
-    this.router.navigate(['/leaderboards']);
-  }
-  ngOnInit(): void {
-    this.route.paramMap.subscribe(params => {
-      this.leagueId = params.get('leagueId') ?? '';
-      const parsedLeagueId = parseInt(this.leagueId, 10);
-      if (isNaN(parsedLeagueId)) { console.error('Invalid League Id:', this.leagueId); return; }
-
-      this.league = this.leagueState.getSelectedLeague();
-      this.getLeagueSchedule(parsedLeagueId);
-      this.getPlayerRankings([parsedLeagueId]);
+export class LeagueDetailsComponent {
+  readonly league = new LeagueLoadState<LeagueByOrgData | undefined>();
+  readonly schedule = new LeagueLoadState<LeagueTournamentData[]>();
+  readonly rankings = new LeagueLoadState<LeaguePlayerRankingData[]>();
+  readonly topN = 3;
+  private readonly leagues = inject(LeagueService);
+  leagueId = 0;
+  routeError = '';
+  get rankingGroups() { return leagueRankings(this.rankings.data ?? []); }
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.reset());
+    inject(ActivatedRoute).paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      this.reset(); this.routeError = '';
+      const raw = params.get('leagueId') ?? '';
+      this.leagueId = /^[1-9]\d*$/.test(raw) && +raw <= 2147483647 ? +raw : 0;
+      if (!this.leagueId) { this.routeError = 'This league ID is invalid.'; return; }
+      this.loadLeague();
     });
   }
-  navigateToRegister(): void {
-    this.router.navigate(['/leaderboards', this.league?.leagueId, 'register']);
+  private reset(): void { this.league.reset(); this.schedule.reset(); this.rankings.reset(); }
+  loadLeague(): void {
+    if (!this.leagueId) return;
+    this.schedule.reset(); this.rankings.reset();
+    this.league.load(this.leagues.getLeagueById(this.leagueId).pipe(tap(league => {
+      if (league) { this.loadSchedule(); this.loadRankings(); }
+    })), 'League details');
   }
-  getPlayerRankings(leagueIds: number[]) {
-    this.errorMessage = '';
-    this.loading = true;
-
-    this.leagueService.queryPlayerRankings(leagueIds, 3)
-      .pipe(
-        tap((data: LeaguePlayerRankingData[]) => {
-          this.playerRankings = data;
-          this.totalRankingCards = this.calculatePlayerScore(data);
-          this.loading = false;
-          if (data.length === 0) {
-            this.errorMessage = 'No Player Rankings found for the given League Id';
-          } else {
-            this.errorMessage = '';
-          }
-        }),
-        catchError(error => {
-          console.error('Failed to load Player Rankings', error);
-          this.errorMessage = 'Failed to load Player Rankings';
-          this.loading = false;
-          return EMPTY;
-        })
-      ).subscribe();
-  }
-  calculatePlayerScore(data: LeaguePlayerRankingData[]): TotalPlayerRankingCard[] {
-    const playerMap = new Map<number, LeaguePlayerRankingData[]>();
-
-    // Group entries by playerId
-    for (const entry of data) {
-      if (!playerMap.has(entry.playerId)) {
-        playerMap.set(entry.playerId, []);
-      }
-      playerMap.get(entry.playerId)!.push(entry);
-    }
-
-    // Calculate total score and other metrics for each player
-    const result: TotalPlayerRankingCard[] = [];
-
-    for (const [playerId, entries] of playerMap) {
-      const first = entries[0];
-
-      const totalScore = entries.reduce((sum, item) => sum + item.gainedPoints, 0);
-      const totalTournaments = entries.length;
-      const mostRecentUpdate = entries.reduce((latest, item) =>
-        !item.lastUpdated ? latest :
-        !latest || new Date(item.lastUpdated) > new Date(latest) ? item.lastUpdated : latest,
-        null as Date | null
-      );
-
-      result.push({
-        playerName: first.playerName,
-        currentScore: totalScore,
-        scoreDifference: first.scoreDifference,
-        tournamentCount: totalTournaments,
-        lastUpdated: mostRecentUpdate,
-        gameId: first.gameId
-      });
-    }
-
-    // Sort players by highest currentScore
-    return result.sort((a, b) => b.currentScore - a.currentScore);
-  }
-  getLeagueSchedule(leagueId: number): void {
-    this.errorMessage = '';
-    this.loading = true;
-
-    this.leagueService.queryTournamentsByLeague([leagueId])
-      .pipe(
-        tap((data: LeagueTournamentData[]) => {
-          this.leagueEvents = data;
-          this.loading = false;
-          if (data.length === 0) {
-            this.errorMessage = 'No Events found for the given League Id';
-          } else {
-            this.errorMessage = '';
-          }
-          this.cdr.detectChanges();
-        }),
-        catchError(error => {
-          console.error('Failed to load League Events', error);
-          this.errorMessage = 'Failed to load League Events';
-          this.loading = false;
-          return EMPTY;
-        })
-      ).subscribe();
-  }
+  loadSchedule(): void { this.schedule.load(this.leagues.queryTournamentsByLeague([this.leagueId]), 'Schedule'); }
+  loadRankings(): void { this.rankings.load(this.leagues.queryPlayerRankings([this.leagueId], this.topN), 'Standings'); }
 }

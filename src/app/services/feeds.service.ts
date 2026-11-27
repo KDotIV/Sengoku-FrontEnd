@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { UserService } from './user.service';
+import { gameName } from '../shared/game-catalogue';
 import {
   ConnectDiscordWebhookRequest, CreateEventFeedRequest, CreateMajorCalendarEdition,
   EventFeedDefinition, EventFeedFilter, EventFeedOptions, EventFeedPreview,
@@ -14,7 +15,9 @@ export class FeedsService {
   constructor(private readonly users: UserService) {}
 
   getOptions(): Observable<EventFeedOptions> {
-    return this.users.authenticatedGet(`${this.path}/options`);
+    return this.users.authenticatedGet<EventFeedOptions>(`${this.path}/options`).pipe(map(options => ({
+      ...options, games: options.games.map(game => ({ ...game, name: gameName(game.id, game.name) }))
+    })));
   }
   listDefinitions(): Observable<EventFeedDefinition[]> {
     return this.users.authenticatedGet(this.path);

@@ -1,0 +1,57 @@
+<div class="layout">
+  <section class="list" aria-label="Admin feed catalogue">
+    <div class="actions"><h2>Shared feeds</h2><button type="button" (click)="startNew()" [disabled]="!canWrite">New feed</button></div>
+    <label>Find a shared feed<input type="search" [(ngModel)]="query" /></label>
+    <button type="button" (click)="reload()" [disabled]="busy">Reload feeds</button>
+    @for (item of visibleItems; track item.id) {
+      <button class="item" type="button" (click)="select(item)" [disabled]="!canWrite" [attr.aria-pressed]="selected?.id === item.id">
+        <strong>{{ item.name }}</strong><span>{{ item.enabled ? 'Enabled' : 'Disabled' }} · Version {{ item.version }}</span>
+      </button>
+    } @empty { <p>{{ query ? 'No matching feeds.' : 'No shared feeds yet.' }}</p> }
+  </section>
+  <section class="panel" aria-label="Feed editor">
+    <h2>{{ selected ? 'Edit shared feed' : 'Create shared feed' }}</h2>
+    <p>Changes apply to this shared catalogue feed and its subscribers. Discord is the supported destination.</p>
+    @if (busy) { <p role="status">Checking saved feeds…</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (notice) { <p role="status">{{ notice }}</p> }
+    @if (reviewRequired) {
+      <app-admin-review [rows]="reviewRows" [version]="latest?.version" [recovered]="recovered" [editing]="!!selected" [found]="!!latest" [busy]="busy"
+        (reload)="reload()" (keep)="keepDraft()" (reset)="useSaved()" />
+    }
+    <form (ngSubmit)="save()">
+      <fieldset [disabled]="!canWrite">
+        <label>Feed name<input name="name" [(ngModel)]="draft.name" maxlength="100" required /></label>
+        <label class="check"><input type="checkbox" name="enabled" [(ngModel)]="draft.enabled" /> Enabled for subscriptions</label>
+        <fieldset><legend>Games</legend><div class="choices">
+          @for (game of options.games; track game.id) { <label class="check"><input type="checkbox" [checked]="draft.filter.gameIds.includes(game.id)" (change)="toggleGame(game.id)" />{{ game.name }}</label> }
+        </div></fieldset>
+        <label>Attendance<select name="attendance" [(ngModel)]="draft.filter.attendance"><option value="InPerson">In person</option><option value="Online">Online</option><option value="Both">Both</option></select></label>
+        <fieldset><legend>Regions</legend><div class="choices">
+          @for (region of options.regions; track region.id) { <label class="check"><input type="checkbox" [checked]="draft.filter.regionIds.includes(region.id)" (change)="toggleRegion(region.id)" />{{ region.name }} ({{ region.states.join(', ') }})</label> }
+        </div></fieldset>
+        <div class="grid"><label>State codes (optional)<input name="states" [(ngModel)]="states" placeholder="GA, FL" /></label><label>City (optional)<input name="city" [(ngModel)]="draft.filter.city" maxlength="100" /></label></div>
+        <div class="grid"><label>Look-ahead days<input type="number" name="days" [(ngModel)]="draft.filter.lookAheadDays" min="1" max="90" required /></label>
+          <label>Maximum editions<input type="number" name="max" [(ngModel)]="draft.filter.maxEvents" min="1" max="10" required /></label>
+          <label>Minimum entrants<input type="number" name="entrants" [(ngModel)]="draft.filter.minimumEntrants" min="0" max="1000000" required /></label></div>
+        <label class="check"><input type="checkbox" name="registration" [(ngModel)]="draft.filter.registrationOpenOnly" /> Open registration only</label>
+        <label>Schedule<select name="schedule" [ngModel]="draft.schedule.mode" (ngModelChange)="setMode($event)">
+          @for (schedule of options.schedules; track schedule.id) { <option [value]="schedule.id">{{ schedule.name }}</option> }
+        </select></label>
+        @if (draft.schedule.mode === 'Daily') { <label>Daily time (UTC)<input name="utcTime" type="time" [(ngModel)]="draft.schedule.utcTime" required /></label> }
+        @if (draft.schedule.mode === 'Interval') { <label>Interval hours<input name="intervalHours" type="number" min="1" max="168" [(ngModel)]="draft.schedule.intervalHours" required /></label> }
+        <p class="muted">Scheduled checks respect the minimum five-hour delivery interval.</p>
+        <button class="primary" type="submit">{{ selected ? 'Save feed changes' : 'Create feed' }}</button>
+      </fieldset>
+    </form>
+    @if (selected) {
+      <div class="danger">
+        @if (deleteConfirmation) {
+          <p>Delete {{ selected.name }} for everyone? Its subscriptions and queued deliveries will be removed. Remote Discord webhooks are not deleted.</p>
+          <button type="button" (click)="deleteFeed()" [disabled]="!canWrite">Confirm delete feed</button>
+          <button type="button" (click)="deleteConfirmation = false" [disabled]="busy">Keep feed</button>
+        } @else { <button type="button" (click)="deleteConfirmation = true" [disabled]="!canWrite">Delete shared feed</button> }
+      </div>
+    }
+  </section>
+</div>

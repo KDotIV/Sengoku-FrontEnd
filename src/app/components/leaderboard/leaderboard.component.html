@@ -1,67 +1,37 @@
 <main class="main-leaderboard-container">
-  <h1>{{ title }}</h1>
-
-  <!--Search Container-->
-  <div class="search-container">
-    <label for="leagues">Enter League ID:</label>
-    <input
-      type="text"
-      id="leagues"
-      [(ngModel)]="leagues"
-      placeholder="Enter League ID"
-    />
-    <button class="addLeagueButton" type="button" (click)="addLeagueToUser()">
-      Register League
-    </button>
-  </div>
-
-  <!-- Loading Spinner -->
-  @if (loading) {
-    <div class="loading-spinner">
-      loading events, please wait...
-    </div>
-  }
-
-  <!-- No Events Found Message -->
-  @if (!loading && availableLeagues.length === 0) {
-    <div>
-      <p>No leagues available currently.</p>
-    </div>
-  }
-
-  <!--Default League Display-->
-  @if (!loading && availableLeagues.length > 0) {
-    <div class="display-container">
-      <table>
-        <thead>
-          <tr>
-            <th>League ID</th>
-            <th>League Title</th>
-            <th>Organization</th>
-            <th>Start Date</th>
-            <th>End Date</th>
-            <th>Last Updated</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (league of availableLeagues; track league) {
-            <tr
-              (click)="selectLeague(league)"
-              class="league-card"
-              >
-              <td>{{ league.leagueId }}</td>
-              <td>{{ league.leagueName }}</td>
-              <td>{{ league.orgId }}</td>
-              <td>{{ league.startDate ? (league.startDate | date: 'short') : 'N/A' }}</td>
-              <td>{{ league.endDate ? (league.endDate | date: 'short') : 'N/A' }}</td>
-              <td>{{ league.lastUpdated ? (league.lastUpdated | date: 'short') : 'N/A' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-
-  <!-- The child route content (LeagueDetails, etc.) will render here -->
-  <router-outlet class="league-details-overlay"></router-outlet>
+  <h1>Leaderboards</h1>
+  <p>Browse leagues, upcoming brackets, and player standings.</p>
+  <form class="search-container" (ngSubmit)="openRegistration()">
+    <label for="league-id">Join by league ID</label>
+    <input id="league-id" name="leagueId" inputmode="numeric" [(ngModel)]="leagueId" placeholder="League ID" aria-describedby="league-id-error" />
+    <button type="submit">Join league</button>
+    @if (inputError) { <p id="league-id-error" role="alert">{{ inputError }}</p> }
+  </form>
+  <section aria-labelledby="catalogue-title" [attr.aria-busy]="catalogue.status === 'loading'">
+    <div class="section-heading"><h2 id="catalogue-title">League catalogue</h2><button type="button" (click)="loadLeagues()" [disabled]="catalogue.status === 'loading'">Refresh leagues</button></div>
+    @if (catalogue.status === 'loading') {
+      <p role="status">Loading leagues…</p>
+    } @else if (catalogue.status === 'error') {
+      <p role="alert">{{ catalogue.error }}</p><button type="button" (click)="loadLeagues()">Retry leagues</button>
+    } @else if (catalogue.status === 'loaded' && !catalogue.data?.length) {
+      <p role="status">No leagues are available yet. Check back later.</p>
+    } @else if (catalogue.data?.length) {
+      <div class="display-container" tabindex="0" role="region" aria-label="Available leagues table">
+        <table>
+          <thead><tr><th scope="col">League</th><th scope="col">Game</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Registration</th></tr></thead>
+          <tbody>
+            @for (league of catalogue.data; track league.leagueId) {
+              <tr>
+                <th scope="row"><a [routerLink]="['/leaderboards', league.leagueId]">{{ league.leagueName }}</a><small>ID {{ league.leagueId }}</small></th>
+                <td>{{ league.gameName }}</td>
+                <td><time [attr.datetime]="league.startDate">{{ league.startDate | calendarDate }}</time></td>
+                <td><time [attr.datetime]="league.endDate">{{ league.endDate | calendarDate }}</time></td>
+                <td>{{ league.isActive ? 'Open' : 'Closed' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
 </main>

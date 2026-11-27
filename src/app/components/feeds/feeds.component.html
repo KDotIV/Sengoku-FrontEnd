@@ -10,6 +10,7 @@
     </div>
   } @else {
     <div class="toolbar" aria-label="Feed views">
+      @if (users.account()?.isAdmin) { <a routerLink="/feeds/admin">Admin: feeds &amp; calendar</a> }
       <button type="button" [attr.aria-pressed]="view === 'catalogue'" (click)="view = 'catalogue'">Catalogue</button>
       <button type="button" [attr.aria-pressed]="view === 'subscriptions'" (click)="view = 'subscriptions'">My Subscriptions ({{ subscriptions.length }})</button>
       <button type="button" (click)="reload()" [disabled]="loading || subscribing">Reload feeds</button>
