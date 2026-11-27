@@ -4,16 +4,14 @@ import { BracketRunnerComponent } from './components/bracket-runner/bracket-runn
 import { HomeComponent } from './components/home/home.component'; 
 import { CoOpComponent } from './components/co-op/co-op.component';
 import { TournamentFinderComponent } from './components/tournament-finder/tournament-finder.component';
-import { LeaderboardComponent } from './components/leaderboard/leaderboard.component';
 import { UserRegisterComponent } from './components/user/user-register/user-register.component';
 import { UserLoginComponent } from './components/user/user-login/user-login.component';
-import { LeagueDetailsComponent } from './components/leaderboard/league-details/league-details.component';
 import { LeagueRegisterComponent } from './components/leaderboard/league-register/league-register.component';
 
 export const routes: Routes = [
   { path: 'leaderboards/:leagueId/register', component: LeagueRegisterComponent },
-  { path: 'leaderboards/:leagueId', component: LeagueDetailsComponent },
-  { path: 'leaderboards', component: LeaderboardComponent },
+  { path: 'leaderboards/:leagueId', loadComponent: () => import('./components/leaderboard/league-details/league-details.component').then(m => m.LeagueDetailsComponent) },
+  { path: 'leaderboards', loadComponent: () => import('./components/leaderboard/leaderboard.component').then(m => m.LeaderboardComponent) },
   { path: 'tournament-finder', component: TournamentFinderComponent },
   { path: 'feeds', loadComponent: () => import('./components/feeds/feeds.component').then(m => m.FeedsComponent) },
   { path: 'feeds/admin', loadComponent: () => import('./components/feeds/admin/feed-admin.component').then(m => m.FeedAdminComponent) },

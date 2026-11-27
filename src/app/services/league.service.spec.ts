@@ -33,13 +33,49 @@ describe('League membership HTTP contract', () => {
     expect(req.request.method).toBe('GET'); expect(req.request.withCredentials).toBeTrue();
     req.flush({ leagueId: 71, playerId: 42, registered: true });
   });
-  it('loads direct links by league ID and preserves offsets and lastUpdate', () => {
+  it('loads direct links by league ID and keeps calendar dates separate from lastUpdate instants', () => {
     leagues.getLeagueById(71).subscribe(league => {
-      expect(league?.startDate?.toISOString()).toBe('2026-11-27T15:00:00.000Z');
+      expect(league?.startDate).toBe('2026-11-27');
       expect(league?.lastUpdated?.toISOString()).toBe('2026-11-27T16:00:00.000Z');
     });
     const req = http.expectOne(r => r.url === url + '/leagues/GetLeaguesByLeagueIds');
     expect(req.request.params.get('leagueIds')).toBe('71');
     req.flush([{ leagueId: 71, startDate: '2026-11-27T10:00:00-05:00', lastUpdate: '2026-11-27T16:00:00Z' }]);
+  });
+  it('maps schedule wire names, nulls, safe links and actual instants, sorting unknown times last', () => {
+    leagues.queryTournamentsByLeague([71, 72]).subscribe(events => {
+      expect(events.map(event => event.tournamentLinkId)).toEqual([3, 2, 1]);
+      expect(events[0].startTime?.toISOString()).toBe('2026-11-28T02:00:00.000Z');
+      expect(events[0].eventUrl).toBe('https://www.start.gg/tournament/local/event/strive');
+      expect(events[0].viewershipUrls).toEqual(['https://twitch.tv/example']);
+      expect(events[0].entrantsNum).toBe(0);
+      expect(events[1].startTime?.toISOString()).toBe('2026-11-29T02:00:00.000Z');
+      expect(events[2].startTime).toBeNull(); expect(events[2].lastUpdated).toBeNull();
+      expect(events[2].isPast).toBeFalse(); expect(events[2].eventUrl).toBeNull();
+      expect(events[2].playerIds).toEqual([]); expect(events[2].viewershipUrls).toEqual([]);
+      expect(events[2].entrantsNum).toBeNull();
+    });
+    const req = http.expectOne(r => r.url.endsWith('/GetLeagueTournamentSchedule'));
+    expect(req.request.params.getAll('leagueIds')).toEqual(['71', '72']);
+    req.flush([
+      { tournamentLinkId: 1, startTime: null, lastUpdated: '0001-01-01T00:00:00', urlSlug: '//evil.test', playerIds: null, viewershipUrls: null },
+      { tournamentLinkId: 2, startTime: '2026-11-29T02:00:00', urlSlug: null },
+      { tournamentLinkId: 3, startTime: '2026-11-27T21:00:00-05:00', urlSlug: 'tournament/local/event/strive', entrantsNum: 0, viewershipUrls: ['https://twitch.tv/example'] }
+    ]);
+  });
+  it('reads ranking scoreChange/urlSlug, keeps zero changes, and sends the best-result limit', () => {
+    leagues.queryPlayerRankings([71], 4).subscribe(rows => {
+      expect(rows[0].scoreChange).toBe(0); expect(rows[0].urlSlug).toBe('tournament/local/event/strive');
+      expect(rows[0].lastUpdated).toBeNull(); expect(rows[1].scoreChange).toBeNull();
+    });
+    const req = http.expectOne(r => r.url.endsWith('/GetLeaderboardResultsByLeagueId'));
+    expect(req.request.params.get('topN')).toBe('4');
+    req.flush([{ scoreChange: 0, urlSlug: 'tournament/local/event/strive', lastUpdated: null }, { scoreChange: null }]);
+  });
+  it('rejects a malformed collection instead of showing an empty state', () => {
+    let failed = false;
+    leagues.queryAvailableLeagues().subscribe({ next: () => fail('Unexpected success'), error: () => failed = true });
+    http.expectOne(r => r.url.endsWith('/GetAvailableLeagues')).flush({ response: 'not a collection' });
+    expect(failed).toBeTrue();
   });
 });

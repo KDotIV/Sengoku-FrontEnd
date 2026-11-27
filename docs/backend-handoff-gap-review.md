@@ -1,6 +1,6 @@
-# Backend handoff review after batch five
+# Backend handoff review after batch six
 
-Reviewed November 27, 2026 against `C:\Users\fiend\source\Sengoku-Backend\docs\frontend-handoff-2026-11-27.md` and both current working trees. This includes uncommitted changes from batches three through five; it is not a statement about deployed QA. Preserve the backend's pre-existing working-tree changes when preparing a release.
+Reviewed November 27, 2026 against `C:\Users\fiend\source\Sengoku-Backend\docs\frontend-handoff-2026-11-27.md` and both current working trees through batch six; this is not a statement about deployed QA. Preserve pre-existing working-tree changes when preparing a release.
 
 ## Handoff status
 
@@ -46,11 +46,17 @@ The backend authorization matrix is documented in `Sengoku-Backend/docs/legacy-l
 
 Removed frontend files: `services/bracket-runner.service.ts`, `services/tournament-board.service.ts`, and the three files in the unused nested `bracket-runner-tournament-add-overlay` component. Active player-bracket services, models, routed UI and their tests remain in place.
 
+## Batch-six league reads and presentation
+
+League season dates now retain their literal calendar day in every browser timezone. Schedule and ranking wire DTOs are separated from display models and use the actual Provider names. Standings aggregate unique best-N tournament results separately for each game, handle ties, and label included results separately from lifetime participation. The backend honors `topN`, reads bracket start times instead of parent-event times, preserves unknown dates/URLs and tolerates nullable metadata. Catalogue, details, schedule and standings distinguish loading, errors and successful empty responses; retries are isolated and obsolete requests are canceled.
+
+See [league read contracts](league-read-contracts.md) for field mappings, aggregation semantics, compatibility changes and the score-update issue discovered during this review. The companion backend DTO/query/controller changes and local test fixture must accompany this frontend.
+
 ## Remaining gaps, in order
 
-1. **Coordinated deployment and QA acceptance.** Release the membership endpoint and legacy authorization changes with this frontend. Verify the deployed browser origin, session restoration, CSRF and role changes; real Start.gg consent/adoption; Discord OAuth when advertised; and an authorized Discord destination receiving the actual digest. Local captured transports do not prove external delivery. League two-account isolation is covered locally; add the corresponding feed/subscription browser isolation scenario. Exercise five-hour cooldown/queued overflow without changing production-like cooldown data to speed up a test.
+1. **Coordinated deployment and QA acceptance.** Release the membership endpoint, legacy authorization and league-read corrections with this frontend. Verify the deployed browser origin, session restoration, CSRF and role changes; real Start.gg consent/adoption; Discord OAuth when advertised; and an authorized Discord destination receiving the actual digest. Local captured transports do not prove external delivery. League two-account isolation is covered locally; add the corresponding feed/subscription browser isolation scenario. Exercise five-hour cooldown/queued overflow without changing production-like cooldown data to speed up a test.
 2. **Optional destination contracts.** Twitter/X, Instagram and email with Excel remain planned options. Backend capabilities, authorization, destination validation, payload/file contracts, delivery history and retry semantics are needed before enabling them.
-3. **Adjacent league presentation.** League start/end values are database calendar dates while the existing catalogue/detail templates format them as local timestamps, which can display the preceding date west of UTC. Define date-only display semantics separately from UTC event timestamps. Ranking/schedule DTOs and empty-state presentation deserve a focused review; membership and authorization checks do not certify them.
+3. **Legacy score-update correctness and backend authority.** The standings screen currently sums returned result points. The legacy updater still relies on an unpopulated `CurrentScore` and its prior-score query expects columns absent from `player_leagues`. The [batch-seven backend handoff](batch-seven-backend-scoring-handoff.md) defines the proposed repair, saved-score semantics, authoritative standings response, migration and acceptance tests. Backend implementation is being handled separately; no batch-seven runtime fix is included here. The subsequent frontend change must render backend totals/ranks/counts/deltas and retire local scoring. Server-reported league changes remain unverified until that work is complete.
 
 Optional backend improvements from the handoff remain optional: exact delivery eligibility times, a public game-header manifest, friendlier OAuth completion redirects, and a league-to-feed association model. None is necessary to operate the current basic feed workflow.
 
@@ -59,3 +65,5 @@ Optional backend improvements from the handoff remain optional: exact delivery e
 See [local browser testing](local-browser-testing.md) for reproducible commands and current results. Production Angular builds still target the QA Provider from `environment-api.prod.ts`; this task does not change that deployment target. Local tests do not send Discord messages or authenticate with real Start.gg accounts.
 
 Batch-five validation passed: 128 Angular tests, production build, browser-test type checking, all six backend regression harnesses and all three local Chrome workflows. The expanded game picker and Provider artwork availability were checked in the browser.
+
+Batch-six validation passed: 141 Angular tests, production build within size budgets, browser-test type checking, all six backend regression harnesses, real-API league DTO/query checks and all four local Chrome workflows. League date display was checked in Los Angeles and Tokyo; desktop/mobile states and layout were reviewed.

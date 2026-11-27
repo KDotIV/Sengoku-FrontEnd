@@ -4,45 +4,17 @@
   gap: 22px;
 }
 
-.left-container {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
-.player-rankings-container {
-  min-width: 0;
-  overflow-x: auto;
-}
-
 .league-details-container,
 .schedule-container,
 .player-rankings-container {
-  position: relative;
   padding: 20px;
   border: 1px solid rgba(198, 151, 58, .56);
+  border-top-color: var(--aether-cyan);
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02)),
     rgba(8, 12, 26, .72);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .07),
-    inset 0 0 34px rgba(110, 220, 255, .08),
-    0 20px 48px rgba(0, 0, 0, .32);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, .32);
   backdrop-filter: blur(14px);
-}
-
-.league-details-container::before,
-.schedule-container::before,
-.player-rankings-container::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, var(--aether-cyan), transparent 7rem) top left / 100% 1px no-repeat,
-    linear-gradient(180deg, var(--aether-cyan), transparent 5rem) top left / 1px 100% no-repeat,
-    linear-gradient(270deg, rgba(198, 151, 58, .85), transparent 7rem) bottom right / 100% 1px no-repeat,
-    linear-gradient(0deg, rgba(198, 151, 58, .85), transparent 5rem) bottom right / 1px 100% no-repeat;
 }
 
 .table-wrapper {
@@ -99,15 +71,9 @@ a:hover {
   text-decoration: underline;
 }
 
-.schedule-container .table-wrapper table tbody tr.past-event td {
-  background-color: rgba(28, 164, 206, .18) !important;
-  color: var(--text-primary) !important;
-}
-
-@media (max-width: 800px) {
-  .league-details-wrapper {
-    grid-template-columns: 1fr;
-  }
+.past-event td {
+  background-color: rgba(28, 164, 206, .18);
+  color: var(--text-primary);
 }
 
 .league-details-wrapper { max-width: 1200px; margin: 0 auto; }
