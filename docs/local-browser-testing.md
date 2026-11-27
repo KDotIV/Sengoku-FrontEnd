@@ -73,6 +73,7 @@ On this workstation, .NET SDK 11.0.100 produced a duplicate Blazor static-asset 
 - Definitions use `expectedVersion`; webhook connections use the subscription's `expectedVersion`; calendar edits use `version`. Reload after conflicts and after calendar saves, retaining the user's draft.
 - Pass `feed`, `feed-admin`, or `discord-connect` to `apiErrorMessage`. Only bracket imports use Start.gg ownership advice. Server error bodies and webhook URLs are not logged by the client.
 - Keep API timestamps as strings; use `parseUtcDate` at the display boundary for UTC fields. Explicit offsets are honored and offset-free database UTC receives a single `Z`. Calendar inputs require an explicit offset. Missing bracket times stay null.
+- League season start/end fields are calendar dates, not UTC instants. Preserve `YYYY-MM-DD` and format with `CalendarDatePipe`; see [league read contracts](league-read-contracts.md).
 - Connection callback processing belongs to Provider. There is no client-side OAuth callback, pause/resume, or send-now endpoint. OAuth availability comes from options; `deliveryEnabled` does not prove worker health.
 
 ## Validation on November 27, 2026
@@ -90,3 +91,11 @@ The shared game catalogue adds Tekken 7 and Tag Tournament 2 to Tournament Finde
 Backend `LegacyLeagueChecks` exercises all protected legacy actions through real session/CSRF middleware with workflow spies, so denial is checked before any downstream action. It covers admin access, role revocation, personal and organization ownership, safe errors and invalid commands. This is independent of external Discord/Start.gg services. See the updated [handoff gap review](backend-handoff-gap-review.md) and the backend's `docs/legacy-league-authorization.md` for compatibility changes.
 
 Validated November 27, 2026: production build, browser-test TypeScript checking, 128 Angular tests, all six backend regression harnesses, and all three local Chrome workflows passed. The expanded mobile game picker was visually reviewed. The backend build used SDK 10.0.402; browser/frontend tooling used Node 24.22.3. No QA data or real external notifications were used.
+
+## Batch six
+
+The local backend now also seeds `900023` (a multi-game league with best-N results, a tied score, zero entrants and unknown bracket times) and `900024` (unknown season dates and empty schedule/standings). `LeagueReadChecks` runs real anonymous HTTP checks before the local harness starts serving: date/null serialization, actual bracket times, result limits 1/3/4, wire names and 400 validation. These fixtures and checks exist only in the loopback-guarded test executable.
+
+The fourth Chrome workflow, `league-read-workflow.spec.ts`, checks real API data, season-date stability in Los Angeles and Tokyo, actual bracket-time conversion, separate game standings, and desktop/mobile layout. It then overrides only read responses to exercise pending, error, empty, retry and rate-limit states, including a schedule failure that leaves standings visible. Invalid IDs, missing leagues and direct-link metadata recovery are covered. This read-only workflow can be repeated without resetting the newcomer membership fixture.
+
+Validated November 27, 2026: 141 Angular tests, production build, browser-test TypeScript checking, all six backend regression harnesses, the new real-API league checks, and all four local Chrome workflows passed. The production initial bundle is 489.36 kB after lazy-loading catalogue/details, within the existing budget. The legacy score-update calculation remains a documented follow-up in the [handoff gap review](backend-handoff-gap-review.md).
