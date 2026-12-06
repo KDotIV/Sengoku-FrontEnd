@@ -4,9 +4,12 @@
     <h2>{{ snapshot().phaseName || 'Phase awaiting assignment' }} · {{ poolLabel(snapshot().poolName, snapshot().phaseGroupId) }}</h2>
     <p class="state">{{ state().label }}</p>
     <p>{{ state().description }}</p>
+    @if (snapshot().finalPlacement; as placement) {
+      <p class="final-standing">Final placement: {{ placement }}@if (snapshot().entrantCount; as field) { of {{ field }} }</p>
+    }
     <div class="timestamps">
       <p>Snapshot captured <time [attr.datetime]="snapshot().capturedAt">{{ utc(snapshot().capturedAt) | date:'medium' }}</time></p>
-      <p>@if (snapshot().startTime) { Bracket starts <time [attr.datetime]="snapshot().startTime">{{ utc(snapshot().startTime) | date:'medium' }}</time> } @else { Bracket start time not published }</p>
+      <p>@if (snapshot().startTime) { Published bracket start <time [attr.datetime]="snapshot().startTime">{{ utc(snapshot().startTime) | date:'medium' }}</time> } @else { Bracket start time not published }</p>
     </div>
   </header>
   <div class="scouting-layout">
@@ -37,6 +40,47 @@
       </section>
     }
   } @else { <p class="empty-path">No upcoming opponents are published in this capture.</p> }
+  <section class="played-history" aria-label="Played sets">
+    <h3 class="group-title">Played sets across this event</h3>
+    @if (history(); as sets) {
+      @if (sets.length) {
+        <p class="run-record">{{ wins() }} {{ wins() === 1 ? 'win' : 'wins' }} · {{ losses() }} {{ losses() === 1 ? 'loss' : 'losses' }} · {{ sets.length }} completed sets@if (unresolved()) { · {{ unresolved() }} results unreported }</p>
+        <p class="path-note">Ordered by phase and bracket progression, using published completion times where available.
+          @if (snapshot().playedSetsOrder === 'PhaseProgressionFallback') { Some completion times are missing; their exact timing is unknown. }
+        </p>
+        <ol class="played-sets">
+          @for (set of sets; track set.setId) {
+            <li [attr.data-set-id]="set.setId">
+              <div class="played-heading"><strong>{{ set.opponentName }}</strong><span class="set-result" [class.loss]="set.result === 'Loss'">{{ set.result === 'Unresolved' ? 'Result unreported' : set.result }}</span></div>
+              <p class="set-detail">{{ set.phaseName || 'Phase' }} · {{ poolLabel(set.poolName, set.phaseGroupId) }} ·
+                @if (setUrl(set); as link) { <a [href]="link" target="_blank" rel="noopener noreferrer">{{ set.roundLabel || 'View set' }}</a> }
+                @else { {{ set.roundLabel || 'Round not reported' }} }
+              </p>
+              <p class="set-detail">@if (set.displayScore) { Score: {{ set.displayScore }} }
+                @else if (set.playerScore !== null && set.opponentScore !== null) { Score: {{ set.playerScore }}–{{ set.opponentScore }} }
+                @else { Numeric score not reported }
+                · @if (utc(set.completedAt); as completed) { <time [attr.datetime]="set.completedAt">{{ completed | date:'medium' }}</time> }
+                @else { Completion time not reported }
+              </p>
+            </li>
+          }
+        </ol>
+        <section aria-label="Played opponent dossiers">
+          <h3 class="group-title">Played opponents</h3>
+          <p class="path-note">Each opponent appears once here. Rematches remain separate in the set history above.</p>
+          <div class="card-grid">
+            @for (opponent of playedOpponents(); track opponent.opponentStartggPlayerId) {
+              @if (cards().get(opponent.opponentStartggPlayerId); as card) { <app-bracket-player-card [player]="card" context="Played opponent" /> }
+              @else { <p>{{ opponent.opponentName }} · Player history unavailable.</p> }
+            }
+          </div>
+        </section>
+      } @else { <p class="empty-path">No completed head-to-head sets were found for this run.</p> }
+      @if (snapshot().byeCount) { <p class="path-note">{{ snapshot().byeCount }} bye(s) excluded from played opponents and the win/loss record.</p> }
+    } @else {
+      <p class="history-unavailable">Played-set history was not captured in this older snapshot. A signed-in viewer can refresh it to retrieve the run.</p>
+    }
+  </section>
   </div>
   </div>
 </section>

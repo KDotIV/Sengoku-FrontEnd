@@ -1,5 +1,5 @@
 export interface BracketEventChoice { eventId: number; eventSlug: string; name: string; game: string | null; }
-export interface BracketPlayerChoice { startggPlayerId: number; entrantId: number; gamerTag: string; }
+export interface BracketPlayerChoice { startggPlayerId: number; entrantId: number; gamerTag: string; prefix?: string | null; }
 export interface BracketLookupResult { events: BracketEventChoice[]; players: BracketPlayerChoice[]; }
 export interface BracketSelection { eventSlug: string; startggPlayerId: number; }
 export type BracketState = 'AwaitingAssignment' | 'AwaitingSeeding' | 'Scheduled' | 'Active' |
@@ -17,12 +17,23 @@ export interface BracketPlayerCard {
     gameId: number; gameName: string; placement: number; entrants: number; startTime: string;
   }>;
 }
+export interface BracketPlayedSet {
+  setId: string; setUrl: string; sequence: number;
+  phaseId: number; phaseGroupId: number; phaseName: string | null; poolName: string | null;
+  roundLabel: string; round: number;
+  opponentEntrantId: number; opponentStartggPlayerId: number; opponentName: string;
+  result: 'Win' | 'Loss' | 'Unresolved'; playerScore: number | null; opponentScore: number | null;
+  displayScore: string | null; completedAt: string | null; startedAt: string | null;
+}
 export interface BracketSnapshot {
   snapshotId: string; watchId: string; eventId: number; eventSlug: string; eventName: string;
   startggPlayerId: number; entrantId: number; phaseId: number | null; phaseGroupId: number | null;
   phaseName: string | null; poolName: string | null; bracketType: string | null;
   startTime: string | null; capturedAt: string; state: BracketState;
   path: BracketPathEntry[]; players: BracketPlayerCard[];
+  finalPlacement?: number | null; entrantCount?: number | null;
+  playedSetsStatus?: 'NotCaptured' | 'Complete'; playedSetsOrder?: 'PhaseProgressionCompletion' | 'PhaseProgressionFallback' | null;
+  byeCount?: number | null; playedSets?: BracketPlayedSet[] | null;
 }
 export interface BracketWatchResult {
   watchId: string; outcome: 'Cached' | 'Refreshing' | 'Cooldown';

@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject } from 'rxjs';
 import { BracketRunnerComponent } from './bracket-runner.component';
 import { UserService } from '../../services/user.service';
-import { testEventSlug, testSnapshot, testWatch, testWatchId } from '../../services/bracket-snapshot.test-data';
+import { testCompletedSnapshot, testEventSlug, testSnapshot, testWatch, testWatchId } from '../../services/bracket-snapshot.test-data';
 import { BracketWatchResult } from '../../services/bracket-snapshot.models';
 import { environment } from '../../../environments/environment-api';
 
@@ -34,6 +34,34 @@ describe('BracketRunner snapshot acceptance', () => {
     fixture.detectChanges(); return fixture.componentInstance;
   }
   function csrf(): void { http.expectOne(environment.apiUrl + '/user/Csrf').flush({ requestToken: 'csrf' }); }
+
+  it('renders all completed matches, distinct dossiers, placement and published scores for anonymous viewers', () => {
+    const snapshot = testCompletedSnapshot();
+    start(testWatch({ snapshot, rounds: [snapshot] }), true);
+    const dom: HTMLElement = fixture.nativeElement;
+    expect(dom.querySelectorAll('.played-sets li').length).toBe(8);
+    expect(dom.querySelectorAll('[aria-label="Played opponent dossiers"] app-bracket-player-card').length).toBe(6);
+    expect(dom.querySelector('.run-record')?.textContent).toContain('7 wins · 1 loss · 8 completed sets');
+    expect(dom.querySelector('.final-standing')?.textContent).toMatch(/1\s*of\s*26/);
+    expect(dom.textContent).toContain('Grand Final Reset');
+    expect(dom.textContent).toContain('Numeric score not reported');
+    expect(dom.textContent).toContain('Completion time not reported');
+    expect(dom.textContent).not.toContain('Next opponent');
+    expect(dom.querySelector('.played-sets li:last-child a')?.getAttribute('href')).toContain('/set/1007');
+    http.expectNone(environment.apiUrl + '/user/Csrf');
+    http.expectNone(api + '/Snapshots');
+  });
+
+  it('distinguishes legacy captures from a verified zero-match run', () => {
+    const snapshot = testSnapshot({ state: 'Completed', path: [] });
+    const component = start(testWatch({ snapshot, rounds: [snapshot] }), true);
+    expect(fixture.nativeElement.textContent).toContain('not captured in this older snapshot');
+    const empty = { ...snapshot, playedSetsStatus: 'Complete' as const, playedSets: [] };
+    component.result = testWatch({ snapshot: empty, rounds: [empty] }); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No completed head-to-head sets');
+    expect(fixture.nativeElement.textContent).not.toContain('not captured in this older snapshot');
+  });
+
 
   for (const anonymous of [false, true]) {
     it(`shows tournament and player inputs immediately when ${anonymous ? 'signed out' : 'signed in'}`, () => {
