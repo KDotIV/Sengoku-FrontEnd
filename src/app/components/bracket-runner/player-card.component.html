@@ -1,25 +1,25 @@
 <article class="dossier" [class.next-opponent]="context().includes('next') || context().includes('Next')" [attr.aria-label]="player().gamerTag + ' player card'">
   <header>
-    <div class="kicker"><span>BracketRunner</span>@if (context()) { <span class="context">{{ context() }}</span> }</div>
-    <div class="portrait">
+    <ng-content select="[event-context]" />
+    <div class="kicker"><span>{{ banner() ? 'Following' : 'BracketRunner' }}</span>@if (context()) { <span class="context">{{ context() }}</span> }</div>
+    <div class="identity"><div class="portrait">
       @if (imageUrl(); as image) {
         <img [src]="image" [alt]="player().gamerTag + ' public profile image'" loading="lazy" referrerpolicy="no-referrer" (error)="imageFailed()" />
       } @else { <span role="img" aria-label="Profile image unavailable">{{ initials() }}</span> }
     </div>
     <h3>{{ player().gamerTag }}</h3>
+    </div>
+    <ng-content select="[run-context]" />
+    <ng-content select="[match-context]" />
   </header>
+  @if (banner()) { <div class="summary-games"><ng-container [ngTemplateOutlet]="games" /></div> }
+  <details class="history" [open]="!banner() && !compact()">
+  <summary>Player history</summary>
   <div class="content">
     @if (player().historyStatus === 'Unavailable') {
       <div class="empty"><h4>History unavailable</h4><p>A public Start.gg profile could not be found. This player's bracket path is still available.</p></div>
     } @else {
-      <section aria-label="Top games by singles events entered">
-        <div class="section-title"><h4>Top games</h4><span>Singles events entered</span></div>
-        <ul class="games">
-          @for (game of player().topGames.slice(0, 3); track game.gameId) {
-            <li><span>{{ game.name }}</span><span class="count">{{ game.enteredEvents }} {{ game.enteredEvents === 1 ? 'event' : 'events' }}</span></li>
-          } @empty { <li class="no-games">No qualifying singles events in this period.</li> }
-        </ul>
-      </section>
+      @if (!banner()) { <ng-container [ngTemplateOutlet]="games" /> }
       <section class="placements" aria-label="Best tournament placements">
         <div class="section-title"><h4>Best placements</h4><span>Past six months</span></div>
         <ol>
@@ -41,8 +41,27 @@
       </section>
     }
   </div>
+  @if (banner()) { <ng-container [ngTemplateOutlet]="historyDates" /> }
+  </details>
+  @if (!banner()) { <ng-container [ngTemplateOutlet]="historyDates" /> }
+</article>
+
+<ng-template #games>
+  <section aria-label="Top games by singles events entered">
+    <div class="section-title"><h4>Top games</h4><span>Singles events entered</span></div>
+    @if (player().historyStatus === 'Unavailable') { <p class="empty">Public game history unavailable.</p> }
+    @else {
+      <ul class="games">
+        @for (game of player().topGames.slice(0, 3); track game.gameId) {
+          <li><span>{{ game.name }}</span><span class="count">{{ game.enteredEvents }} {{ game.enteredEvents === 1 ? 'event' : 'events' }}</span></li>
+        } @empty { <li class="no-games">No qualifying singles events in this period.</li> }
+      </ul>
+    }
+  </section>
+</ng-template>
+<ng-template #historyDates>
   <footer>
     <p>History as of <time [attr.datetime]="player().asOf">{{ utc(player().asOf) | date:'medium' }}</time></p>
     <p>{{ utc(player().windowStart) | date:'mediumDate':'UTC' }}–{{ utc(player().asOf) | date:'mediumDate':'UTC' }} (UTC) · Public Start.gg results</p>
   </footer>
-</article>
+</ng-template>

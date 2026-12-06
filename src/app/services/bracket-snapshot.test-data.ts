@@ -45,3 +45,19 @@ export function testCompletedSnapshot(): BracketSnapshot {
       completedAt: index === 7 ? null : '2026-12-05T19:30:00Z', startedAt: null
     })) });
 }
+
+export function testCarouselSnapshot(): BracketSnapshot {
+  const names = ['Rival', 'Kaze', 'A very long gamerTag with spaces and Møkū', 'Sora', 'Ren', 'Private history', 'Missing dossier'];
+  const players = [testPlayer(), ...names.slice(0, -1).map((name, i) => testPlayer(101 + i, name))];
+  for (const player of players) {
+    player.topGames.push({ gameId: 2, name: 'Guilty Gear Strive', enteredEvents: 8 }, { gameId: 3, name: 'Tekken 8', enteredEvents: 4 });
+    const best = player.bestPlacements[0];
+    player.bestPlacements = Array.from({ length: 5 }, (_, i) => ({ ...best, tournamentId: i + 1, tournamentName: ['Autumn Clash', 'Arcade Summit', 'Weekend Warriors', 'Night Shift Open', 'City Clash'][i], placement: i + 1 }));
+  }
+  players[4].topGames = []; players[4].bestPlacements = [];
+  players[6].historyStatus = 'Unavailable'; players[6].topGames = []; players[6].bestPlacements = [];
+  return testSnapshot({ players, path: names.map((name, i) => ({
+    entrantId: 21 + i, playerLink: 101 + i, gamerTag: name,
+    pathStep: [1, 2, 2, 3, 3, null, null][i], pathSetId: `set-${i}`, pathSetIdentifier: `A${i + 1}`, sourceSetIdentifier: 'Unresolved'
+  })) });
+}

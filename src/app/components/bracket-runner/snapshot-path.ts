@@ -1,5 +1,10 @@
 import { BracketPathEntry, BracketSnapshot } from '../../services/bracket-snapshot.models';
 
+export function poolLabel(name: string | null, id: number | null = null): string {
+  const label = name?.trim();
+  return label ? (/^pool\b/i.test(label) ? label : `Pool ${label}`) : id == null ? 'Pool awaiting assignment' : `Pool ${id}`;
+}
+
 export interface SnapshotPathGroup { step: number | null; entries: BracketPathEntry[]; }
 export function pathGroups(snapshot: BracketSnapshot): SnapshotPathGroup[] {
   const groups = new Map<number | null, BracketPathEntry[]>();
