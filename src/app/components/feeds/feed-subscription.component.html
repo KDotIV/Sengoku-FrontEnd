@@ -28,7 +28,7 @@
     }
     <div class="history">
       <div class="heading"><h3>Delivery history</h3><button type="button" (click)="loadHistory()" [disabled]="historyLoading || !!busy">Refresh history</button></div>
-      <p>Confirmed event digests are sent at least <strong>five hours apart</strong>. Connecting or reconnecting does not reset this cooldown.</p>
+      <p class="cooldown-policy">{{ cooldownMessage }}</p>
       <p class="muted">A saved connection does not guarantee delivery. New events may take time to arrive.</p>
       @if (lastSent; as sent) { <p>Last confirmed send: {{ sent | date:'medium' }}</p> }
       @if (current.nextRunAtUtc) { <p class="muted">Next scheduled check: {{ utc(current.nextRunAtUtc) | date:'medium' }}. This is not a promised send time.</p> }

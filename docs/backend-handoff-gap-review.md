@@ -1,5 +1,7 @@
 # Backend handoff review after batch six
 
+> Historical November 27 review. See [current integration context](current-integration-context.md) for the December 6 assessment: the main runner now uses snapshots, legacy imports live at `/bracket-runner/imports`, feed cooldowns are configurable, and the VIP proxy/Junes handoffs are newer. Batch-seven scoring remains pending.
+
 Reviewed November 27, 2026 against `C:\Users\fiend\source\Sengoku-Backend\docs\frontend-handoff-2026-11-27.md` and both current working trees through batch six; this is not a statement about deployed QA. Preserve pre-existing working-tree changes when preparing a release.
 
 ## Handoff status

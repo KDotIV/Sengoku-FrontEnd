@@ -1,16 +1,27 @@
 # Sengoku frontend working agreements
 
-## Frontend and backend boundary
+## Start here
 
-This chat/repository owns frontend work. The backend checkout at
-`C:\Users\fiend\source\Sengoku-Backend` is a read-only reference unless the user
-explicitly authorizes backend implementation work. Backend work has separate
-context and ownership; integration handoffs are the source of truth between the
-repositories.
+- Read [current integration context](docs/current-integration-context.md) for the
+  December 6, 2026 revision map, accepted handoffs, verified gaps and evidence limits.
+  Recheck repository revisions before carrying its deployment observations forward.
+- Read the actual routes, services and current sibling handoffs before acting on
+  older chat history. November's feed backlog and October's main BracketRunner flow
+  are historical; snapshot generation and legacy imports now have separate routes.
 
-- Do not change backend code, configuration, migrations, fixtures, branches or
-  worktrees, or start/reconfigure backend services from a frontend task merely
-  because an integration gap is discovered.
+## Frontend, Backend and Junes boundary
+
+This chat/repository owns frontend work. Resolve sibling checkouts from the current
+workspace: on this workstation they are `C:\Users\Brwnber\source\repos\Sengoku-Backend`
+and `C:\Users\Brwnber\source\repos\Sengoku-Junes`. Older handoffs name
+`C:\Users\fiend\source`; those are historical locations, not additional targets.
+Both siblings are read-only references unless the user explicitly authorizes work
+there. Integration handoffs define the boundary; do not edit sibling instructions,
+code, configuration, migrations, fixtures, branches or worktrees as a side effect.
+
+- Do not start/reconfigure Backend or Junes services, activate discovery/polling,
+  deploy hosts, or insert real VIP sources merely because a frontend integration
+  gap is discovered. Documentation of a launcher is not authorization to run it.
 - A request to assess the handoff, verify an integration, or fix frontend behavior
   does not authorize backend implementation. Ask for explicit backend scope only
   if needed; otherwise produce a concrete handoff and continue independent
@@ -21,7 +32,9 @@ repositories.
 - Do not implement frontend code against an invented or unapproved backend DTO.
   Clearly label any suggested contract as a proposal, not an existing endpoint.
 - Do not rebuild the existing account flows. Reuse `UserService`, session/CSRF
-  handling, and validated sign-in/registration return destinations.
+  handling, and validated sign-in/registration return destinations. Use its
+  credentialed reads and protected POST/PUT/DELETE helpers; do not replay writes
+  automatically or allow a write waiting on CSRF to cross an account change.
 
 ## Verification and evidence
 
@@ -58,8 +71,8 @@ repositories.
   Additional data requirements are in the
   [matchup-context handoff](docs/bracket-runner-matchup-context-handoff.md).
 - Finished brackets must support reviewing actual opponents faced, including
-  losses, repeated opponents, grand-final resets, and earlier pools. This needs
-  a backend-owned history contract; an empty future path is not a match history.
+  losses, repeated opponents, grand-final resets, and earlier pools. Use the accepted
+  backend-owned played-set contract; an empty future path is not a match history.
 - Never reconstruct played matches from hypothetical candidates, infer outcomes
   from card statistics, or call a completed opponent a next opponent.
 - Sponsor prefixes and gamerTags are distinct Start.gg fields. Do not strip a
@@ -67,8 +80,105 @@ repositories.
 - The concrete real-data case and completed acceptance evidence are documented in
   [the live Start.gg handoff](docs/bracket-runner-live-startgg-handoff.md).
   The accepted completed-run contract is in backend commit `4405c3f`, with frontend
-  integration in `719841d`. The primary backend checkout may lag that commit; check
-  the revision before treating its handoff as current.
+  integration in `719841d`. Backend `190fa9b` includes that commit as of December 6;
+  recheck ancestry and deployment evidence rather than assuming any checkout or
+  deployed API has the same contract.
 - Only `playedSetsStatus: Complete` with an actual array confirms captured history.
   An empty array verifies zero matches; null or missing history remains unknown.
   Preserve server set order, separate byes from the record, and never invent scores.
+
+## Snapshot and legacy route boundaries
+
+- Main `/bracket-runner` uses `BracketSnapshotService`: tournament/event URL plus
+  exact gamerTag or an external Start.gg player ID. Any signed-in account can look
+  up/generate/refresh with CSRF; verified ownership is not required. Never confuse
+  an external ID with the account's local player ID or silently resolve ambiguity.
+- `/bracket-runner/:watchId` is public and reloadable. Public GET reads saved data
+  and never generates upstream work. `/bracket-runner/imports` alone retains the
+  previous `PlayerBracketService` stored-path/verified-account import workflow.
+- Honor server cooldowns, preserve last-good captures on refresh failure, recover
+  uncertain writes with a read, and stop polling terminal captures. Keep snapshot
+  DTOs distinct from legacy import DTOs. Both backend snapshot/card caching and a
+  bounded frontend watch cache already exist; measure before adding another cache.
+
+## Feeds, leagues and shared conventions
+
+- Feeds use GUID definitions/subscriptions, not numeric league IDs. Discord webhook
+  setup is primary; OAuth is capability-controlled. X, Instagram and email/Excel
+  remain planned. Use Provider options to decide supported channels and games.
+- Admin access comes from the session's `isAdmin`, with server authorization still
+  authoritative. Preserve drafts on version conflicts, reconcile uncertain saves
+  by reading, and clear protected drafts on identity changes. Never persist webhook
+  secrets in browser storage or logs. See [feed administration](docs/feed-administration.md).
+- Backend `cooldownHours` is configurable (0–168, default 5), not a universal five-hour
+  interval. Admin controls and subscription messages consume the existing policy;
+  missing response values stay unknown. Blank edits preserve the server value. See
+  [cooldown integration](docs/feed-cooldown-integration.md). A connected destination
+  or acknowledgement is not delivery proof.
+- League membership uses session-derived `/leagues/{id}/registration`, requiring
+  verified Start.gg linking for joining. The retired account-creating endpoint must
+  not be revived. Standings still use transitional result aggregation; the
+  [batch-seven scoring handoff](docs/batch-seven-backend-scoring-handoff.md) remains
+  unimplemented and its suggested DTO is not an approved runtime contract.
+- Reuse `shared/game-catalogue.ts` for presentation, `date-only.ts` for season
+  calendar days and `utc-date.ts` for instants. Do not fabricate unknown dates,
+  game identities, supported feed options or per-game score changes.
+
+## Junes integration boundary
+
+- Junes owns broadcast discovery, verification and the VIP registry. Public
+  `/api/tv/channels`, editions and live reads are separate from Provider account
+  APIs and use no cookie credentials. Editions and weekly VIP windows are not
+  proof of liveness; render only server-returned eligible live results.
+- The VIP editor is at `/admin/vip-sources`, with Admin navigation and existing
+  session/CSRF. See [frontend VIP integration](docs/vip-source-admin-integration.md)
+  for catalogue-origin setup and verification limits. Its Provider GET/PUT contract is in
+  Backend `docs/vip-admin-integration.md` and Junes `docs/vip-admin-handoff.md`.
+  Reuse `UserService` and Admin checks; create at version 0, edit at returned version,
+  disable with a full PUT, reconcile 409/uncertain saves, and never invent DELETE.
+  Never expose `X-Junes-Admin-Key` or call the internal gateway from the browser.
+- Only administrators add or manage VIP sources. Other users submit a separate
+  data-add request for their Twitch or YouTube channel, for administrator review.
+  Submitting a request does not create/enable a source or grant VIP status. No
+  approved submission/review API or request form exists yet; see the
+  [channel-request handoff](docs/vip-source-request-handoff.md). Do not expose the
+  admin editor to regular users or send their requests to its PUT endpoint.
+- Keep Junes game IDs distinct from Twitch categories and YouTube channel/video
+  IDs. VIP enablement does not approve every broadcast. Dated program approval and
+  fresh provider/game/content evidence are separate server-owned requirements.
+- New source requires Junes schema 005/private DatabaseAssets rc.3; documented QA
+  Worker evidence is schema 004 with polling disabled. Check current rollout status
+  in Junes `docs/content-eligibility.md` and `docs/worker-azure-deployment.md`.
+  Healthy hosts do not prove provider polling or an end-to-end guide is working.
+- Guide snapshots, SignalR, program-management forms and replays remain deferred.
+  Media ownership is still a staged shadow transfer; frontend tasks cannot remove
+  legacy fields or authorize the ownership cutover.
+- The public Watch Guide is separate from VIP administration. The owner confirmed
+  its public API URL is not ready. Junes architecture/foundation and the linked
+  Channel Surfer assessment define behavior, not an approved visual layout. See
+  [design context](docs/current-integration-context.md#watch-guide-design-review--december-6).
+  The owner's latest direction is a static lineup of game-specific channels
+  (e.g. Tekken, City of the Wolves, Smash Ultimate), each carrying only its game's
+  tournaments, podcasts and content. Do not organize the page around one active
+  player or substitute a transient broadcaster list for those persistent channels.
+  Playback layout/autoplay remains unspecified. The current backend first release
+  serves live tournaments and curated live podcasts; never draw confirmed broadcast
+  slots from tournament dates or expected VIP windows.
+
+## Frontend verification commands and environments
+
+- Select a Node version supported by `package.json` (Node 26 matches `.nvmrc`).
+  Relevant frontend checks: `npm run test:unit`, `npm run test:e2e:bracket`,
+  `npx tsc -p e2e/tsconfig.json`, and `npm run build`. Run checks appropriate to
+  the change; documentation-only work does not establish new runtime acceptance.
+- Development uses `/api` through the HTTPS loopback proxy in `proxy.local.json`.
+  This is not a production CORS test. Production builds still target the QA Provider
+  in `environment-api.prod.ts`; do not assume the filename implies production data.
+- The bracket browser suite uses synthetic responses and owns port 4275. Local
+  integration owns frontend port 4200 and requires an already authorized isolated
+  backend. The opt-in live Start.gg suite owns 4201 and creates disposable data;
+  never point those write/fault workflows at QA. The separate QA-read suite uses an
+  existing QA-backed frontend on 4201 and only reads a supplied public watch.
+- Consult [local browser testing](docs/local-browser-testing.md) and
+  [snapshot testing](docs/bracket-runner-snapshots.md) for prerequisites. Do not
+  start sibling services or change targets simply to make tests pass.

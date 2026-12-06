@@ -44,6 +44,58 @@ function setupCalendar() {
   return { ...services, fixture, component: fixture.componentInstance };
 }
 describe('Admin feed writes', () => {
+  it('defaults new feeds to five hours and loads saved cooldowns without resetting them', () => {
+    const { component, fixture } = setupFeed();
+    component.startNew(); expect(component.draft.cooldownHours).toBe(5);
+    for (const cooldownHours of [0, 1, 24, 168, null, undefined]) {
+      component.select({ ...testFeed, cooldownHours }); fixture.detectChanges();
+      expect(component.draft.cooldownHours).toBe(cooldownHours);
+      component.setMode('Daily'); component.setMode('Interval'); component.setMode('OnInsert');
+      expect(component.draft.cooldownHours).toBe(cooldownHours);
+    }
+    expect(fixture.nativeElement.textContent).toContain('Leave blank to keep the current saved cooldown');
+  });
+  it('validates integer cooldown bounds and permits the backend default/preserve behavior', () => {
+    const { component, feeds } = setupFeed();
+    for (const value of [-1, 169, 1.5, NaN, Infinity]) {
+      component.draft.cooldownHours = value; component.save();
+      expect(component.error).toContain('0–168');
+    }
+    expect(feeds.updateDefinition).not.toHaveBeenCalled();
+    for (const value of [0, 1, 5, 168, null, undefined]) {
+      component.draft.cooldownHours = value;
+      expect(component.validate()).toBe('');
+    }
+  });
+  it('sends zero from the rendered admin control and reloads the saved policy and version', async () => {
+    const { component, feeds, fixture } = setupFeed();
+    fixture.detectChanges(); await fixture.whenStable();
+    const input = fixture.nativeElement.querySelector('input[name="cooldownHours"]') as HTMLInputElement;
+    input.value = '0'; input.dispatchEvent(new Event('input')); fixture.detectChanges();
+    feeds.updateDefinition.and.returnValue(of({ ...testFeed, cooldownHours: 0, version: 4 }));
+    feeds.listDefinitions.and.returnValue(of([{ ...testFeed, cooldownHours: 0, version: 4 }]));
+    component.save();
+    expect(feeds.updateDefinition.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ cooldownHours: 0, expectedVersion: 3 }));
+    expect(component.draft.cooldownHours).toBe(0); expect(component.selected?.version).toBe(4);
+  });
+  it('retains cooldown edits through conflicts and lets the admin adopt the saved policy', () => {
+    const { component, feeds } = setupFeed();
+    component.draft.cooldownHours = 24;
+    feeds.updateDefinition.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    feeds.listDefinitions.and.returnValue(of([{ ...testFeed, cooldownHours: 0, version: 7 }]));
+    component.save(); component.save();
+    expect(feeds.updateDefinition).toHaveBeenCalledTimes(1);
+    expect(component.reviewRows.find(row => row.field === 'Delivery cooldown (hours)')).toEqual({ field: 'Delivery cooldown (hours)', draft: '24', saved: '0' });
+    component.keepDraft();
+    expect(component.draft.cooldownHours).toBe(24); expect(component.selected?.version).toBe(7);
+    feeds.updateDefinition.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    feeds.listDefinitions.and.returnValue(of([{ ...testFeed, cooldownHours: 24, version: 8 }]));
+    component.save(); component.save();
+    expect(feeds.updateDefinition).toHaveBeenCalledTimes(2);
+    component.useSaved();
+    expect(component.draft.cooldownHours).toBe(24); expect(component.selected?.version).toBe(8);
+  });
+
   it('retains the draft after 409 and requires review before saving with the current version', () => {
     const { component, feeds } = setupFeed();
     component.draft.name = 'My edited name';

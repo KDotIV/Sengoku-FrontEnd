@@ -75,6 +75,29 @@ describe('Event feed HTTP contracts', () => {
     remove.flush(null, { status: 204, statusText: 'No Content' });
   });
 
+  it('preserves cooldown request semantics and returns effective definition/subscription values', () => {
+    for (const cooldownHours of [undefined, null, 0, 1, 168]) {
+      const request = cooldownHours === undefined ? draft : { ...draft, cooldownHours };
+      feeds.createDefinition(request).subscribe(saved => expect(saved.cooldownHours).toBe(cooldownHours ?? 5));
+      if (cooldownHours === undefined) csrf();
+      const create = http.expectOne(base + '/create');
+      expect(create.request.body.cooldownHours).toBe(cooldownHours);
+      expect(create.request.withCredentials).toBeTrue();
+      expect(create.request.headers.get('X-CSRF-TOKEN')).toBe('feed-token');
+      create.flush({ ...draft, id: feedId, version: 1, cooldownHours: cooldownHours ?? 5 });
+      feeds.updateDefinition(feedId, { ...request, expectedVersion: 1 }).subscribe(saved => expect(saved.cooldownHours).toBe(cooldownHours ?? 24));
+      const update = http.expectOne(base + '/' + feedId);
+      expect(update.request.body.cooldownHours).toBe(cooldownHours);
+      expect(update.request.body.expectedVersion).toBe(1);
+      expect(update.request.headers.get('X-CSRF-TOKEN')).toBe('feed-token');
+      update.flush({ ...draft, id: feedId, version: 2, cooldownHours: cooldownHours ?? 24 });
+    }
+    feeds.getSubscription(subscriptionId).subscribe(saved => expect(saved.cooldownHours).toBe(0));
+    http.expectOne(base + '/subscriptions/' + subscriptionId).flush({ id: subscriptionId, cooldownHours: 0 });
+    feeds.listSubscriptions().subscribe(saved => expect(saved[0].cooldownHours).toBe(168));
+    http.expectOne(base + '/subscriptions').flush([{ id: subscriptionId, cooldownHours: 168 }]);
+  });
+
   it('posts preview filters directly with CSRF and preserves bracket nulls and wire timestamps', () => {
     feeds.preview(filter).subscribe(preview => {
       expect(preview.hasMore).toBeTrue();

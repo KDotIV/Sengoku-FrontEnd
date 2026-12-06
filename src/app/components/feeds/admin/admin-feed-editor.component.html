@@ -40,7 +40,11 @@
         </select></label>
         @if (draft.schedule.mode === 'Daily') { <label>Daily time (UTC)<input name="utcTime" type="time" [(ngModel)]="draft.schedule.utcTime" required /></label> }
         @if (draft.schedule.mode === 'Interval') { <label>Interval hours<input name="intervalHours" type="number" min="1" max="168" [(ngModel)]="draft.schedule.intervalHours" required /></label> }
-        <p class="muted">Scheduled checks respect the minimum five-hour delivery interval.</p>
+        <label>Delivery cooldown (hours)
+          <input name="cooldownHours" type="number" min="0" max="168" step="1" [(ngModel)]="draft.cooldownHours" aria-describedby="cooldown-help" />
+        </label>
+        <p id="cooldown-help" class="muted">Minimum hours between confirmed event digests for each subscriber, independent of the schedule. Use a whole number from 0 to 168; 0 removes the extra cooldown. Schedule checks and delivery retries still apply.</p>
+        <p class="muted">{{ selected ? 'Leave blank to keep the current saved cooldown.' : 'Leave blank to use the default of 5 hours.' }} Changing this setting does not reset confirmed-send history or promise a delivery time.</p>
         <button class="primary" type="submit">{{ selected ? 'Save feed changes' : 'Create feed' }}</button>
       </fieldset>
     </form>

@@ -7,10 +7,10 @@ describe('Account return destinations', () => {
     expect(accountReturnTo('/bracket-runner/../account')).toBe('/');
   });
   it('preserves league registration and the supported existing destinations', () => {
-    for (const path of ['/leaderboards/71/register', '/feeds/admin', '/bracket-runner', '/account']) expect(accountReturnTo(path)).toBe(path);
+    for (const path of ['/leaderboards/71/register', '/feeds/admin', '/admin/vip-sources', '/bracket-runner', '/account']) expect(accountReturnTo(path)).toBe(path);
   });
   it('rejects external URLs, queries, fragments and invalid league IDs', () => {
     for (const path of [null, '//evil.test', 'https://evil.test', '/leaderboards/0/register', '/leaderboards/1e3/register',
-      '/leaderboards/2147483648/register', '/leaderboards/71/register?next=//evil.test', '/feeds#x']) expect(accountReturnTo(path)).toBe('/');
+      '/leaderboards/2147483648/register', '/leaderboards/71/register?next=//evil.test', '/feeds#x', '/admin/vip-sources?next=//evil.test', '/admin/vip-sources/../account']) expect(accountReturnTo(path)).toBe('/');
   });
 });

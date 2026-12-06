@@ -34,10 +34,14 @@ export interface CreateEventFeedRequest {
   filter: EventFeedFilter;
   schedule: FeedSchedule;
   enabled: boolean;
+  /** Whole hours 0–168. Omitted/null defaults to 5 on create, preserves the saved value on update. */
+  cooldownHours?: number | null;
 }
 export interface UpdateEventFeedRequest extends CreateEventFeedRequest {
   expectedVersion: number;
 }
+// Responses include effective cooldownHours. The inherited optional field permits older deployments
+// to remain unknown instead of silently substituting the create default.
 export interface EventFeedDefinition extends CreateEventFeedRequest {
   id: string;
   createdByUserId: number;
@@ -51,6 +55,8 @@ export interface EventFeedSubscription {
   filter: EventFeedFilter;
   schedule: FeedSchedule;
   enabled: boolean;
+  /** Effective feed policy; absent/null on an older response means unknown, not five hours. */
+  cooldownHours?: number | null;
   /** Schedule state, not a guaranteed send time. */
   nextRunAtUtc: string | null;
   version: number;

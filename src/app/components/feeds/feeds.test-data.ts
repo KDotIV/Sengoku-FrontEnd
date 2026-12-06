@@ -7,13 +7,13 @@ export const feedOptions: EventFeedOptions = {
 };
 export const testFeed: EventFeedDefinition = {
   id: '11111111-1111-4111-8111-111111111111', name: 'Southeast anime events', version: 3, createdByUserId: 1,
-  enabled: true, providers: ['Discord'], schedule: { mode: 'OnInsert' },
+  enabled: true, cooldownHours: 5, providers: ['Discord'], schedule: { mode: 'OnInsert' },
   filter: { gameIds: [33945, 48548], regionIds: ['southeast'], attendance: 'InPerson', lookAheadDays: 14,
     minimumEntrants: 0, registrationOpenOnly: true, maxEvents: 5 }
 };
 export const testSubscription: EventFeedSubscription = {
   id: '22222222-2222-4222-8222-222222222222', feedId: testFeed.id, name: testFeed.name,
-  filter: testFeed.filter, schedule: testFeed.schedule, enabled: false, nextRunAtUtc: null, version: 1,
+  filter: testFeed.filter, schedule: testFeed.schedule, enabled: false, cooldownHours: 5, nextRunAtUtc: null, version: 1,
   provider: 'Discord', connectionStatus: 'AwaitingDiscord', discordGuildId: null, discordChannelId: null
 };
 export const testPreview: EventFeedPreview = {

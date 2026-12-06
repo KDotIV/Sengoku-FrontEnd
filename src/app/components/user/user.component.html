@@ -5,6 +5,7 @@
   } @else if (users.account(); as account) {
     <div class="panel">
       <h2>{{ account.userName }}</h2>
+      @if (account.isAdmin) { <p><a routerLink="/admin/vip-sources">Manage VIP sources</a></p> }
       <app-startgg-link />
     </div>
     <a routerLink="/bracket-runner">Open your BracketRunner</a>

@@ -6,6 +6,7 @@
       <li><a routerLink="/feeds" routerLinkActive="active">Event Feeds</a></li>
       <li><a routerLink="/leaderboards" routerLinkActive="active">Leaderboards</a></li>
       <li><a routerLink="/bracket-runner" routerLinkActive="active">BracketRunner</a></li>
+      @if (users.account()?.isAdmin) { <li><a routerLink="/admin/vip-sources" routerLinkActive="active">VIP Sources</a></li> }
       <li><a routerLink="/co-op" routerLinkActive="active">Co-Ops</a></li>
     </ul>
     <ul class="last-of-type">

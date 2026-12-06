@@ -26,6 +26,10 @@ Run `npm test` for watch mode or `npm run test:unit` for one ChromeHeadless run.
 
 ## Running end-to-end tests
 
+Run `npm run test:e2e:vip` for synthetic VIP Admin browser checks on loopback port 4281; no backend is started.
+
+Run `npm run test:e2e:feeds` for configurable-cooldown browser checks. This suite intercepts API requests with synthetic contracts on frontend port 4280 and needs no backend. See [cooldown integration](docs/feed-cooldown-integration.md) for the supported policy and deployment acceptance.
+
 Run `npm run test:e2e:bracket` for the BracketRunner browser acceptance suite. It uses synthetic API responses and its own loopback server on port 4275; no backend is required. See [BracketRunner snapshots](docs/bracket-runner-snapshots.md) for behavior, test coverage, and deployment prerequisites.
 
 Start the isolated backend harness, then run `npm run test:e2e:local`. This starts its own HTTPS Angular server and uses installed Chrome. Keep port 4200 free. The browser test covers login/session persistence, feed API writes, CSRF rejection, conflicts, captured Discord delivery, cleanup, and logout. It is restricted to loopback and must never target QA. Details are in [local browser testing](docs/local-browser-testing.md).
@@ -35,6 +39,10 @@ Start the isolated backend harness, then run `npm run test:e2e:local`. This star
 To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
 
 ## Backend integration status
+
+Admins can manage VIP sources at `/admin/vip-sources` using the existing Provider session/CSRF and versioned PUT contract. Configure the public Junes API origin for enabled game options; see [VIP setup and handoff](docs/vip-source-admin-integration.md).
+
+Start with the [current cross-repository context](docs/current-integration-context.md) for the December 6 revision map, Backend/Junes handoffs, accepted features, known gaps and verification boundaries.
 
 Frontend/backend ownership rules are in [AGENTS.md](AGENTS.md). The [BracketRunner live Start.gg handoff](docs/bracket-runner-live-startgg-handoff.md#completed-integration-and-acceptance-evidence) records the completed Can Opener/Lucky integration, live acceptance evidence, and deployment limits. See [snapshot behavior and verification](docs/bracket-runner-snapshots.md) for the frontend contract.
 

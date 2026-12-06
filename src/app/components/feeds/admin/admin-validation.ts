@@ -12,6 +12,7 @@ export function feedValidation(draft: CreateEventFeedRequest, options: EventFeed
   if (!integer(f.lookAheadDays, 1, 90) || !integer(f.maxEvents, 1, 10) || !integer(f.minimumEntrants, 0, 1_000_000)) return 'Use 1–90 look-ahead days, 1–10 editions, and 0–1,000,000 minimum entrants.';
   if ((f.city?.length ?? 0) > 100) return 'City must be at most 100 characters.';
   if (!options.supportedProviders.includes('Discord')) return 'Discord is unavailable for this feed.';
+  if (draft.cooldownHours != null && !integer(draft.cooldownHours, 0, 168)) return 'Use a whole number of 0–168 hours for the delivery cooldown, or leave it blank.';
   if (!options.schedules.some(schedule => schedule.id === draft.schedule.mode)) return 'Select an available schedule.';
   if (draft.schedule.mode === 'Interval' && !integer(draft.schedule.intervalHours, 1, 168)) return 'Use an interval of 1–168 hours.';
   if (draft.schedule.mode === 'Daily' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.schedule.utcTime)) return 'Enter a daily UTC time in HH:mm format.';

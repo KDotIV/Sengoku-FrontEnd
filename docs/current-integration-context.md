@@ -1,0 +1,263 @@
+# Current integration context — December 6, 2026
+
+This is a source and handoff assessment, not a deployment or runtime certification.
+Read alongside [AGENTS.md](../AGENTS.md). No application code, sibling repositories,
+services, configuration, databases or external accounts were changed for this review.
+Existing Junes working-tree edits were left untouched.
+
+## Reviewed revisions and reading order
+
+All three checkouts are siblings under `C:\Users\Brwnber\source\repos` on this
+workstation. Historical `C:\Users\fiend\source` references describe another workstation.
+
+| Repository | Reviewed HEAD | Context |
+| --- | --- | --- |
+| Sengoku-FrontEnd | `813cb93` | December 5 merge of completed history and final carousel/compact-summary work |
+| Sengoku-Backend | `190fa9b` | December 6 VIP proxy/Postman/required-definition fields; includes accepted completed-history commit `4405c3f` |
+| Sengoku-Junes | `c317e34` | December 6 private content-eligibility assets; follows implementation `f479859` |
+
+Source presence, accepted integration, and deployment are different claims. Recheck
+HEAD, working-tree state, handoff revisions and deployment evidence before future work.
+An old note saying the primary Backend checkout is at `0b1843d` is historical now.
+
+Primary references (paths are relative to this frontend checkout's `docs` directory):
+
+- [Backend registration/BracketRunner](../../Sengoku-Backend/docs/registration-bracket-runner-integration.md),
+  [processing/caching](../../Sengoku-Backend/docs/bracket-processing.md), and
+  [account authentication](../../Sengoku-Backend/docs/account-authentication.md).
+- [Frontend snapshot behavior](bracket-runner-snapshots.md),
+  [live and QA evidence](bracket-runner-live-startgg-handoff.md), and
+  [pending matchup context](bracket-runner-matchup-context-handoff.md).
+- [Backend feeds](../../Sengoku-Backend/docs/event-feeds.md),
+  [legacy league authorization](../../Sengoku-Backend/docs/legacy-league-authorization.md),
+  [frontend batch-six review](backend-handoff-gap-review.md), and
+  [pending authoritative scoring](batch-seven-backend-scoring-handoff.md).
+- [Backend VIP browser contract](../../Sengoku-Backend/docs/vip-admin-integration.md) and
+  [Junes VIP handoff](../../Sengoku-Junes/docs/vip-admin-handoff.md).
+- [Junes content eligibility](../../Sengoku-Junes/docs/content-eligibility.md),
+  [Worker deployment record](../../Sengoku-Junes/docs/worker-azure-deployment.md),
+  [public API foundation](../../Sengoku-Junes/docs/backend-foundation.md),
+  [discovery](../../Sengoku-Junes/docs/stream-discovery.md),
+  [media transfer](../../Sengoku-Junes/docs/metadata-ownership-handoff.md), and
+  [package handoff](../../Sengoku-Junes/docs/sengoku-backend-handoff.md).
+
+Backend's `frontend-handoff-2026-11-27.md` compared frontend `25409af` with Backend
+`1d292c4`. Its missing-feeds backlog is not the current frontend state. Old copied
+October handoffs in this frontend's ignored files are not the latest contract.
+Some Junes foundation/discovery prose still says schema 004 or proxy pending;
+newer content-eligibility, VIP and deployment sections supersede those statements.
+Backend VIP rollout prose referring to Junes rc.2/schema 004 describes that proxy
+increment, not the prerequisites for deploying Junes' newest schema-005 builds.
+
+## What changed in the frontend
+
+| Commits | Delivered behavior |
+| --- | --- |
+| `e28f600` (October) | Account creation, optional verified Start.gg linking, session/CSRF and legacy bracket imports; retain these account flows |
+| `fc1a25f`, `5498534` (November 27) | Routed feeds, Discord webhook-first subscriptions/history, capability-controlled OAuth, Admin feed/calendar editors, optimistic-concurrency recovery, league membership and shared game catalogue |
+| `50d9dc0` (November 27) | League read contracts, separate per-section request states, calendar-day handling, per-game result aggregation and local browser coverage |
+| `ef70989` (December 5) | Main BracketRunner becomes tournament/player snapshot lookup, stable public sharing and refresh lifecycle; legacy flow moves to imports |
+| `719841d` (December 5) | Accepted completed-run history plus recorded actual Start.gg/Provider/browser acceptance |
+| `a99f11e`, merged in `813cb93` | Portrait dossier/Blended row carousel, compact tracked summary, mobile navigation, complete-vs-null history correction and public QA-watch evidence |
+
+The current routes in `src/app/app.routes.ts` are the authority:
+
+- `/bracket-runner`: visible tournament/event URL and player inputs. Exact gamerTag or
+  external Start.gg ID is supported. Any signed-in account can look up/generate;
+  linking is not required. Signed-out visitors see the preview and account links.
+- `/bracket-runner/:watchId`: anonymous saved-snapshot read and reload. Generation
+  and explicit refresh use session/CSRF; GET never triggers upstream generation.
+- `/bracket-runner/imports`: prior stored-path search and verified-account import,
+  using `PlayerBracketService`. Do not merge its DTOs/authorization into snapshots.
+- `/feeds` and `/feeds/admin`: subscription management and Admin definitions/calendar.
+- `/leaderboards`, `/leaderboards/:leagueId`, and `/leaderboards/:leagueId/register`:
+  public catalogue/details and session-derived, verified-link membership.
+
+This supersedes the October name-or-slug-only/main-page requirements: external
+player IDs are now an explicitly supported snapshot lookup mode. Duplicate names
+and multiple events require selection; local account IDs are not external IDs.
+
+The accepted layout remains full-width tracked dossier, three opponent cards on
+desktop, one vertically navigated compact card on mobile, top games visible and
+placements behind Player history. Completed sets preserve rematches/reset entries;
+`Complete` plus an actual array alone confirms captured history. Do not infer next
+opponents from finished runs, or missing rounds/prefixes from arbitrary strings.
+
+## Verified gaps and follow-ups
+
+### Feed cooldown integration
+
+**Subsequent frontend update, December 6:** the gap identified below is now implemented in admin controls, typed models, conflict review and subscription messages. The following paragraphs preserve the original assessment; see [the completion/deployment handoff](feed-cooldown-integration.md) for current behavior and verification.
+
+Backend `357be53` added optional `cooldownHours` (0–168) to feed creation/update
+and effective values to definition/subscription responses. Five is the create
+default; zero removes the extra cooldown; omission/null on update preserves the
+existing value. Source: Backend `docs/event-feeds.md` at reviewed HEAD.
+
+Frontend `feeds.models.ts` does not consume that field. Subscription copy in
+`feed-subscription.component.html` and Admin copy in
+`admin/admin-feed-editor.component.html` still promise five hours, with a unit test
+asserting that text. The old client does not reset saved cooldowns, but its copy
+can misrepresent the actual policy and the Admin editor cannot configure it.
+
+Follow-up acceptance: typed response/request support; render the effective value
+including zero; validate 0–168 in Admin controls; retain existing expected-version
+and uncertain-write recovery; test default/omitted/update/zero/nondefault cases.
+Do not invent an exact delivery ETA. This review documents the mismatch only.
+
+### League scoring authority
+
+Batch seven remains unimplemented at Backend `190fa9b`. The public read still
+returns result rows with client `topN`; the legacy updater still requests top two,
+keys prior results only by player, and relies on unpopulated score fields. The
+prior-score query still expects result-style columns from `player_leagues`.
+
+Frontend `LeagueService` and `league-rankings.ts` still sum/deduplicate result rows
+and rank per game. That is transitional behavior, not accepted authoritative
+published scoring. Preserve the [backend-owned handoff](batch-seven-backend-scoring-handoff.md).
+Acceptance requires a published backend implementation/DTO and then a frontend
+switch to returned totals, ranks, counts, policy and deltas. Do not code against
+the proposal as if the endpoint already exists.
+
+### Bracket context and performance
+
+Structured dossier prefixes, candidate current rounds, potential meeting rounds
+and prerequisite opponents remain the [matchup handoff](bracket-runner-matchup-context-handoff.md).
+Lookup already supplies an optional prefix; public dossier cards do not. Keep the
+approved fallback copy until the additive snapshot contract is published.
+
+The latest commit requests faster repeat lookups. There is already a ten-watch
+frontend memory cache and bounded selection recovery in session storage. Backend
+already owns database watches/leases and shared per-player card caching (documented
+default history TTL six hours). Measure lookup versus capture/card-cache behavior
+before treating this as missing caching or adding persistence/freshness rules.
+No performance measurement or new cache was implemented during this assessment.
+
+### Junes public display and deferred VIP form
+
+**Subsequent frontend update, December 6:** the VIP source editor is now implemented at `/admin/vip-sources`; the public Junes API origin is still a deployment configuration prerequisite. The following text preserves the earlier assessment. See [VIP implementation and handoff](vip-source-admin-integration.md).
+
+**Owner access clarification:** VIP creation/management is Admin-only. Other users
+will submit Twitch/YouTube channels through a separate data-add request form for
+admin review. No existing request API/form was found; the concrete gap and proposed
+acceptance criteria are in [the channel-request handoff](vip-source-request-handoff.md).
+
+No Junes TV client, VIP form or route is present in frontend `src` at `813cb93`.
+The existing public Junes reads are channels, channel editions and channel live
+results. They are read-only and use no cookie credentials. Editions are catalog
+metadata; live results are provider-verified, game-assigned, eligible observations.
+Keep pagination windows fixed and use returned continuation values; do not infer
+liveness from dates, source windows, titles, or channel existence.
+
+Provider's accepted VIP interface is Admin/session GET `/api/admin/vip-sources`
+and Admin/session/CSRF PUT `/api/admin/vip-sources/{key}`. No DELETE exists.
+Creates use version 0; edits/disable send the full definition and current version.
+Required false/zero fields must remain explicit. Preserve drafts on 409 and read
+before retrying uncertain saves. Use Junes enabled game IDs, not Twitch categories.
+The browser must never receive the internal gateway key or supply user/role headers.
+A future form must reuse `UserService` and the existing account destinations.
+
+Junes owns registry scheduling and stream verification. Enabling a VIP does not
+approve all its content: latest source also requires fresh active-set evidence or
+a reviewed dated tournament/podcast program. Program management, full guide
+snapshots, SignalR, EventSub, player UI and replays remain separate future work.
+No form or rollout was requested or implemented by this context assessment.
+
+### Watch Guide design review — December 6
+
+The owner confirmed that the public Junes API URL is not ready. The subsequent VIP
+editor implementation leaves `junesApiUrl` empty; it does not implement or determine
+the design of the public Watch Guide. No Watch Guide route, player, live/editions
+client, SignalR client or approved visual specification exists in the frontend yet.
+
+Reviewed Junes [architecture](../../Sengoku-Junes/docs/architecture.md),
+[backend foundation](../../Sengoku-Junes/docs/backend-foundation.md), and the linked
+[Channel Surfer assessment](https://chatgpt.com/space/page_225bf69cc7188191826df3f414d495c0).
+These define architectural behavior, not a wireframe or visual style. The Channel
+Surfer assessment describes timed YouTube playlists and official embeds; its
+recorded-program mechanism is not proof of current tournament broadcasting.
+
+**Owner clarification, December 6:** the Watch Guide is a static lineup of
+game-specific channels, not a page organized around one active player. A Tekken
+channel contains Tekken tournaments, podcasts and content; City of the Wolves and
+Smash Ultimate have their own distinct channels and game-specific programming.
+The channel identity persists as its programming changes. Do not replace this with
+a transient list of live broadcasters or a single-player dashboard. This explicit
+direction supersedes the earlier player-focused suggestion and the architecture's
+single-player layout assumption. It does not by itself specify simultaneous embed
+or autoplay behavior.
+
+Proposed styling, not an approved visual specification: retain BattleLedger's dark
+navy surfaces, cyan/gold/red accents and typography around a persistent channel
+lineup, with each game's programming presented within its channel. Keep the same
+channel identity on desktop and mobile, including when nothing is currently live.
+Review a responsive channel-guide prototype before treating layout and playback
+interactions as settled.
+
+The existing backend first-release scope is live tournaments and curated live
+podcasts; recorded/replay programming remains a separate contract dependency for
+the broader content vision. Keep upcoming edition dates, expected VIP monitoring
+windows and verified broadcasting visibly distinct. Expired/unknown verification
+needs an honest stale or unavailable state. A precise TV timeline needs actual
+segment times; do not draw confirmed now/next slots from tournament dates. A static
+channel roster must not become fabricated live content or invented game IDs.
+
+Current public contracts expose channel definitions, editions and eligible live
+results. Versioned now/next snapshots, ETags, SignalR, major broadcast segments and
+replay scheduling remain planned. Some older foundation/architecture paragraphs
+still call the Provider proxy pending or describe fewer public routes; newer status
+sections and the VIP handoff take precedence. Design fixtures must be labeled as
+synthetic and must not introduce assumed runtime DTOs.
+
+## Junes deployment and ownership limits
+
+Junes `f479859`/`c317e34` require private DatabaseAssets `1.0.0-rc.3`, migration
+005 and content-eligibility grants before deployment and successful readiness checks. The
+December 6 deployment record instead describes QA Worker `5d9d525`, schemas
+001–004, healthy with provider polling disabled. Latest policy source revision 3
+ships empty source/program lists. Do not claim the newest policy or live guide is
+running merely because an older host passed readiness.
+
+Backend's merged VIP proxy deployment/readiness evidence does not establish real
+Provider-to-Junes gateway connectivity. The standard Backend local transport is
+synthetic/in-memory. Real source review, service connectivity, migration/grants,
+provider credentials, live Start.gg schema checks, monitoring and activation are
+separate owner-controlled gates. A direct Twitch token/category check is not a
+complete stream discovery or browser acceptance test.
+
+Junes media ownership is still in shadow transfer. Backend catalog/event metadata
+remains Backend-owned; legacy media columns remain authoritative until consumer
+migration and an approved cutover. `junes.bracket_media_compat` is the transition
+contract. No frontend task authorizes column removal, runtime grants or phase changes.
+Shared private .NET packages are server-side dependencies, not new browser APIs.
+
+## Verification baseline and next-run rules
+
+The December 5 frontend handoff records 183 unit tests, 13 synthetic browser tests,
+E2E TypeScript checking, a production build and a separate public QA-watch browser
+check. The earlier real Start.gg application run used Can Opener/Lucky (event
+1766465, external player 2954919) and recorded watch/snapshot IDs and anonymous
+sharing in the [live handoff](bracket-runner-live-startgg-handoff.md). That source
+also records the user-generated QA capture and the read-only QA follow-up. These
+are historical results, not tests rerun on December 6 by this assessment.
+
+Current development uses `/api` and the fixed HTTPS loopback proxy; it does not
+exercise cross-origin production cookies/CORS. Production builds still target
+`https://sengoku-alexandria-qa.azurewebsites.net/api`. Old advice describing direct
+localhost API calls is not the current development topology.
+
+Use supported Node/installed Chrome, and choose the appropriate verification:
+
+| Command | Evidence boundary |
+| --- | --- |
+| `npm run test:unit` | Unit/service contracts |
+| `npm run test:e2e:bracket` | Synthetic intercepted API; owns frontend port 4275; no Backend required |
+| `npm run test:e2e:local` | Already-authorized isolated Provider/database; synthetic external transports; frontend 4200 |
+| `npm run test:e2e:live-startgg` | Opt-in isolated live Start.gg harness; frontend 4201; creates disposable account/capture and uses fault injection; never QA |
+| `npx playwright test --config=playwright.qa-read.config.ts` | Existing QA-backed frontend 4201 and supplied public watch; anonymous GET-only evidence |
+| `npx tsc -p e2e/tsconfig.json`, `npm run build` | Type/build checks, not deployment validation |
+
+Frontend-only scope does not authorize starting or reconfiguring sibling services
+to satisfy test prerequisites. This documentation-only review checked source,
+commit ancestry, handoffs, local Markdown targets and whitespace; no runtime test,
+provider request, database access, deployment or new live acceptance is claimed.

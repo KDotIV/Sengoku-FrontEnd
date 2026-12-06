@@ -109,14 +109,53 @@ describe('Discord subscription management', () => {
     expect(pending.observed).toBeFalse(); expect(component.webhookUrl).toBe('');
   });
   it('shows ambiguous, disabled, pending and unfamiliar states without inventing an ETA or retry action', () => {
-    const { component, fixture } = setup(false, { ...connected, enabled: false });
+    const { component, fixture } = setup(false, { ...connected, enabled: false, cooldownHours: 12 });
     component.history = ['Pending', 'Sent', 'Failed', 'Unknown', 'Future'].map((status, i) => ({ id: String(i), feedId: testSubscription.feedId,
       subscriptionId: testSubscription.id, status, attempts: 1, scheduledFor: '2026-11-27T18:00:00Z', completedAt: status === 'Sent' ? '2026-11-27T18:00:00Z' : null, messageId: null, outcome: null }));
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Delivery paused'); expect(text).toContain('may already be in Discord');
-    expect(text).toContain('five hours apart'); expect(text).toContain('unfamiliar delivery state');
+    expect(text).toContain('12 hours apart'); expect(text).toContain('unfamiliar delivery state');
     expect(text).toContain('Last confirmed send'); expect(text).not.toContain('Send now');
+  });
+
+  for (const hours of [1, 5, 24, 168]) {
+    it(`shows the returned ${hours}-hour minimum without inventing a send time`, () => {
+      const { fixture } = setup(false, { ...testSubscription, cooldownHours: hours });
+      const message = fixture.nativeElement.querySelector('.cooldown-policy').textContent;
+      expect(message).toContain(`at least ${hours} ${hours === 1 ? 'hour' : 'hours'} apart`);
+      expect(message).toContain('reconnecting does not reset this cooldown');
+      expect(message).not.toContain('1 hours apart');
+      expect(fixture.nativeElement.textContent).toContain('does not guarantee delivery');
+    });
+  }
+  it('explains zero cooldown without promising immediate delivery', () => {
+    const { fixture } = setup(false, { ...testSubscription, cooldownHours: 0 });
+    const message = fixture.nativeElement.querySelector('.cooldown-policy').textContent;
+    expect(message).toContain('No extra cooldown');
+    expect(message).toContain('Scheduled checks and delivery retry delays still apply');
+    expect(message).not.toContain('hours apart');
+    expect(fixture.nativeElement.textContent).toContain('does not guarantee delivery');
+  });
+  for (const hours of [undefined, null, -1, 169, 0.5, NaN, Infinity, '5']) {
+    it(`keeps missing or invalid cooldown ${String(hours)} unknown`, () => {
+      const initial = { ...testSubscription, cooldownHours: hours } as EventFeedSubscription;
+      const { fixture } = setup(false, initial);
+      const message = fixture.nativeElement.querySelector('.cooldown-policy').textContent;
+      expect(message).toContain('cooldown is unavailable');
+      expect(message).not.toContain('hours apart');
+      expect(message).not.toContain('No extra cooldown');
+    });
+  }
+  it('updates policy text from the refreshed subscription rather than its original input', () => {
+    const { fixture, component, feeds } = setup(false, { ...testSubscription, cooldownHours: 24 });
+    feeds.getSubscription.and.returnValue(of({ ...testSubscription, cooldownHours: 0, version: 2 }));
+    component.refresh(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.cooldown-policy').textContent).toContain('No extra cooldown');
+    expect(fixture.nativeElement.textContent).not.toContain('24 hours apart');
+    expect(component.current.version).toBe(2);
+    expect(feeds.connectWebhook).not.toHaveBeenCalled();
+    expect(feeds.connectDiscord).not.toHaveBeenCalled();
   });
   it('requires explicit unsubscribe confirmation and uses the subscription ID', () => {
     const { component, feeds } = setup(); const removed = spyOn(component.removed, 'emit');

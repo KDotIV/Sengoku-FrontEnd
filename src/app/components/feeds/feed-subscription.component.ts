@@ -66,6 +66,14 @@ export class FeedSubscriptionComponent implements OnChanges, OnDestroy {
       .filter((value): value is Date => value !== null).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
   }
   get ambiguous(): boolean { return this.history.some(item => item.status === 'Unknown'); }
+  get cooldownMessage(): string {
+    const hours = this.current.cooldownHours;
+    if (typeof hours !== 'number' || !Number.isInteger(hours) || hours < 0 || hours > 168) {
+      return 'The delivery cooldown is unavailable. Refresh status to check the current policy.';
+    }
+    if (hours === 0) return 'No extra cooldown is configured for this feed. Scheduled checks and delivery retry delays still apply.';
+    return `Confirmed event digests are sent at least ${hours} ${hours === 1 ? 'hour' : 'hours'} apart. Connecting or reconnecting does not reset this cooldown.`;
+  }
   loadHistory(): void {
     if (this.historyLoading || this.unavailable) return;
     this.historyLoading = true;

@@ -1,5 +1,7 @@
 # Event feed destinations
 
+> December 6 update: configurable delivery cooldowns are integrated using the existing Backend contract. See [cooldown behavior and deployment acceptance](feed-cooldown-integration.md).
+
 The `/feeds` route is available from the main navigation. Signed-in users can search the catalogue, preview game-grouped upcoming events, subscribe, manage My Subscriptions, inspect delivery history, and unsubscribe. Start.gg linking is not required. Admins can manage shared definitions and major-calendar editions at `/feeds/admin`; see [administration](feed-administration.md).
 
 ## Discord: available
@@ -8,7 +10,7 @@ Discord is selected by default and incoming channel webhooks are the primary set
 
 OAuth is offered as a secondary option only when advertised by `/event-feeds/options`. The popup uses the current session and the frontend polls the subscription for a newer connected version for up to five minutes. Closure, cancellation, timeout, and ambiguous failures trigger a state refresh before another explicit attempt. Writes are never automatically replayed. Unsubscribe removes only the account's subscription.
 
-Connected and delivery-enabled are separate states. History distinguishes confirmed sends from failed, pending, and unknown outcomes. The five-hour cooldown is a minimum interval between confirmed event digests, not a promised delivery time; connection acknowledgements are separate.
+Connected and delivery-enabled are separate states. History distinguishes confirmed sends from failed, pending, and unknown outcomes. The returned `cooldownHours` is the minimum interval between confirmed event digests for this subscription, not a promised delivery time. Zero means no extra cooldown; scheduling and retry delays still apply. Missing/null or invalid values show an unavailable-policy message instead of assuming five hours. Refresh status loads the current policy. Connection acknowledgements are separate.
 
 ## Planned destinations
 

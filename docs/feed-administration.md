@@ -8,6 +8,10 @@ Admins can create, edit, enable/disable, and delete catalogue definitions. Forms
 
 Deletion requires an explicit confirmation and removes the shared feed and dependent subscriptions/deliveries. Remote Discord webhooks remain untouched. The backend can refuse deletion while delivery is in progress. There is no version parameter on the DELETE contract; the frontend does not invent one.
 
+## Delivery cooldown
+
+The editor uses the existing `cooldownHours` field independently of schedule mode. New drafts start at 5 hours. Whole numbers 0–168 are accepted; 0 disables the extra cooldown. Blank creation uses the server default of 5; blank editing preserves the saved value. Other field edits and schedule changes retain the loaded cooldown. The conflict comparison includes cooldown, and successful saves reload the effective value and version. See [the integration handoff](feed-cooldown-integration.md) for contract and deployment acceptance.
+
 ## Major-event calendar
 
 An edition includes its name, circuit, announced games, start/end, optional registration window, attendance/location, optional parent Start.gg ID, and Active state. Dates require a valid ISO timestamp with an explicit UTC offset. In-person editions require state/province and country. Unknown optional dates remain null. Parent IDs and bracket IDs are different: once assigned, the parent Start.gg association cannot be removed or replaced. Clear Active and save to withdraw; there is no calendar DELETE API.

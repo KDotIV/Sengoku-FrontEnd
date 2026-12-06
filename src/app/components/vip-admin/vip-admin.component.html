@@ -1,0 +1,86 @@
+<section class="vip-admin">
+  <a routerLink="/account">Back to your account</a>
+  <h1>VIP sources</h1>
+  <p>Manage reviewed Twitch and YouTube sources and their expected weekly windows.</p>
+  @if (!access.users.ready()) { <p role="status">Checking your session…</p> }
+  @else if (!access.users.account()) {
+    <p>Sign in with an administrator account to manage VIP sources.</p>
+    <a routerLink="/user-login" [queryParams]="{returnTo: '/admin/vip-sources'}">Sign in</a>
+  } @else if (!access.allowed()) {
+    <p role="alert">Administrator access is required. Management actions are unavailable.</p>
+    <button type="button" (click)="recheck()" [disabled]="checking">Check access again</button>
+  } @else {
+    <p class="muted">Enabling a source does not approve every broadcast or guarantee it is live. Weekly windows guide discovery; fresh provider, game and tournament/podcast evidence are checked separately.</p>
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (notice) { <p role="status">{{ notice }}</p> }
+    @if (busy) { <p role="status">Checking or saving the registry…</p> }
+    <div class="layout">
+      <section class="list" aria-label="VIP source registry">
+        <div class="actions"><h2>Sources</h2><button type="button" (click)="startNew()" [disabled]="!canWrite">New source</button></div>
+        <label>Find a source<input type="search" [(ngModel)]="query" /></label>
+        <button type="button" (click)="reload()" [disabled]="busy">Reload sources</button>
+        @for (item of visibleItems; track item.key) {
+          <button class="item" type="button" (click)="select(item)" [disabled]="!canWrite" [attr.aria-pressed]="selected?.key === item.key">
+            <strong>{{ item.name }}</strong><span>{{ item.kind }} · {{ item.enabled ? 'Enabled' : 'Disabled' }} · Version {{ item.version }}</span><span>{{ item.key }}</span>
+          </button>
+        } @empty { @if (loaded) { <p>{{ query ? 'No matching sources.' : 'No VIP sources yet.' }}</p> } }
+      </section>
+      <section class="panel" aria-label="VIP source editor">
+        <h2>{{ selected ? 'Edit source' : 'Create source' }}</h2>
+        @if (reviewRequired && awaitingSavedRead) {
+          <p role="status">The save was confirmed, but its current registry entry still needs to be loaded before another change.</p>
+          <button type="button" (click)="reload()" [disabled]="busy">Reload saved state</button>
+        } @else if (reviewRequired) {
+          <app-admin-review [rows]="reviewRows" [version]="latest?.version" [recovered]="recovered && !busy" [editing]="!!selected || !!latest" [found]="!!latest" [busy]="busy"
+            (reload)="reload()" (keep)="keepDraft()" (reset)="useSaved()" />
+        }
+        <form (ngSubmit)="save()">
+          <fieldset [disabled]="!canWrite">
+            <label>Source key<input name="key" [(ngModel)]="draft.key" maxlength="80" required [readonly]="!!selected" aria-describedby="key-help" /></label>
+            <p id="key-help" class="muted">A stable identifier using lowercase letters, digits and hyphens. Saved keys cannot be renamed.</p>
+            <label>Name<input name="name" [(ngModel)]="draft.name" maxlength="200" required /></label>
+            <label>Provider<select name="kind" [(ngModel)]="draft.kind"><option value="twitch">Twitch</option><option value="youtube_channel">YouTube channel</option><option value="youtube_video">YouTube video</option></select></label>
+            <label>Provider identity<input name="externalId" [(ngModel)]="draft.externalId" required aria-describedby="identity-help" /></label>
+            <p id="identity-help" class="muted">Use a lowercase Twitch login, a YouTube channel ID starting with UC, or an 11-character YouTube video ID. Do not paste a URL.</p>
+            <label>Time zone<input name="timeZone" [(ngModel)]="draft.timeZone" placeholder="America/New_York" required /></label>
+            <p class="muted">Use UTC or an IANA time zone. Window times remain local to this zone; daylight-saving changes are handled by the service.</p>
+            <label class="check"><input name="enabled" type="checkbox" [(ngModel)]="draft.enabled" />Enabled</label>
+            <h3>Weekly windows</h3>
+            <p class="muted">Up to 21 expected windows. Sources may be checked outside these windows. No windows is valid.</p>
+            @for (window of draft.windows; track $index; let index = $index) {
+              <fieldset class="window"><legend>Window {{ index + 1 }}</legend>
+                <div class="grid">
+                  <label>Day<select [name]="'day-' + index" [(ngModel)]="window.dayOfWeek">@for (day of days; track $index) { <option [ngValue]="$index">{{ day }}</option> }</select></label>
+                  <label>Starts at<input [name]="'start-' + index" type="time" [(ngModel)]="window.startsAt" required /></label>
+                  <label>Duration (minutes)<input [name]="'duration-' + index" type="number" min="1" max="1440" step="1" [(ngModel)]="window.durationMinutes" required /></label>
+                  <label>Game<select [name]="'game-' + index" [(ngModel)]="window.gameId">
+                    <option [ngValue]="null">Unknown game</option>
+                    @if (window.gameId != null && !hasChannel(window.gameId)) { <option [ngValue]="window.gameId">Game {{ window.gameId }} (saved; not in current options)</option> }
+                    @for (channel of channels; track channel.gameId) { <option [ngValue]="channel.gameId">{{ channel.name }}</option> }
+                  </select></label>
+                </div>
+                <button type="button" (click)="removeWindow(index)">Remove window</button>
+              </fieldset>
+            }
+            <button type="button" (click)="addWindow()" [disabled]="draft.windows.length >= 21">Add window</button>
+            <p class="muted">A saved game missing from the options is retained. If the service rejects it, explicitly choose Unknown game, an enabled game, or remove the window before saving.</p>
+            <button class="primary" type="submit">{{ selected ? 'Save changes' : 'Create source' }}</button>
+          </fieldset>
+        </form>
+        @if (channelsBusy) { <p role="status">Loading game options…</p> }
+        @if (channelsError) { <p role="status">{{ channelsError }}</p> }
+        @if (channelsLoaded && !channels.length) { <p>No enabled games were returned. Unknown game remains available.</p> }
+        <button type="button" (click)="loadChannels()" [disabled]="channelsBusy">Reload game options</button>
+        @if (selected?.enabled) {
+          <div class="danger">
+            @if (disableConfirmation) {
+              <p>Disable {{ selected.name }}? This saves the last loaded source with its windows unchanged and discards unsaved edits. It does not delete the source.</p>
+              <button type="button" (click)="disable()" [disabled]="!canWrite">Confirm disable</button>
+              <button type="button" (click)="disableConfirmation = false" [disabled]="busy">Keep enabled</button>
+            } @else { <button type="button" (click)="disableConfirmation = true" [disabled]="!canWrite">Disable source</button> }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</section>

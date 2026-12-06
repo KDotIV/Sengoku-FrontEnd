@@ -7,7 +7,21 @@
     "skipLibCheck": true,
     "noEmit": true,
     "experimentalDecorators": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["local/**/*.ts", "bracket/**/*.ts", "qa/**/*.ts", "../playwright.local.config.ts", "../playwright.bracket.config.ts", "../playwright.live.config.ts", "../playwright.qa-read.config.ts"]
+  "include": [
+    "local/**/*.ts",
+    "bracket/**/*.ts",
+    "qa/**/*.ts",
+    "../playwright.local.config.ts",
+    "../playwright.bracket.config.ts",
+    "../playwright.live.config.ts",
+    "../playwright.qa-read.config.ts",
+    "feeds/**/*.ts",
+    "../playwright.feeds.config.ts",
+    "vip/**/*.ts",
+    "../playwright.vip.config.ts"
+  ]
 }
