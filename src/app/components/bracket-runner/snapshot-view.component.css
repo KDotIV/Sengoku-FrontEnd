@@ -18,3 +18,12 @@ h4 { margin: 0 0 12px; color: #d5b271; font-size: 1rem; }
 .empty-path { padding: 16px 0; color: #a5b4c7; }
 .set-label { margin: 8px 0; }
 a:focus-visible { outline: 2px solid #6edcff; outline-offset: 3px; }
+
+.final-standing, .run-record { font-weight: 600; color: #d5b271; }
+.played-sets { list-style: none; padding: 0; display: grid; gap: 12px; }
+.played-sets li { min-width: 0; padding: 16px; border: 1px solid #2a374a; border-radius: 10px; background: #0c1220; overflow-wrap: anywhere; }
+.played-heading { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.set-result { color: #8ce0bd; font-size: 14px; }
+.set-result.loss { color: #ffb2a7; }
+.set-detail { color: #bac6d6; font-size: 13px; margin: 8px 0 0; }
+.history-unavailable { padding: 16px; border: 1px solid #536278; border-radius: 10px; color: #bac6d6; }

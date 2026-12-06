@@ -1,5 +1,5 @@
 import { expect, Page, Route, test } from '@playwright/test';
-import { testEventSlug, testPlayer, testSnapshot, testWatch, testWatchId } from '../../src/app/services/bracket-snapshot.test-data';
+import { testCompletedSnapshot, testEventSlug, testPlayer, testSnapshot, testWatch, testWatchId } from '../../src/app/services/bracket-snapshot.test-data';
 import { BracketWatchResult } from '../../src/app/services/bracket-snapshot.models';
 
 const watchUrl = `/bracket-runner/${testWatchId}`;
@@ -275,4 +275,28 @@ test('unassigned and unseeded pools remain empty; captures replace the current p
   await expect(page.getByRole('heading', { name: 'Remaining scheduled matches' })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(3);
   await expect(page.getByText('Scheduled opponent', { exact: true })).toBeVisible();
+});
+
+
+test('completed history keeps rematches, readable dossiers and legacy compatibility on desktop and mobile', async ({ page }) => {
+  const data = await setup(page, false);
+  const snapshot = testCompletedSnapshot(); data.watch = testWatch({ snapshot, rounds: [snapshot] });
+  await page.goto(watchUrl);
+  await expect(page.locator('.played-sets li')).toHaveCount(8);
+  await expect(page.getByRole('region', { name: 'Played opponent dossiers' }).getByRole('article')).toHaveCount(6);
+  await expect(page.locator('.run-record')).toContainText('7 wins · 1 loss · 8 completed sets');
+  await expect(page.getByText('Played opponent', { exact: true })).toHaveCount(6);
+  await expect(page.getByText('Next opponent', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Grand Final Reset' })).toHaveAttribute('href', /\/set\/1007$/);
+  await expect(page.getByText('Completion time not reported', { exact: false })).toBeVisible();
+  await page.screenshot({ path: 'test-results/history-contract-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/history-contract-mobile.png', fullPage: true });
+  expect(data.posts).toHaveLength(0); expect(data.csrf).toBe(0);
+  const legacy = testSnapshot({ state: 'Completed', path: [] }); data.watch = testWatch({ snapshot: legacy, rounds: [legacy] });
+  await page.reload(); await expect(page.getByText(/Played-set history was not captured/)).toBeVisible();
+  const empty = { ...legacy, playedSetsStatus: 'Complete' as const, playedSets: [] }; data.watch = testWatch({ snapshot: empty, rounds: [empty] });
+  await page.reload(); await expect(page.getByText(/No completed head-to-head sets/)).toBeVisible();
+  expect(data.posts).toHaveLength(0);
 });
