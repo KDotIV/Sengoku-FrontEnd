@@ -7,14 +7,16 @@
 
 Date: December 5, 2026 (America/New_York).
 
-Status: **backend handoff; no implementation change is being delivered.** Public
-Start.gg UI and read-only Start.gg GraphQL responses were checked. The full real-data
-Sengoku player lookup → snapshot generation → anonymous sharing flow has **not**
-been verified. Earlier passing frontend acceptance tests used synthetic responses;
+Original investigation status (before the completed integration below): **backend
+handoff; no implementation change was delivered at that stage.** Public Start.gg UI
+and read-only Start.gg GraphQL responses had been checked. At that point, the full
+real-data Sengoku player lookup → snapshot generation → anonymous sharing flow had
+**not** been verified. Earlier passing frontend acceptance tests used synthetic responses;
 the earlier local Provider integration used a stubbed Start.gg transport.
 
-The backend owns implementation and the resulting contract. Suggestions below are
-requirements/proposals for review, not fields the frontend may assume already exist.
+The backend owns implementation and the resulting contract. The original suggestions
+below were requirements/proposals; the completed integration section identifies the
+accepted contract now used by the frontend.
 
 ## User requirement
 
@@ -75,7 +77,7 @@ six-month history contract excludes future-dated events, so the backend owner sh
 clarify how this affects placement-card eligibility. A final event standing and
 six-month profile statistics are separate facts.
 
-## Gaps found in the current contract and code
+## Gaps found in the original contract and code
 
 These are code/contract findings, not successful end-to-end Sengoku reproductions.
 Reference: `C:\Users\fiend\source\Sengoku-Backend\docs\registration-bracket-runner-integration.md`.
@@ -182,6 +184,9 @@ existing, previously authorized frontend implementation is preserved.
 
 ## Completed integration and acceptance evidence
 
+Delivered commits: backend `4405c3fe78f715ae8c154def1a5b41129ef11399` and
+frontend `719841d6cc6bd500001e7e2e33b6d99a0e2fa705`.
+
 Implemented on backend branch `cerebral/feature/bracket-completed-history` and frontend
 branch `cerebral/feature/bracket-run-history`. The backend-owned contract is in
 `Sengoku-Backend/docs/registration-bracket-runner-integration.md`, section
@@ -238,3 +243,100 @@ Ignored reproducible artifacts: `test-results/live-startgg-evidence.json`,
 `history-contract-desktop.png`, and `history-contract-mobile.png`. No credentials,
 cookies or CSRF tokens are included. Public screenshots are evidence, not substitutes
 for the asserted application flow.
+
+## Frontend handoff review — December 5, 2026
+
+Backend `4405c3f` and frontend `719841d` are acceptable for continued frontend
+integration. The review compared the additive DTO, lookup rules, completed-set
+capture and regression coverage with the frontend implementation, and inspected the
+saved live evidence above. The accepted backend commit is in the `bracket-live`
+worktree; the primary backend checkout remains at `0b1843d`. Use the accepted commit's
+handoff when preparing the next environment.
+
+The follow-up fixed one frontend contract mismatch: `Complete` with null or missing
+`playedSets` was being rendered as a verified zero-match run. It now remains unknown;
+only an actual empty array shows zero matches. Unit and browser regressions cover
+both missing forms. Additional UI coverage verifies DQ display text, unresolved
+outcomes and separate byes; unresolved results use neutral styling. The E2E
+TypeScript check now includes `playwright.live.config.ts`. README, snapshot docs and
+`AGENTS.md` retain the backend ownership boundary and identify the accepted contract.
+
+Fresh frontend checks passed: **178 unit tests**, **10 browser contract tests**,
+E2E TypeScript checking and the production build. The existing 2.64 kB player-card
+stylesheet still exceeds its 2 kB warning budget. These browser checks use synthetic
+contracts; the live evidence remains the earlier application run recorded above.
+
+A fresh live rerun was unavailable because Provider port 7028 refused connections.
+No backend tests were rerun, backend files modified, or backend services started or
+reconfigured during this frontend review. Deployed-environment acceptance remains
+separate from accepting the handoff.
+
+The subsequent UI design requests candidate-round/prerequisite context and inline
+team/clan tags. Those additions are tracked separately in the
+[matchup-context handoff](bracket-runner-matchup-context-handoff.md). The user later
+removed “Winner of Set #…”; current cards use “Current round not published” and
+“Players to beat are not yet confirmed.” until the backend publishes that data.
+
+The Blended row implementation now presents a full-width tracked dossier above
+**Competitor Path**, three opponents on desktop and one vertically navigated card
+on mobile. Completed runs have one carousel entry per played set: Lucky's eight
+entries reuse six opponent dossiers without merging the three Hyde appearances.
+The opt-in live browser assertions now follow that layout. This UI change does not
+constitute a new live run; the real Start.gg evidence above remains unchanged.
+
+Frontend validation for the carousel passed on December 5, 2026: **182 unit tests**,
+**13 synthetic browser acceptance tests**, E2E TypeScript checking, and the
+production build. Browser checks cover the approved desktop/mobile layout,
+navigation, rematches, legacy fallbacks, sharing and existing account flows. The
+320/390 px checks caught and verified a fix for excess horizontal shadow padding.
+The player-card stylesheet is now 3.65 kB against a 2 kB warning budget; the build
+succeeds. Backend files and services were not changed, and the live suite was not
+rerun for this layout change.
+
+## QA compact summary and public sharing — December 5, 2026
+
+The user supplied the QA Provider at `https://sengoku-alexandria-qa.azurewebsites.net`,
+signed in through the existing frontend flow, generated Lucky's watch and reported
+that the run was verified. The frontend preview on port 4201 uses a temporary local
+API proxy to QA; the existing port 4200 server and backend configuration are unchanged.
+
+The subsequent compact summary combines event/phase/pool, completed state, Lucky's
+identity, first-place finish and 7–1 record. Top games remain visible; five placements
+expand under **Player history**. The redundant completion explanation and capture/start
+timestamps are removed. The desktop summary measures approximately 279 px high.
+
+Observed QA evidence:
+
+- Health/readiness **200**, revision `bd9940b01204cb58e26a20c8bee9505e4f0353b1`.
+- Watch `e37b4e92-9823-4d65-8964-02a7d676ca8b`, snapshot `4c98961a-2058-463e-8aca-d26c2ffa9711`.
+- Capture `2026-12-06T04:29:24.5169147+00:00` (December 5, 11:29:24 PM Eastern).
+- Event `1766465`, Start.gg player `2954919`, entrant `25470127`; **Completed**, first of 26.
+- Eight played sets, seven wins/one loss, six distinct opponents, three Hyde matches,
+  grand-final reset `110856284`, four unreported numeric scores and one separate bye.
+- Authenticated browser rendering and copying the share link were inspected against
+  the QA-backed preview. Desktop and vertical-mobile navigation preserved each set.
+- A fresh anonymous Chrome context returned Session **401**, public snapshot **200**,
+  and reload **200** with the same snapshot ID. Clipboard sharing preserved the URL.
+- The real-response browser test traversed all eight sets at **1440**, **390**, and
+  **320 px**; histories expanded, top games remained visible, no horizontal overflow
+  occurred, navigation stopped at the end and terminal polling stayed stopped.
+- The automated QA check made **zero API writes and zero CSRF requests**. No response
+  fixtures, fault files, backend changes, service starts or deployment were used.
+
+Reproduce the read-only portion with the existing QA-backed frontend on port 4201:
+
+```powershell
+$env:SENGOKU_QA_WATCH_ID = 'e37b4e92-9823-4d65-8964-02a7d676ca8b'
+npx playwright test --config=playwright.qa-read.config.ts
+```
+
+Ignored artifacts: `test-results/qa-lucky-summary-evidence.json` and
+`test-results/lucky-summary-{1440,390,320}.png`. The screenshot evidence shows the
+actual QA snapshot, not synthetic data. This verifies the saved capture and current
+UI/public-sharing behavior; the user's generation/lookup was not independently
+replayed, and the local proxy does not prove deployed cross-origin cookie/CORS behavior.
+
+Final frontend checks passed: **183 unit tests**, **13 synthetic browser acceptance
+tests**, the separate **QA public-watch browser test**, E2E TypeScript checking and
+production build. The existing player-card CSS warning remains at 3.65 kB against
+the 2 kB warning budget. No backend changes were made.

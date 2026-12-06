@@ -81,10 +81,18 @@ test('live Start.gg completed run: ordinary analyst, real history and anonymous 
   expect(snapshot.playedSets!.at(-1)!.setId).toBe('110856284');
   expect(snapshot.path).toHaveLength(0); expect(captured.nextCheckAt).toBeNull();
   await expect(page.locator('.played-sets li')).toHaveCount(8);
-  await expect(page.getByRole('region', { name: 'Played opponent dossiers' }).getByRole('article')).toHaveCount(6);
+  const carousel = page.getByRole('region', { name: 'Competitor Path' });
+  await expect(carousel.getByRole('article')).toHaveCount(3);
+  const visibleIds = new Set<string>();
+  for (let index = 0; index <= 5; index++) {
+    await expect(carousel.locator('.position')).toHaveText(`${index + 1}–${index + 3} of 8`);
+    for (const id of await carousel.locator('.slide').evaluateAll(items => items.map(item => item.getAttribute('data-player-id')!))) visibleIds.add(id);
+    if (index < 5) await carousel.getByRole('button', { name: 'Next competitor' }).click();
+  }
+  expect(visibleIds.size).toBe(6);
   await expect(page.getByText('Next opponent', { exact: true })).toHaveCount(0);
   await expect(page.locator('.final-standing')).toContainText('1 of 26');
-  await expect(page.getByRole('link', { name: 'Grand Final Reset' })).toHaveAttribute('href', event + '/set/110856284');
+  await expect(carousel.getByRole('link', { name: 'Grand Final Reset' })).toHaveAttribute('href', event + '/set/110856284');
 
   const csrf = (await api<{ requestToken: string }>(page, '/api/user/Csrf')).data.requestToken;
   const cooling = await api<BracketWatchResult>(page, endpoint, 'POST', { eventSlug, startggPlayerId: 2954919, forceRefresh: true }, csrf);

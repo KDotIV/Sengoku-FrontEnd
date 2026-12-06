@@ -35,14 +35,17 @@ describe('BracketRunner snapshot acceptance', () => {
   }
   function csrf(): void { http.expectOne(environment.apiUrl + '/user/Csrf').flush({ requestToken: 'csrf' }); }
 
-  it('renders all completed matches, distinct dossiers, placement and published scores for anonymous viewers', () => {
+  it('renders completed matches, a three-card carousel, placement and published scores for anonymous viewers', () => {
     const snapshot = testCompletedSnapshot();
     start(testWatch({ snapshot, rounds: [snapshot] }), true);
     const dom: HTMLElement = fixture.nativeElement;
     expect(dom.querySelectorAll('.played-sets li').length).toBe(8);
-    expect(dom.querySelectorAll('[aria-label="Played opponent dossiers"] app-bracket-player-card').length).toBe(6);
+    expect(dom.querySelectorAll('app-competitor-carousel app-bracket-player-card').length).toBe(3);
     expect(dom.querySelector('.run-record')?.textContent).toContain('7 wins · 1 loss · 8 completed sets');
     expect(dom.querySelector('.final-standing')?.textContent).toMatch(/1\s*of\s*26/);
+    expect(dom.querySelector('.focal-player .state')?.textContent).toBe('Completed');
+    expect(dom.querySelector('.focal-player .event')?.textContent).toContain('Pools · Pool A1');
+    expect(dom.textContent).not.toMatch(/Snapshot captured|Published bracket start|This run is complete/);
     expect(dom.textContent).toContain('Grand Final Reset');
     expect(dom.textContent).toContain('Numeric score not reported');
     expect(dom.textContent).toContain('Completion time not reported');
@@ -52,14 +55,34 @@ describe('BracketRunner snapshot acceptance', () => {
     http.expectNone(api + '/Snapshots');
   });
 
-  it('distinguishes legacy captures from a verified zero-match run', () => {
+  it('preserves DQ text and unreported results without adding byes to the win/loss record', () => {
+    const snapshot = testCompletedSnapshot();
+    snapshot.byeCount = 1;
+    Object.assign(snapshot.playedSets![0], { displayScore: 'W - DQ', playerScore: null, opponentScore: null });
+    Object.assign(snapshot.playedSets![1], { result: 'Unresolved', playerScore: null, opponentScore: null });
+    start(testWatch({ snapshot, rounds: [snapshot] }), true);
+    const dom: HTMLElement = fixture.nativeElement;
+    expect(dom.querySelector('.run-record')?.textContent).toContain('6 wins · 1 loss · 8 completed sets · 1 result unreported');
+    expect(dom.querySelector('.played-sets li:first-child')?.textContent).toContain('Score: W - DQ');
+    expect(dom.querySelector('.played-sets li:nth-child(2)')?.textContent).toContain('Result unreported');
+    expect(dom.querySelector('.played-sets li:nth-child(2)')?.textContent).toContain('Numeric score not reported');
+    expect(dom.textContent).toContain('1 bye excluded');
+  });
+
+  it('distinguishes legacy or missing history from a verified zero-match run', () => {
     const snapshot = testSnapshot({ state: 'Completed', path: [] });
     const component = start(testWatch({ snapshot, rounds: [snapshot] }), true);
-    expect(fixture.nativeElement.textContent).toContain('not captured in this older snapshot');
+    expect(fixture.nativeElement.textContent).toContain('not captured in this snapshot');
+    for (const playedSets of [null, undefined]) {
+      const unknown = { ...snapshot, playedSetsStatus: 'Complete' as const, playedSets };
+      component.result = testWatch({ snapshot: unknown, rounds: [unknown] }); fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('not captured in this snapshot');
+      expect(fixture.nativeElement.textContent).not.toContain('No completed head-to-head sets');
+    }
     const empty = { ...snapshot, playedSetsStatus: 'Complete' as const, playedSets: [] };
     component.result = testWatch({ snapshot: empty, rounds: [empty] }); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No completed head-to-head sets');
-    expect(fixture.nativeElement.textContent).not.toContain('not captured in this older snapshot');
+    expect(fixture.nativeElement.textContent).not.toContain('not captured in this snapshot');
   });
 
 
