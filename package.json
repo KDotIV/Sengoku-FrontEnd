@@ -8,6 +8,7 @@
     "test": "ng test",
     "test:unit": "ng test --watch=false --browsers=ChromeHeadless",
     "test:e2e:local": "playwright test --config=playwright.local.config.ts",
+    "test:e2e:bracket": "playwright test --config=playwright.bracket.config.ts",
     "dev:https": "ng serve --configuration development"
   },
   "engines": {

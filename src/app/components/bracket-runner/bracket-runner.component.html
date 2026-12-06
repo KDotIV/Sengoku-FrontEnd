@@ -1,93 +1,95 @@
 <section aria-labelledby="runner-title">
-  <p class="eyebrow">Know your path. Prepare for the next round.</p>
-  <h1 id="runner-title">BracketRunner</h1>
-  @if (!users.ready()) { <p role="status">Checking your account…</p> }
-  @if (users.account()) {
-    <div class="section-heading">
-      <h2>Your tournament paths</h2>
-      <button type="button" (click)="loadMine()" [disabled]="loadingMine">Refresh</button>
-    </div>
-    <label class="archive-toggle"><input type="checkbox" [(ngModel)]="showCompleted" /> Include completed tournaments</label>
-    @if (loadingMine) { <p role="status">Loading your paths…</p> }
-    @if (mineError) { <p role="alert" class="error">{{ mineError }}</p> }
-    <app-path-list [paths]="visibleMyPaths" />
-    @if (!loadingMine && !mineError && visibleMyPaths.length === 0) {
-      <p class="panel">No current paths yet. Find your tournament below, then import your bracket.</p>
+  <p class="eyebrow">Know the players. Prepare for the next round.</p>
+  <div class="heading"><h1 id="runner-title">BracketRunner</h1>@if (watchId) { <a routerLink="/bracket-runner">Find another player</a> }</div>
+  @if (watchId) {
+    <section class="watch-tools" aria-label="Snapshot controls">
+      <div class="actions">
+        <button type="button" (click)="refresh()" [disabled]="!canRefresh">{{ generating ? 'Refreshing…' : cooldown ? 'Refresh available in ' + cooldown + 's' : 'Refresh snapshot' }}</button>
+        <button type="button" (click)="checkSnapshot()" [disabled]="reading || generating || unavailable || !!readWait">{{ reading ? 'Checking snapshot…' : readWait ? 'Check available in ' + readWait + 's' : 'Check saved snapshot' }}</button>
+        @if (!unavailable) { <button type="button" (click)="copyLink()">Copy share link</button> }
+      </div>
+      @if (!unavailable) {
+        <label for="watch-share">Public snapshot link</label>
+        <input id="watch-share" [value]="shareUrl" readonly (focus)="$any($event.target).select()" />
+      }
+      @if (shareMessage) { <p role="status">{{ shareMessage }}</p> }
+      @if (result?.outcome === 'Refreshing') { <p role="status">A refresh is in progress. The last capture stays visible while we check for its replacement.</p> }
+      @if (cooldown) { <p>Refresh cooldown is shared by everyone viewing this event and player.</p> }
+      @if (result?.nextCheckAt) { <p class="muted">Next automatic check due {{ utc(result!.nextCheckAt) | date:'medium' }} or later. This is not a guaranteed delivery time.</p> }
+      @if (result?.lastCheckedAt) { <p class="muted">Last checked {{ utc(result!.lastCheckedAt) | date:'medium' }}.</p> }
+      @if (!users.account() && users.ready()) { <p><a routerLink="/user-login" [queryParams]="{returnTo}">Sign in</a> to refresh this snapshot. Anyone with this link can read it.</p> }
+      @if (recoveryRequired) { <p role="status">Check the saved snapshot before requesting another refresh.</p> }
+    </section>
+    @if (readError) { <p class="error" role="alert">{{ readError }}</p> }
+    @if (result?.lastError) {
+      <p class="stale" role="status">{{ result!.snapshot ? 'Refresh did not complete. Showing the last successful snapshot.' : 'The first capture did not complete. This link is saved; automatic checks will continue.' }} {{ result!.lastError }}</p>
     }
-    @if (legends.length) {
-      <details class="panel"><summary>Your Legend history</summary>
-        @for (legend of legends; track legend.id) {
-          <p><strong>{{ legend.legendName || legend.playerName || 'Player history' }}</strong></p>
-          <p>{{ legend.placements?.length || 0 }} recorded placements</p>
+    @if (reading && !result?.snapshot) { <p role="status">Loading snapshot…</p> }
+    @if (result && !result.snapshot && !result.lastError && result.outcome !== 'Refreshing') { <p role="status">Waiting for the first successful capture.</p> }
+    @if (rounds.length > 1) {
+      <label for="round-choice">Visited pools</label>
+      <select id="round-choice" name="pool" [(ngModel)]="pool">
+        <option value="current">Current pool</option>
+        @for (round of rounds; track round.phaseGroupId) {
+          <option [value]="round.phaseGroupId">{{ round.phaseName || 'Phase' }} · {{ poolLabel(round.poolName, round.phaseGroupId) }}</option>
         }
-      </details>
-    }
-    @if (legendError) { <p role="status">{{ legendError }}</p> }
-  } @else {
-    <p>Explore stored paths by player name or tournament event. Sign in to add your own brackets.</p>
-  }
-
-  <form class="panel" (ngSubmit)="search()">
-    <h2>{{ users.account() ? 'Find a tournament' : 'Find a bracket path' }}</h2>
-    @if (!users.account()) {
-      <label for="search-type">Search by</label>
-      <select id="search-type" name="searchType" [(ngModel)]="searchType">
-        <option value="player">Player name</option>
-        <option value="tournament">Tournament event slug</option>
       </select>
     }
-    <label for="path-query">{{ searchType === 'player' && !users.account() ? 'Player name' : 'Tournament event slug or URL' }}</label>
-    <div class="input-row">
-      <input id="path-query" name="query" [(ngModel)]="query" required
-        [placeholder]="searchType === 'player' && !users.account() ? 'Oni_Shogi' : 'event/street-fighter-6-ps5'" aria-describedby="search-help" />
-      <button type="submit" [disabled]="searching">{{ searching ? 'Searching…' : 'Search paths' }}</button>
-    </div>
-    <small id="search-help">{{ searchType === 'player' && !users.account()
-      ? 'Use the exact gamer tag. Players who share a name appear separately.'
-      : 'Use a full Start.gg event URL for one tournament, or an event slug to search across tournaments.' }}</small>
-    <p>Search shows stored paths. It does not import a new bracket.</p>
-  </form>
-  @if (searchError) { <p role="alert" class="error">{{ searchError }}</p> }
-  @if (searched) {
-    <h2>Search results</h2>
-    @if (!paths.length) { <p>No stored paths match this search.</p> }
-    <app-path-list [paths]="paths" [showPlayer]="true" />
+    @if (displayedSnapshot; as snapshot) {
+      @if (!currentCapture) { <p class="stale">Viewing a previously visited pool. Refresh always checks the player's current assignment.</p> }
+      <app-bracket-snapshot [snapshot]="snapshot" [current]="currentCapture" />
+    }
   }
-
-  @if (users.account()) {
-    <div class="panel">
-      <h2>Add your tournament path</h2>
-      @if (linkError) { <p role="alert" class="error">{{ linkError }}</p> }
-      @if (users.startgg()?.link) {
-        <p>Just joined a tournament? Open your bracket on Start.gg and paste the full bracket link. Your signed-in player profile will be used automatically.</p>
-        <form (ngSubmit)="importBracket()">
-          <fieldset [disabled]="importing || watching || !!runner.operation()">
-            <label for="bracket-url">Start.gg bracket link</label>
-            <input id="bracket-url" name="bracketUrl" [(ngModel)]="bracketUrl" required
-              placeholder="https://start.gg/tournament/…/event/…/brackets/123/456" />
-            <small>The phase and bracket numbers are required to find your opponents.</small>
-            <button type="submit">{{ importing ? 'Starting import…' : 'Import my bracket' }}</button>
+  @if (mutationError) { <p class="error" role="alert">{{ mutationError }}</p> }
+  @if (!watchId || unavailable || !result?.snapshot && result?.outcome !== 'Refreshing') {
+    <section class="finder" aria-label="Find an event and player">
+      <h2>Find an event and player</h2>
+      <p>Prepare your own run or follow any singles entrant as an analyst or commentator.</p>
+      @if (!users.ready()) { <p role="status">Checking your account…</p> }
+      @else if (!users.account()) {
+        <p><a routerLink="/user-login" [queryParams]="{returnTo}">Sign in</a> or <a routerLink="/user-register" [queryParams]="{returnTo}">create an account</a> to generate a snapshot. Start.gg verification is optional.</p>
+      }
+        <form (ngSubmit)="findPlayers()" aria-label="Player search" [attr.aria-busy]="lookupBusy">
+          <fieldset [disabled]="!users.ready() || !users.account() || lookupBusy || generating || !!postWait">
+            <label for="runner-tournament">Start.gg tournament or event URL</label>
+            <input id="runner-tournament" name="tournament" [(ngModel)]="tournamentInput" (ngModelChange)="resetEvents()" required placeholder="https://start.gg/tournament/example" />
+            <div class="player-search">
+              <div>
+                <label for="runner-search-mode">Find player by</label>
+                <select id="runner-search-mode" name="mode" [(ngModel)]="playerMode" (ngModelChange)="playerQuery = ''; resetPlayers()"><option value="name">Player name</option><option value="id">Start.gg player ID</option></select>
+              </div>
+              <div>
+                <label for="runner-player-query">{{ playerMode === 'name' ? 'Player name (exact gamerTag)' : 'Start.gg player ID' }}</label>
+                <input id="runner-player-query" name="playerQuery" [(ngModel)]="playerQuery" (ngModelChange)="resetPlayers()" [attr.inputmode]="playerMode === 'id' ? 'numeric' : 'text'" [placeholder]="playerMode === 'name' ? 'Enter a player’s gamerTag' : 'e.g. 123456'" aria-describedby="player-search-help" required />
+              </div>
+            </div>
+            <p id="player-search-help" class="muted">{{ playerMode === 'name' ? 'GamerTags match exactly, ignoring case. Players with the same name appear separately.' : 'Use the player’s Start.gg ID, not their Sengoku account ID.' }}</p>
+            @if (events.length) {
+              <label for="runner-event">Game event</label>
+              <select id="runner-event" name="event" [(ngModel)]="eventSlug" (ngModelChange)="resetPlayers()" required>
+                <option value="" disabled>Choose a game event</option>
+                @for (event of events; track event.eventId) { <option [value]="event.eventSlug">{{ event.name }} · {{ event.game || 'Game not provided' }} · Event #{{ event.eventId }}</option> }
+              </select>
+              @if (events.length > 1 && !eventSlug) { <p role="status">This tournament has multiple singles events. Choose a game event, then find your player.</p> }
+            }
+            <button type="submit" [disabled]="!tournamentInput.trim() || !playerQuery.trim() || (events.length > 1 && !eventSlug)">{{ lookupBusy ? 'Finding player…' : 'Find player' }}</button>
           </fieldset>
         </form>
-      } @else {
-        <p>Link your Start.gg account before importing a bracket.</p>
-        <a routerLink="/account">Connect Start.gg</a>
-      }
-      @if (progressMessage) { <p role="status">{{ progressMessage }}</p> }
-      @if (importError) { <p role="alert" class="error">{{ importError }}</p> }
-      @if (runner.operation(); as job) {
-        @if (job.status === 'Pending') {
-          @if (watching) { <button type="button" (click)="pauseProgress()">Pause progress checks</button> }
-          @else { <button type="button" (click)="resumeProgress()">Check import progress</button> }
-          <p>Background processing continues if you leave this page.</p>
-        } @else {
-          <p>Import status: {{ job.status }}. Retrying uses the saved bracket, not a new live snapshot.</p>
-          <button type="button" (click)="retryImport()" [disabled]="importing || !users.startgg()?.link">Retry saved import</button>
-          <button type="button" (click)="dismissOperation()" [disabled]="importing">Dismiss</button>
+        @if (eventsSearched && !events.length) { <p role="status">No supported singles events were found.</p> }
+        @if (playersSearched && !players.length) { <p role="status">No entrant matches this player in the selected event.</p> }
+        @if (players.length) {
+          <label for="runner-player-choice">Player in this event</label>
+          <select id="runner-player-choice" name="playerId" [(ngModel)]="playerId" [disabled]="generating">
+            <option [ngValue]="null" disabled>Choose a player</option>
+            @for (player of players; track player.entrantId) { <option [ngValue]="player.startggPlayerId">{{ player.gamerTag }} · Start.gg #{{ player.startggPlayerId }} · Entrant #{{ player.entrantId }}</option> }
+          </select>
+          <button class="generate" type="button" (click)="generate()" [disabled]="!playerId || generating || lookupBusy || !!postWait">{{ generating ? 'Capturing current pool…' : 'Generate snapshot' }}</button>
         }
-      }
-    </div>
-  } @else if (users.ready()) {
-    <p><a routerLink="/user-login" [queryParams]="{returnTo: '/bracket-runner'}">Sign in</a> or <a routerLink="/user-register">create an account</a> to import your tournament path.</p>
+        @if (lookupBusy) { <p role="status">Looking up Start.gg…</p> }
+        @if (generating) { <p role="status">Capturing the current pool and player history. This can take up to 90 seconds.</p> }
+        @if (postWait) { <p role="status">Please wait {{ postWait }}s before another request.</p> }
+        @if (lookupError) { <p class="error" role="alert">{{ lookupError }}</p> }
+    </section>
   }
+  <p class="previous"><a routerLink="/bracket-runner/imports">Previously imported paths</a></p>
 </section>

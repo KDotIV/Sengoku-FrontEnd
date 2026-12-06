@@ -39,3 +39,20 @@ export function normalizeTournamentSlug(input: string): string {
   }
   return path;
 }
+
+/** Snapshot lookup accepts a parent tournament; capture requires its full game-event identity. */
+export function normalizeSnapshotSlug(input: string, requireEvent = false): string {
+  const path = startggPath(input);
+  const pattern = requireEvent
+    ? /^tournament\/[a-zA-Z0-9_-]+\/event\/[a-zA-Z0-9_-]+$/
+    : /^tournament\/[a-zA-Z0-9_-]+(?:\/event\/[a-zA-Z0-9_-]+)?$/;
+  if (!pattern.test(path)) throw new Error(requireEvent
+    ? 'Choose a game event using its full Start.gg event URL.'
+    : 'Enter a Start.gg tournament or game-event URL, such as start.gg/tournament/example.');
+  return path;
+}
+
+export function startggEventUrl(slug: string): string | null {
+  try { return `https://www.start.gg/${normalizeSnapshotSlug(slug, true)}`; }
+  catch { return null; }
+}

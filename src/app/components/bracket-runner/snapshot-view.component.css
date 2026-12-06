@@ -1,0 +1,20 @@
+:host { display: block; min-width: 0; container-type: inline-size; }
+.scouting-layout { display: grid; grid-template-columns: minmax(0, 376px) minmax(0, 1fr); gap: 24px; }
+.scouting-layout > * { min-width: 0; }
+@container(max-width: 780px) { .scouting-layout { display: block; } }
+header { padding: 22px; background: #0c1220; border: 1px solid #2a374a; border-radius: 12px; }
+h2 { margin: 10px 0; font-size: clamp(1.3rem, 3vw, 1.8rem); overflow-wrap: anywhere; }
+p { line-height: 1.6; }
+.event, .timestamps, .path-note, .set-label { color: #a5b4c7; font-size: 13px; }
+.event { margin-top: 0; }
+.state { color: #6edcff; }
+.timestamps { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.timestamps p { margin: 4px 0; }
+.group-title { font-size: 1.2rem; margin: 28px 0 16px; overflow-wrap: anywhere; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 376px)); align-items: start; gap: 22px; }
+.card-grid > * { min-width: 0; }
+.path-group { margin-top: 24px; }
+h4 { margin: 0 0 12px; color: #d5b271; font-size: 1rem; }
+.empty-path { padding: 16px 0; color: #a5b4c7; }
+.set-label { margin: 8px 0; }
+a:focus-visible { outline: 2px solid #6edcff; outline-offset: 3px; }

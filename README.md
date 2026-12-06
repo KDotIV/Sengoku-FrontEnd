@@ -26,6 +26,8 @@ Run `npm test` for watch mode or `npm run test:unit` for one ChromeHeadless run.
 
 ## Running end-to-end tests
 
+Run `npm run test:e2e:bracket` for the BracketRunner browser acceptance suite. It uses synthetic API responses and its own loopback server on port 4275; no backend is required. See [BracketRunner snapshots](docs/bracket-runner-snapshots.md) for behavior, test coverage, and deployment prerequisites.
+
 Start the isolated backend harness, then run `npm run test:e2e:local`. This starts its own HTTPS Angular server and uses installed Chrome. Keep port 4200 free. The browser test covers login/session persistence, feed API writes, CSRF rejection, conflicts, captured Discord delivery, cleanup, and logout. It is restricted to loopback and must never target QA. Details are in [local browser testing](docs/local-browser-testing.md).
 
 ## Further help

@@ -79,7 +79,11 @@ describe('Account HTTP contracts', () => {
   it('supports public previews with no local player and never marks them verified', () => {
     let name = '';
     users.previewStartggProfile('start.gg/user/b1a179d8').subscribe(result => name = result.data!.playerName);
-    http.expectOne(url + '/user/SyncStartggDataToPlayer').flush({
+    csrf('preview');
+    const preview = http.expectOne(url + '/user/SyncStartggDataToPlayer');
+    expect(preview.request.withCredentials).toBeTrue();
+    expect(preview.request.headers.get('X-CSRF-TOKEN')).toBe('preview');
+    preview.flush({
       data: { playerId: 0, localPlayerId: null, startggPlayerId: 900, playerName: 'Oni_Shogi', verified: false },
       response: 'Success'
     });

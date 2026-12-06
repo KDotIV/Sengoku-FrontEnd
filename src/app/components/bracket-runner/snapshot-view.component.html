@@ -1,0 +1,42 @@
+<section aria-label="Pool snapshot" [attr.data-snapshot-id]="snapshot().snapshotId">
+  <header>
+    <p class="event">{{ snapshot().eventName }} @if (eventUrl(snapshot().eventSlug); as link) { · <a [href]="link" target="_blank" rel="noopener noreferrer">View event on Start.gg</a> }</p>
+    <h2>{{ snapshot().phaseName || 'Phase awaiting assignment' }} · {{ poolLabel(snapshot().poolName, snapshot().phaseGroupId) }}</h2>
+    <p class="state">{{ state().label }}</p>
+    <p>{{ state().description }}</p>
+    <div class="timestamps">
+      <p>Snapshot captured <time [attr.datetime]="snapshot().capturedAt">{{ utc(snapshot().capturedAt) | date:'medium' }}</time></p>
+      <p>@if (snapshot().startTime) { Bracket starts <time [attr.datetime]="snapshot().startTime">{{ utc(snapshot().startTime) | date:'medium' }}</time> } @else { Bracket start time not published }</p>
+    </div>
+  </header>
+  <div class="scouting-layout">
+  @if (player(); as focal) {
+    <section class="focal-player" aria-label="Followed player">
+    <h3 class="group-title">Following {{ focal.gamerTag }}</h3>
+    <div class="card-grid"><app-bracket-player-card [player]="focal" /></div>
+    </section>
+  }
+  <div class="opponent-path">
+  @if (groups().length) {
+    <h3 class="group-title">{{ snapshot().bracketType === 'ROUND_ROBIN' ? 'Remaining scheduled matches' : 'Current path through this pool' }}</h3>
+    @if (snapshot().bracketType !== 'ROUND_ROBIN') { <p class="path-note">The path follows wins from the current set. A confirmed loss can change the path on the next capture.</p> }
+    @for (group of groups(); track group.step) {
+      <section class="path-group" [attr.aria-label]="group.step === null ? 'Opponents with unconfirmed order' : 'Path step ' + group.step">
+        <h4>{{ group.step === null ? 'Order unconfirmed' : (snapshot().bracketType === 'ROUND_ROBIN' ? 'Scheduled match ' : 'Path step ') + group.step }}</h4>
+        @if (group.step !== null && group.entries.length > 1) { <p class="path-note">These are alternative opponents for this step, not consecutive matches.</p> }
+        <div class="card-grid">
+          @for (entry of group.entries; track entry.pathSetId + ':' + entry.playerLink) {
+            <div>
+              @if (cards().get(entry.playerLink); as card) {
+                <app-bracket-player-card [player]="card" [context]="context(snapshot(), group, current())" />
+              } @else { <p>{{ entry.gamerTag }} · Player history unavailable.</p> }
+              <p class="set-label">Set {{ entry.pathSetIdentifier || entry.pathSetId }}</p>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  } @else { <p class="empty-path">No upcoming opponents are published in this capture.</p> }
+  </div>
+  </div>
+</section>

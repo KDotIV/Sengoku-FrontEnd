@@ -1,4 +1,15 @@
-import { normalizeBracketUrl, normalizeUserSlug, normalizeTournamentSlug } from './startgg-url';
+import { normalizeBracketUrl, normalizeUserSlug, normalizeTournamentSlug, normalizeSnapshotSlug, startggEventUrl } from './startgg-url';
+
+describe('Snapshot event identities', () => {
+  it('accepts parent URLs for lookup but requires a full event for capture', () => {
+    expect(normalizeSnapshotSlug('start.gg/tournament/example/')).toBe('tournament/example');
+    expect(normalizeSnapshotSlug('https://start.gg/tournament/example/event/singles?x=1', true)).toBe('tournament/example/event/singles');
+    for (const input of ['singles', 'event/singles', 'tournament/example', 'https://evil.test/tournament/example/event/singles']) {
+      expect(() => normalizeSnapshotSlug(input, true)).toThrow();
+    }
+    expect(startggEventUrl('javascript:alert(1)')).toBeNull();
+  });
+});
 
 describe('Start.gg links', () => {
   it('normalizes full profile URLs, profile paths, and tokens', () => {

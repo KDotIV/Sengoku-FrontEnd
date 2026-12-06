@@ -40,22 +40,11 @@
       <span class="feature-number">03 / PREPARE</span>
       <h2>BracketRunner</h2>
       <p>Explore possible opponents and build a plan for your next round.</p>
-      @if (users.account()) {
-        @if (pathsLoading) { <p role="status">Loading your paths…</p> }
-        @if (pathError) { <p role="status">{{ pathError }}</p> }
-        <ul class="preview-list">
-          @for (path of paths; track path.bracketPathId) {
-            <li><strong>{{ path.tournamentName }}</strong><span>Pool {{ path.roundNum || 'not yet listed' }} · {{ path.lifecycle === 'Unknown' ? 'Schedule unconfirmed' : path.lifecycle }}</span></li>
-          }
-        </ul>
-        @if (!pathsLoading && !paths.length && !pathError) { <p>Ready for your first path? Connect Start.gg and import a bracket to get started.</p> }
-      } @else {
-        <ul class="preview-list">
-          <li><strong>Find a player</strong><span>Search stored paths by gamer tag.</span></li>
-          <li><strong>Explore an event</strong><span>See possible opponents across tournament pools.</span></li>
-          <li><strong>Make it yours</strong><span>Sign in and connect Start.gg to import your brackets.</span></li>
-        </ul>
-      }
+      <ul class="preview-list">
+        <li><strong>Choose an event and player</strong><span>Follow any singles entrant with a Sengoku account.</span></li>
+        <li><strong>Scout the current pool</strong><span>See upcoming opponents, their games, and recent tournament placements.</span></li>
+        <li><strong>Share the snapshot</strong><span>Send a public link to your coach, friends, or commentary team.</span></li>
+      </ul>
       <a class="feature-link" routerLink="/bracket-runner">Explore BracketRunner →</a>
     </article>
   </div>

@@ -1,27 +1,24 @@
-:host { display: block; }
-.panel, .tournament-card { padding: 20px; margin: 20px 0; border: 1px solid var(--gold); background: var(--glass-pane); }
-h2 { margin-top: 0; }
-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
-fieldset:disabled, button:disabled { opacity: .6; }
-button:disabled { cursor: wait; }
-input:not([type="checkbox"]), select { width: 100%; min-width: 0; padding: 12px; background: var(--black-bg); color: var(--text-primary); border: 1px solid var(--silver); font: inherit; }
-input:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--aether-cyan); outline-offset: 3px; }
-.input-row, .section-heading { display: flex; align-items: center; gap: 16px; }
-.section-heading { margin: 24px 0 14px; justify-content: space-between; }
-.section-heading h2 { margin: 0; }
-label { display: block; margin: 12px 0; }
-p, small { line-height: 1.5; }
-small, .subtitle { color: var(--secondary-white); }
+:host { display: block; min-width: 0; }
+.heading, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.heading { justify-content: space-between; margin-bottom: 20px; }
+h1 { margin: 0; }
+h2 { font-size: 1.35rem; margin-top: 0; }
+.eyebrow { color: #6edcff; }
+p { line-height: 1.6; overflow-wrap: anywhere; }
+.finder, .watch-tools { background: #0c1220; border: 1px solid #2a374a; border-radius: 12px; padding: 22px; margin: 20px 0; }
+.finder { max-width: 780px; }
+fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.player-search { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); gap: 16px; }
+input, select { width: 100%; min-width: 0; padding: 12px; font: inherit; background: #111b2b; color: #edf3fa; border: 1px solid #526277; border-radius: 5px; }
+select { margin-bottom: 16px; }
+.player-search select { margin-bottom: 0; }
+label { display: block; margin: 14px 0 8px; }
+button { border-radius: 5px; font: inherit; }
+button:disabled { opacity: .55; cursor: default; transform: none; }
+.muted { color: #a5b4c7; font-size: 13px; }
 .error { color: #ffb3ae; }
-.eyebrow { color: var(--aether-cyan); }
-.tournament-list, .opponent-list { list-style: none; padding: 0; }
-.tournament-card { padding: 0; overflow: hidden; }
-summary { cursor: pointer; padding: 22px; }
-.card-title { font-size: 1.2rem; font-weight: 600; }
-.subtitle { display: block; margin-top: 8px; overflow-wrap: anywhere; }
-.badge { display: inline-block; margin-left: 12px; color: var(--aether-cyan); }
-.expand-label { display: block; margin-top: 14px; color: var(--aether-cyan); }
-.path-details { padding: 20px; border-top: 1px solid var(--gold); }
-.opponent-list li { padding: 16px; margin: 12px 0; border-left: 3px solid var(--aether-cyan); background: var(--black-bg-alpha-05); }
-.opponent-list span { display: block; margin-top: 8px; color: var(--secondary-white); }
-@media (max-width: 760px) { .input-row { flex-direction: column; align-items: stretch; } }
+.stale { color: #edd19a; padding: 14px 18px; border-left: 3px solid #c9a45f; background: #c9a45f12; }
+.generate { margin: 4px 0 12px; }
+.previous { margin-top: 32px; font-size: 13px; }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #6edcff; outline-offset: 3px; }
+@media(max-width: 500px) { .finder, .watch-tools { padding: 16px; } .player-search { grid-template-columns: minmax(0, 1fr); gap: 0; } .actions > button { flex: 1 1 100%; } }
