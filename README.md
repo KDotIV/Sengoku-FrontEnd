@@ -36,6 +36,8 @@ To get more help on the Angular CLI use `ng help` or go check out the [Angular C
 
 ## Backend integration status
 
+Frontend/backend ownership rules are in [AGENTS.md](AGENTS.md). The [BracketRunner live Start.gg handoff](docs/bracket-runner-live-startgg-handoff.md#completed-integration-and-acceptance-evidence) records the completed Can Opener/Lucky integration, live acceptance evidence, and deployment limits. See [snapshot behavior and verification](docs/bracket-runner-snapshots.md) for the frontend contract.
+
 League registration at `/leaderboards/:leagueId/register` supports Start.gg profiles without a local player through account creation and verified linking. It requires the companion authenticated membership endpoint in the backend checkout. See [the handoff gap review](docs/backend-handoff-gap-review.md) for contracts, completed batches, remaining gaps and deployment acceptance.
 
 Batch five restricts legacy league writes by role and ownership, retires the old registration route, shares one game presentation catalogue across finder/leagues/feeds, and removes unused runner services and the placeholder overlay. The backend Core Postman collection includes the required CSRF handling.

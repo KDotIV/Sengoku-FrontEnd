@@ -5,6 +5,22 @@ import { opponentContext, pathGroups } from './snapshot-path';
 import { testPlayer, testSnapshot } from '../../services/bracket-snapshot.test-data';
 
 describe('Portrait dossier cards and opponent context', () => {
+  it('keeps tracked-player games visible while placements and history dates start collapsed', () => {
+    const fixture = TestBed.createComponent(PlayerCardComponent);
+    fixture.componentRef.setInput('player', testPlayer());
+    fixture.componentRef.setInput('banner', true); fixture.detectChanges();
+    const dom: HTMLElement = fixture.nativeElement;
+    const history = dom.querySelector('details')!;
+    expect(history.open).toBeFalse();
+    expect(dom.querySelector('.summary-games .games')).not.toBeNull();
+    expect(history.querySelector('.games')).toBeNull();
+    expect(history.querySelector('.placements li')).not.toBeNull();
+    expect(history.querySelector('footer')?.textContent).toContain('History as of');
+    fixture.componentRef.setInput('compact', true); fixture.detectChanges();
+    expect(history.open).toBeFalse();
+    expect(dom.querySelector('.summary-games .games')).not.toBeNull();
+    fixture.destroy();
+  });
   it('shows supplied results, real field size, history date, and Start.gg links', () => {
     const fixture = TestBed.createComponent(PlayerCardComponent);
     fixture.componentRef.setInput('player', testPlayer()); fixture.detectChanges();
@@ -39,7 +55,7 @@ describe('Portrait dossier cards and opponent context', () => {
     const fixture = TestBed.createComponent(SnapshotViewComponent);
     fixture.componentRef.setInput('snapshot', snapshot); fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('app-bracket-player-card').length).toBe(4);
-    expect(fixture.nativeElement.textContent).toContain('alternative opponents'); fixture.destroy();
+    expect(fixture.nativeElement.textContent).toContain('Alternative opponents'); fixture.destroy();
   });
   it('keeps every round-robin match and does not promote unordered entries to next', () => {
     const snapshot = testSnapshot({ bracketType: 'ROUND_ROBIN' });

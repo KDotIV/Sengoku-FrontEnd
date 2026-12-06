@@ -63,7 +63,7 @@
                 <input id="runner-player-query" name="playerQuery" [(ngModel)]="playerQuery" (ngModelChange)="resetPlayers()" [attr.inputmode]="playerMode === 'id' ? 'numeric' : 'text'" [placeholder]="playerMode === 'name' ? 'Enter a player’s gamerTag' : 'e.g. 123456'" aria-describedby="player-search-help" required />
               </div>
             </div>
-            <p id="player-search-help" class="muted">{{ playerMode === 'name' ? 'GamerTags match exactly, ignoring case. Players with the same name appear separately.' : 'Use the player’s Start.gg ID, not their Sengoku account ID.' }}</p>
+            <p id="player-search-help" class="muted">{{ playerMode === 'name' ? 'Use an exact gamerTag or sponsor-prefixed name, such as ONi Lucky or ONi | Lucky. Matching ignores case; duplicate names appear separately.' : 'Use the player’s Start.gg ID, not their Sengoku account ID.' }}</p>
             @if (events.length) {
               <label for="runner-event">Game event</label>
               <select id="runner-event" name="event" [(ngModel)]="eventSlug" (ngModelChange)="resetPlayers()" required>
@@ -81,7 +81,7 @@
           <label for="runner-player-choice">Player in this event</label>
           <select id="runner-player-choice" name="playerId" [(ngModel)]="playerId" [disabled]="generating">
             <option [ngValue]="null" disabled>Choose a player</option>
-            @for (player of players; track player.entrantId) { <option [ngValue]="player.startggPlayerId">{{ player.gamerTag }} · Start.gg #{{ player.startggPlayerId }} · Entrant #{{ player.entrantId }}</option> }
+            @for (player of players; track player.entrantId) { <option [ngValue]="player.startggPlayerId">{{ player.prefix ? player.prefix + ' | ' : '' }}{{ player.gamerTag }} · Start.gg #{{ player.startggPlayerId }} · Entrant #{{ player.entrantId }}</option> }
           </select>
           <button class="generate" type="button" (click)="generate()" [disabled]="!playerId || generating || lookupBusy || !!postWait">{{ generating ? 'Capturing current pool…' : 'Generate snapshot' }}</button>
         }

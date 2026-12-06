@@ -1,19 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { BracketPlayerCard } from '../../services/bracket-snapshot.models';
 import { startggEventUrl } from '../../shared/startgg-url';
 import { parseUtcDate } from '../../shared/utc-date';
 
 @Component({
   selector: 'app-bracket-player-card',
-  imports: [DatePipe],
+  imports: [DatePipe, NgTemplateOutlet],
   templateUrl: './player-card.component.html',
   styleUrl: './player-card.component.css',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.banner]': 'banner()', '[class.compact]': 'compact()' }
 })
 export class PlayerCardComponent {
   readonly player = input.required<BracketPlayerCard>();
   readonly context = input('');
+  readonly banner = input(false);
+  readonly compact = input(false);
   readonly failedImage = signal('');
   readonly eventUrl = startggEventUrl;
   readonly utc = parseUtcDate;

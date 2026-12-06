@@ -1,0 +1,76 @@
+<section class="carousel" [class.mobile]="mobile()" [attr.data-direction]="mobile() ? 'vertical' : 'horizontal'"
+  role="region" aria-label="Competitor Path" aria-roledescription="carousel">
+  <div class="heading">
+    <h3>Competitor Path</h3>
+    @if (slides().length) {
+      <div class="controls">
+        @if (!mobile()) { <ng-container [ngTemplateOutlet]="previous" /> }
+        <span class="position" aria-live="polite" aria-atomic="true">{{ start() + 1 }}@if (!mobile() && visible().length > 1) {–{{ start() + visible().length }}} of {{ slides().length }}</span>
+        @if (!mobile()) { <ng-container [ngTemplateOutlet]="next" /> }
+      </div>
+    }
+  </div>
+  @if (upcoming().length && played().length) {
+    <div class="views" role="group" aria-label="Competitor view">
+      <button type="button" [attr.aria-pressed]="!showingPlayed()" (click)="view.set('upcoming')">Upcoming opponents</button>
+      <button type="button" [attr.aria-pressed]="showingPlayed()" (click)="view.set('played')">Played opponents</button>
+    </div>
+  }
+  @if (slides().length) {
+    <p class="note">@if (showingPlayed()) { Every played set in bracket order, including rematches. }
+      @else if (snapshot().bracketType === 'ROUND_ROBIN') { Remaining scheduled matches in this pool. }
+      @else { Potential matchups depend on both players advancing. Alternative opponents are not consecutive matches. }</p>
+    @if (mobile()) {
+      <div class="vertical-nav"><ng-container [ngTemplateOutlet]="previous" /><span>{{ previousName() ? 'Previous: ' + previousName() : 'Beginning of path' }}</span></div>
+      <div class="swipe" (pointerdown)="swipeStart($event)" (pointerup)="swipeEnd($event)" (pointercancel)="cancelSwipe()">Swipe here ↑ ↓ to browse competitors</div>
+    }
+    <div class="viewport">
+      <div class="cards" #track [id]="id">
+        @for (slide of visible(); track slide.key; let offset = $index) {
+          <div class="slide" role="group" aria-roledescription="slide" [attr.aria-label]="(start() + offset + 1) + ' of ' + slides().length + ': ' + slide.name"
+            [attr.data-player-id]="slide.playerId" [attr.data-set-id]="slide.playedSet?.setId">
+            @if (cards().get(slide.playerId); as card) {
+              <app-bracket-player-card [player]="card" [context]="slide.context" [compact]="mobile()">
+                <div match-context><ng-container [ngTemplateOutlet]="match" [ngTemplateOutletContext]="{ $implicit: slide }" /></div>
+              </app-bracket-player-card>
+            } @else {
+              <article class="missing" [attr.aria-label]="slide.name + ' player card'">
+                <p>{{ slide.context }}</p><h4>{{ slide.name }}</h4><p>Player history unavailable.</p>
+                <ng-container [ngTemplateOutlet]="match" [ngTemplateOutletContext]="{ $implicit: slide }" />
+              </article>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    @if (mobile()) { <div class="vertical-nav"><span>{{ nextName() ? 'Next: ' + nextName() : 'End of path' }}</span><ng-container [ngTemplateOutlet]="next" /></div> }
+  } @else if (!terminal()) { <p class="note">No upcoming opponents are published in this capture.</p> }
+</section>
+
+<ng-template #previous><button class="arrow" type="button" aria-label="Previous competitor" [attr.aria-controls]="id" [disabled]="start() === 0" (click)="move(-1)"><span aria-hidden="true">{{ mobile() ? '↑' : '←' }}</span></button></ng-template>
+<ng-template #next><button class="arrow" type="button" aria-label="Next competitor" [attr.aria-controls]="id" [disabled]="atEnd()" (click)="move(1)"><span aria-hidden="true">{{ mobile() ? '↓' : '→' }}</span></button></ng-template>
+
+<ng-template #match let-slide>
+  <div class="match-context">
+    @if (slide.playedSet; as set) {
+      <p>{{ set.phaseName || 'Phase not published' }} · {{ poolLabel(set.poolName, set.phaseGroupId) }}</p>
+      @if (setUrl(set); as link) { <a [href]="link" target="_blank" rel="noopener noreferrer">{{ set.roundLabel || 'View set' }}</a> }
+      @else { <p>{{ set.roundLabel || 'Round not reported' }}</p> }
+      <p class="result" [class.loss]="set.result === 'Loss'" [class.unresolved]="set.result === 'Unresolved'">{{ set.result === 'Unresolved' ? 'Result unreported' : set.result }}
+        · @if (set.displayScore) { {{ set.displayScore }} }
+        @else if (set.playerScore !== null && set.opponentScore !== null) { {{ set.playerScore }}–{{ set.opponentScore }} }
+        @else { Numeric score not reported }
+      </p>
+      @if (utc(set.completedAt); as completed) { <time [attr.datetime]="set.completedAt">{{ completed | date:'medium' }}</time> }
+      @else { <p>Completion time not reported</p> }
+    } @else {
+      <p>{{ snapshot().phaseName || 'Phase awaiting assignment' }} · {{ poolLabel(snapshot().poolName, snapshot().phaseGroupId) }}</p>
+      <p>Current round not published</p>
+      @if (snapshot().bracketType !== 'ROUND_ROBIN') {
+        @if (slide.context === 'Next opponent') { <p class="confirmed">Faces you next in this capture.</p> }
+        @else { <p>Players to beat are not yet confirmed.</p> }
+        @if (slide.alternatives) { <p>Alternative for the same potential matchup.</p> }
+      }
+    }
+  </div>
+</ng-template>

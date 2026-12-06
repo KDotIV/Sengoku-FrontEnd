@@ -1,0 +1,28 @@
+:host { display: block; min-width: 0; }
+.heading, .controls, .vertical-nav, .views { display: flex; align-items: center; gap: 12px; }
+.heading { justify-content: space-between; flex-wrap: wrap; margin-top: 28px; }
+h3 { margin: 0; font-size: 1.2rem; }
+.position { color: #aabace; font-size: 13px; font-variant-numeric: tabular-nums; }
+.arrow { display: grid; place-items: center; padding: 0; width: 44px; height: 44px; flex-shrink: 0; border: 1px solid #3b526a; border-radius: 50%; color: #edf3fa; background: #101828; font-size: 23px; line-height: 1; cursor: pointer; }
+.arrow:disabled { opacity: .4; cursor: default; }
+.arrow:not(:disabled):hover { border-color: #79d7f0; background: #172638; }
+button:focus-visible, a:focus-visible { outline: 2px solid #79d7f0; outline-offset: 3px; }
+.note { color: #aabace; font-size: 13px; line-height: 1.6; }
+.views { flex-wrap: wrap; margin: 16px 0; }
+.views button { padding: 10px 14px; color: #edf3fa; border: 1px solid #3b526a; border-radius: 8px; background: #101828; cursor: pointer; }
+.views [aria-pressed=true] { border-color: #79d7f0; background: #172638; }
+.viewport { overflow: clip; padding: 24px 0; }
+.cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; align-items: stretch; }
+.slide { min-width: 0; }
+.slide app-bracket-player-card { height: 100%; }
+.match-context { margin-top: 16px; color: #bac6d6; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.match-context p { margin: 4px 0; }
+.result, .confirmed { color: #95dfbc; }
+.result.loss { color: #ffb3b4; }
+.result.unresolved { color: #bac6d6; }
+.missing { padding: 20px; height: 100%; background: #101828; border: 1px solid #2a374a; border-radius: 18px; overflow-wrap: anywhere; }
+.missing h4 { font-size: 23px; }
+.mobile .cards { grid-template-columns: minmax(0,1fr); }
+.mobile .viewport { padding-block: 16px; }
+.vertical-nav { justify-content: center; color: #aabace; font-size: 12px; overflow-wrap: anywhere; }
+.swipe { padding: 14px 0; text-align: center; color: #aabace; font-size: 12px; touch-action: none; user-select: none; }
