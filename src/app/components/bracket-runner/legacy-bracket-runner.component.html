@@ -1,0 +1,94 @@
+<section aria-labelledby="runner-title">
+  <p class="eyebrow">Know your path. Prepare for the next round.</p>
+  <h1 id="runner-title">Previously imported paths</h1>
+  <p><a routerLink="/bracket-runner">Open current-round BracketRunner</a></p>
+  @if (!users.ready()) { <p role="status">Checking your account…</p> }
+  @if (users.account()) {
+    <div class="section-heading">
+      <h2>Your tournament paths</h2>
+      <button type="button" (click)="loadMine()" [disabled]="loadingMine">Refresh</button>
+    </div>
+    <label class="archive-toggle"><input type="checkbox" [(ngModel)]="showCompleted" /> Include completed tournaments</label>
+    @if (loadingMine) { <p role="status">Loading your paths…</p> }
+    @if (mineError) { <p role="alert" class="error">{{ mineError }}</p> }
+    <app-path-list [paths]="visibleMyPaths" />
+    @if (!loadingMine && !mineError && visibleMyPaths.length === 0) {
+      <p class="panel">No current paths yet. Find your tournament below, then import your bracket.</p>
+    }
+    @if (legends.length) {
+      <details class="panel"><summary>Your Legend history</summary>
+        @for (legend of legends; track legend.id) {
+          <p><strong>{{ legend.legendName || legend.playerName || 'Player history' }}</strong></p>
+          <p>{{ legend.placements?.length || 0 }} recorded placements</p>
+        }
+      </details>
+    }
+    @if (legendError) { <p role="status">{{ legendError }}</p> }
+  } @else {
+    <p>Explore stored paths by player name or tournament event. Sign in to add your own brackets.</p>
+  }
+
+  <form class="panel" (ngSubmit)="search()">
+    <h2>{{ users.account() ? 'Find a tournament' : 'Find a bracket path' }}</h2>
+    @if (!users.account()) {
+      <label for="search-type">Search by</label>
+      <select id="search-type" name="searchType" [(ngModel)]="searchType">
+        <option value="player">Player name</option>
+        <option value="tournament">Tournament event slug</option>
+      </select>
+    }
+    <label for="path-query">{{ searchType === 'player' && !users.account() ? 'Player name' : 'Tournament event slug or URL' }}</label>
+    <div class="input-row">
+      <input id="path-query" name="query" [(ngModel)]="query" required
+        [placeholder]="searchType === 'player' && !users.account() ? 'Oni_Shogi' : 'event/street-fighter-6-ps5'" aria-describedby="search-help" />
+      <button type="submit" [disabled]="searching">{{ searching ? 'Searching…' : 'Search paths' }}</button>
+    </div>
+    <small id="search-help">{{ searchType === 'player' && !users.account()
+      ? 'Use the exact gamer tag. Players who share a name appear separately.'
+      : 'Use a full Start.gg event URL for one tournament, or an event slug to search across tournaments.' }}</small>
+    <p>Search shows stored paths. It does not import a new bracket.</p>
+  </form>
+  @if (searchError) { <p role="alert" class="error">{{ searchError }}</p> }
+  @if (searched) {
+    <h2>Search results</h2>
+    @if (!paths.length) { <p>No stored paths match this search.</p> }
+    <app-path-list [paths]="paths" [showPlayer]="true" />
+  }
+
+  @if (users.account()) {
+    <div class="panel">
+      <h2>Add your tournament path</h2>
+      @if (linkError) { <p role="alert" class="error">{{ linkError }}</p> }
+      @if (users.startgg()?.link) {
+        <p>Just joined a tournament? Open your bracket on Start.gg and paste the full bracket link. Your signed-in player profile will be used automatically.</p>
+        <form (ngSubmit)="importBracket()">
+          <fieldset [disabled]="importing || watching || !!runner.operation()">
+            <label for="bracket-url">Start.gg bracket link</label>
+            <input id="bracket-url" name="bracketUrl" [(ngModel)]="bracketUrl" required
+              placeholder="https://start.gg/tournament/…/event/…/brackets/123/456" />
+            <small>The phase and bracket numbers are required to find your opponents.</small>
+            <button type="submit">{{ importing ? 'Starting import…' : 'Import my bracket' }}</button>
+          </fieldset>
+        </form>
+      } @else {
+        <p>Link your Start.gg account before importing a bracket.</p>
+        <a routerLink="/account">Connect Start.gg</a>
+      }
+      @if (progressMessage) { <p role="status">{{ progressMessage }}</p> }
+      @if (importError) { <p role="alert" class="error">{{ importError }}</p> }
+      @if (runner.operation(); as job) {
+        @if (job.status === 'Pending') {
+          @if (watching) { <button type="button" (click)="pauseProgress()">Pause progress checks</button> }
+          @else { <button type="button" (click)="resumeProgress()">Check import progress</button> }
+          <p>Background processing continues if you leave this page.</p>
+        } @else {
+          <p>Import status: {{ job.status }}. Retrying uses the saved bracket, not a new live snapshot.</p>
+          <button type="button" (click)="retryImport()" [disabled]="importing || !users.startgg()?.link">Retry saved import</button>
+          <button type="button" (click)="dismissOperation()" [disabled]="importing">Dismiss</button>
+        }
+      }
+    </div>
+  } @else if (users.ready()) {
+    <p><a routerLink="/user-login" [queryParams]="{returnTo: '/bracket-runner/imports'}">Sign in</a> or <a routerLink="/user-register" [queryParams]="{returnTo: '/bracket-runner/imports'}">create an account</a> to import your tournament path.</p>
+  }
+</section>

@@ -1,5 +1,11 @@
 import { accountReturnTo } from './account-return-to';
 describe('Account return destinations', () => {
+  it('preserves public watch URLs without allowing queries or arbitrary paths', () => {
+    const path = '/bracket-runner/11111111-2222-3333-4444-555555555555';
+    expect(accountReturnTo(path)).toBe(path);
+    expect(accountReturnTo(path + '?next=//evil.test')).toBe('/');
+    expect(accountReturnTo('/bracket-runner/../account')).toBe('/');
+  });
   it('preserves league registration and the supported existing destinations', () => {
     for (const path of ['/leaderboards/71/register', '/feeds/admin', '/bracket-runner', '/account']) expect(accountReturnTo(path)).toBe(path);
   });

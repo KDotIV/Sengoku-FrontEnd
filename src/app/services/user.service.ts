@@ -175,9 +175,9 @@ export class UserService {
   }
 
   previewStartggProfile(slug: string): Observable<StartggProfilePreview> {
-    return this.http.post<StartggProfilePreview>(`${this.url}/user/SyncStartggDataToPlayer`, {
+    return this.protectedPost<StartggProfilePreview>('/user/SyncStartggDataToPlayer', {
       playerName: '', userSlug: normalizeUserSlug(slug)
-    }, { withCredentials: true }).pipe(map(result => {
+    }).pipe(map(result => {
       if (!result?.data?.playerName || result.data.startggPlayerId <= 0) {
         throw new Error('No Start.gg player profile was found. Check the profile link and try again.');
       }

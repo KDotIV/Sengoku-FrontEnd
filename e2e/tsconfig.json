@@ -9,5 +9,5 @@
     "experimentalDecorators": true,
     "types": ["node"]
   },
-  "include": ["local/**/*.ts", "../playwright.local.config.ts"]
+  "include": ["local/**/*.ts", "bracket/**/*.ts", "../playwright.local.config.ts", "../playwright.bracket.config.ts"]
 }

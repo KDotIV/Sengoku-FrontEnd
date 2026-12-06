@@ -1,107 +1,192 @@
-import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { signal } from '@angular/core';
-import { of, Subject } from 'rxjs';
-import { PlayerBracketService, RunnerOperation } from '../../services/player-bracket.service';
-import { UserService, AccountIdentity, StartggLinkStatus } from '../../services/user.service';
-import { BracketVictoryPathData, PlayerOnboardResult } from '../../services/bracket-runner.models';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { BracketRunnerComponent } from './bracket-runner.component';
-import { PathListComponent } from './path-list.component';
+import { UserService } from '../../services/user.service';
+import { testEventSlug, testSnapshot, testWatch, testWatchId } from '../../services/bracket-snapshot.test-data';
+import { BracketWatchResult } from '../../services/bracket-snapshot.models';
+import { environment } from '../../../environments/environment-api';
 
-const path: BracketVictoryPathData = {
-  bracketPathId: 1, bracketId: 10, playerStartggLink: 9, tournamentSlug: 'tournament/test/event/singles',
-  startTime: null, endTime: null, lifecycle: 'Upcoming',
-  tournamentLinkID: 10, eventLinkID: 20, tournamentName: 'Autumn Showdown', roundNum: 'A1',
-  playerTournamentCard: { playerID: 42, playerName: 'Oni_Shogi', entrantID: 8, playerResults: [] },
-  entrantSetCards: [{ setID: '5', entrantOneID: 8, playerOneID: 42, entrantOneName: 'Oni_Shogi',
-    entrantTwoID: 9, playerTwoID: 43, entrantTwoName: 'Rival', pathStep: 1, pathSetId: 'x', matchStatus: 'Candidate' }]
-};
-
-describe('BracketRunner states', () => {
-  const account = { userId: 1, playerId: 42, userName: 'Oni_Shogi', isAdmin: false };
+describe('BracketRunner snapshot acceptance', () => {
   let fixture: ComponentFixture<BracketRunnerComponent>;
-  let users: { account: ReturnType<typeof signal<AccountIdentity | null>>; ready: ReturnType<typeof signal<boolean>>; startgg: ReturnType<typeof signal<StartggLinkStatus | null>>; loadStartggLink: jasmine.Spy };
-  let runner: Omit<jasmine.SpyObj<PlayerBracketService>, 'operation'> & { operation: ReturnType<typeof signal<RunnerOperation | null>> };
-  beforeEach(async () => {
-    users = { account: signal<AccountIdentity | null>(null), ready: signal(true), startgg: signal<StartggLinkStatus | null>(null),
-      loadStartggLink: jasmine.createSpy().and.returnValue(of({ enabled: true, link: null })) };
-    runner = jasmine.createSpyObj('runner', ['getPaths', 'getLegend', 'searchByName', 'searchByTournament', 'onboard', 'watchOperation', 'retry', 'setOwner', 'remember', 'clearOperation']);
-    runner.operation = signal<RunnerOperation | null>(null);
-    runner.getPaths.and.returnValue(of([path]));
-    runner.getLegend.and.returnValue(of([]));
-    runner.searchByName.and.returnValue(of([path]));
-    runner.searchByTournament.and.returnValue(of([path]));
-    runner.clearOperation.and.callFake(() => runner.operation.set(null));
-    runner.setOwner.and.callFake(owner => { if (!owner) runner.operation.set(null); });
-    await TestBed.configureTestingModule({ imports: [BracketRunnerComponent], providers: [
-      provideRouter([]), { provide: UserService, useValue: users }, { provide: PlayerBracketService, useValue: runner }
-    ] }).compileComponents();
-    fixture = TestBed.createComponent(BracketRunnerComponent);
-    fixture.detectChanges();
-  });
-
-  it('defaults to public player/name or event-slug search without player-ID inputs', () => {
-    expect(fixture.nativeElement.querySelector('#search-type')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('#runner-player')).toBeNull();
-    fixture.componentInstance.query = 'Oni_Shogi';
-    fixture.componentInstance.search();
-    expect(runner.searchByName).toHaveBeenCalledWith('Oni_Shogi');
-    expect(runner.getPaths).not.toHaveBeenCalled();
-  });
-
-  it('loads the signed-in player paths and restricts search to tournament slugs', () => {
-    users.account.set(account); fixture.detectChanges();
-    expect(runner.getPaths).toHaveBeenCalledWith(42);
-    expect(fixture.nativeElement.querySelector('#search-type')).toBeNull();
-    fixture.componentInstance.query = 'event/street-fighter-6-ps5';
-    fixture.componentInstance.search();
-    expect(runner.searchByTournament).toHaveBeenCalledWith('street-fighter-6-ps5');
-    expect(runner.searchByName).not.toHaveBeenCalled();
-  });
-
-  it('does not label unknown schedules as upcoming or discard separate pools', () => {
-    fixture.componentInstance.myPaths = [path, { ...path, bracketPathId: 2, lifecycle: 'Unknown' }, { ...path, bracketPathId: 3, lifecycle: 'Completed' }];
-    expect(fixture.componentInstance.visibleMyPaths.length).toBe(2);
-    fixture.componentInstance.showCompleted = true;
-    expect(fixture.componentInstance.visibleMyPaths.length).toBe(3);
-  });
-
-  it('clears paths and unsubscribes from polling on logout', () => {
-    users.account.set(account); fixture.detectChanges();
-    const progress = new Subject<PlayerOnboardResult>();
-    runner.operation.set({ ...account, operationId: '11111111-2222-3333-4444-555555555555', bracketUrl: '', status: 'Pending' });
-    runner.watchOperation.and.returnValue(progress);
-    fixture.componentInstance.resumeProgress();
-    expect(progress.observed).toBeTrue();
-    users.account.set(null); fixture.detectChanges();
-    expect(progress.observed).toBeFalse();
-    expect(fixture.componentInstance.myPaths).toEqual([]);
-  });
-});
-
-describe('Path cards', () => {
-  it('groups same-step candidates as alternatives and retains legacy order', () => {
-    const view = TestBed.runInInjectionContext(() => new PathListComponent());
-    const first = path.entrantSetCards[0];
-    const groups = view.groups({ ...path, entrantSetCards: [
-      { ...first, setID: '2', pathStep: 2 }, first, { ...first, setID: '3', pathStep: 1 },
-      { ...first, setID: 'legacy-a', pathStep: null }, { ...first, setID: 'legacy-b', pathStep: null }
+  let http: HttpTestingController;
+  let users: UserService;
+  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  const api = `${environment.apiUrl}/players/BracketRunner`;
+  const readUrl = api + '/Snapshots/' + testWatchId;
+  const owner = { userId: 1, playerId: 999, userName: 'Analyst', isAdmin: false };
+  beforeEach(() => {
+    params = new BehaviorSubject(convertToParamMap({}));
+    TestBed.configureTestingModule({ imports: [BracketRunnerComponent], providers: [
+      provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { paramMap: params } }
     ] });
-    expect(groups.map(group => group.step)).toEqual([1, 2, null]);
-    expect(groups[0].cards.length).toBe(2);
-    expect(groups[2].cards.map(card => card.setID)).toEqual(['legacy-a', 'legacy-b']);
+    http = TestBed.inject(HttpTestingController); users = TestBed.inject(UserService);
+    sessionStorage.removeItem('sengoku.snapshot-selections.v1');
+  });
+  afterEach(() => { fixture?.destroy(); http.verify({ ignoreCancelled: true }); sessionStorage.removeItem('sengoku.snapshot-selections.v1'); });
+  function start(result?: BracketWatchResult, anonymous = false): BracketRunnerComponent {
+    users.account.set(anonymous ? null : owner); users.ready.set(true);
+    if (result) params.next(convertToParamMap({ watchId: testWatchId }));
+    fixture = TestBed.createComponent(BracketRunnerComponent); fixture.detectChanges();
+    if (result) http.expectOne(readUrl).flush(result);
+    fixture.detectChanges(); return fixture.componentInstance;
+  }
+  function csrf(): void { http.expectOne(environment.apiUrl + '/user/Csrf').flush({ requestToken: 'csrf' }); }
+
+  for (const anonymous of [false, true]) {
+    it(`shows tournament and player inputs immediately when ${anonymous ? 'signed out' : 'signed in'}`, () => {
+      start(undefined, anonymous);
+      expect(fixture.nativeElement.querySelector('#runner-tournament')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('#runner-player-query')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('label[for="runner-player-query"]').textContent).toContain('Player name');
+      expect(fixture.nativeElement.querySelector('fieldset').disabled).toBe(anonymous);
+      http.expectNone(api + '/Lookup');
+    });
+  }
+
+  it('finds a player in a single event from one submission and uses the trimmed exact name', () => {
+    const view = start(); view.tournamentInput = 'https://start.gg/' + testEventSlug;
+    view.playerQuery = '  Mirror  '; view.findPlayers(); csrf();
+    const discovery = http.expectOne(api + '/Lookup');
+    expect(discovery.request.body).toEqual({ tournamentSlug: testEventSlug });
+    discovery.flush({ events: [{ eventId: 10, eventSlug: testEventSlug, name: 'Singles', game: null }], players: [] });
+    const player = http.expectOne(api + '/Lookup');
+    expect(player.request.body).toEqual({ tournamentSlug: testEventSlug, playerName: 'Mirror' });
+    player.flush({ events: [], players: [{ startggPlayerId: 100, entrantId: 20, gamerTag: 'Mirror' }] });
+    expect(view.playerId).toBe(100); expect(view.lookupBusy).toBeFalse();
+    view.tournamentInput = 'tournament/other'; view.resetEvents();
+    expect(view.playerQuery).toBe('  Mirror  '); expect(view.playerId).toBeNull(); expect(view.eventSlug).toBe('');
+    view.generate(); http.expectNone(api + '/Snapshots');
   });
 
-  it('renders independent, keyboard-accessible expandable pools with stable IDs', async () => {
-    await TestBed.configureTestingModule({ imports: [PathListComponent] }).compileComponents();
-    const fixture = TestBed.createComponent(PathListComponent);
-    fixture.componentRef.setInput('paths', [path, { ...path, bracketPathId: 2, roundNum: 'A2' }]);
-    fixture.detectChanges();
-    const cards = fixture.nativeElement.querySelectorAll('details');
-    expect(cards.length).toBe(2);
-    (cards[0].querySelector('summary') as HTMLElement).click();
-    expect(cards[0].open).toBeTrue();
-    expect(cards[1].open).toBeFalse();
+  it('validates external IDs before discovery and displays an empty player lookup', () => {
+    const view = start(); view.tournamentInput = testEventSlug; view.playerMode = 'id';
+    view.playerQuery = '2147483648'; view.findPlayers();
+    expect(view.lookupError).toContain('positive Start.gg player ID'); http.expectNone(api + '/Lookup');
+    view.playerQuery = '100'; view.findPlayers(); csrf();
+    http.expectOne(api + '/Lookup').flush({ events: [{ eventId: 10, eventSlug: testEventSlug, name: 'Singles', game: null }], players: [] });
+    const player = http.expectOne(api + '/Lookup');
+    expect(player.request.body).toEqual({ tournamentSlug: testEventSlug, startggPlayerId: 100 });
+    player.flush({ events: [], players: [] }); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No entrant matches this player');
+    expect(view.playerId).toBeNull();
+  });
+
+  it('requires explicit game and duplicate gamerTag selections and sends the external ID without OAuth', () => {
+    const view = start(); view.tournamentInput = 'tournament/autumn-clash'; view.playerQuery = 'Mirror'; view.findPlayers(); csrf();
+    http.expectOne(api + '/Lookup').flush({ events: [
+      { eventId: 10, eventSlug: testEventSlug, name: 'Singles', game: 'Street Fighter 6' },
+      { eventId: 11, eventSlug: 'tournament/autumn-clash/event/tekken', name: 'Singles', game: 'Tekken 8' }
+    ], players: [] });
+    expect(view.eventSlug).toBe('');
+    http.expectNone(api + '/Lookup'); expect(view.playerQuery).toBe('Mirror');
+    view.findPlayers(); http.expectNone(api + '/Lookup');
+    view.eventSlug = testEventSlug; view.playerQuery = 'Mirror'; view.findPlayers();
+    http.expectOne(api + '/Lookup').flush({ events: [], players: [
+      { startggPlayerId: 100, entrantId: 20, gamerTag: 'Mirror' }, { startggPlayerId: 101, entrantId: 21, gamerTag: 'Mirror' }
+    ] });
+    expect(view.playerId).toBeNull(); expect(view.players.length).toBe(2);
+    view.generate(); http.expectNone(api + '/Snapshots');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    view.playerId = 101; view.generate(); const request = http.expectOne(api + '/Snapshots');
+    expect(request.request.body).toEqual({ eventSlug: testEventSlug, startggPlayerId: 101, forceRefresh: false });
+    request.flush(testWatch()); expect(navigate).toHaveBeenCalledWith(['/bracket-runner', testWatchId]);
+    expect(users.startgg()).toBeNull();
+  });
+  it('shows empty lookup results without inventing entrants', () => {
+    const view = start(); view.tournamentInput = 'tournament/empty'; view.playerQuery = 'Mirror'; view.findPlayers(); csrf();
+    http.expectOne(api + '/Lookup').flush({ events: [], players: [] }); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No supported singles events');
+  });
+  it('reads shared watches anonymously and preserves the sign-in return URL', () => {
+    const view = start(testWatch(), true);
+    expect(view.shareUrl).toContain('/bracket-runner/' + testWatchId); expect(view.canRefresh).toBeFalse();
+    expect(fixture.nativeElement.querySelector('a[href*="returnTo"]').getAttribute('href')).toContain(testWatchId);
     expect(fixture.nativeElement.textContent).toContain('Rival');
+    expect(fixture.nativeElement.textContent).not.toContain('Selected player');
+    http.expectNone(environment.apiUrl + '/user/Csrf'); http.expectNone(api + '/Snapshots');
+  });
+  it('polls 202 without overlapping GETs and cancels on navigation', fakeAsync(() => {
+    start(testWatch({ outcome: 'Refreshing' })); tick(5000); const read = http.expectOne(readUrl);
+    tick(10_000); http.expectNone(readUrl);
+    fixture.destroy(); expect(read.cancelled).toBeTrue(); tick(30_000); http.expectNone(readUrl);
+  }));
+  it('resumes with a public read after navigation during refresh without replaying POST', () => {
+    const view = start(testWatch()); view.refresh(); csrf();
+    const request = http.expectOne(api + '/Snapshots'); fixture.destroy(); expect(request.cancelled).toBeTrue();
+    start(testWatch({ outcome: 'Refreshing' }));
+    expect(fixture.componentInstance.result?.snapshot?.snapshotId).toBe(testSnapshot().snapshotId);
+    http.expectNone(api + '/Snapshots');
+  });
+  it('keeps cards after an ambiguous refresh and reads before enabling another force POST', () => {
+    const view = start(testWatch()); view.refresh(); csrf();
+    http.expectOne(api + '/Snapshots').error(new ProgressEvent('error'));
+    expect(view.recoveryRequired).toBeTrue(); expect(view.canRefresh).toBeFalse();
+    const recovery = http.expectOne(readUrl); view.refresh(); http.expectNone(api + '/Snapshots');
+    recovery.flush(testWatch({ lastError: 'Refresh unavailable.' })); fixture.detectChanges();
+    expect(view.recoveryRequired).toBeFalse();
+    expect(fixture.nativeElement.textContent).toContain('Showing the last successful snapshot');
+    expect(fixture.nativeElement.textContent).toContain('Rival');
+  });
+  it('honors shared cooldown and Retry-After', fakeAsync(() => {
+    const view = start(testWatch()); view.refresh(); csrf();
+    http.expectOne(api + '/Snapshots').flush(testWatch({ outcome: 'Cooldown', refreshAllowedAt: new Date(Date.now() + 60_000).toISOString() }),
+      { status: 429, statusText: 'Cooldown', headers: { 'Retry-After': '60' } });
+    expect(view.cooldown).toBe(60); expect(view.canRefresh).toBeFalse();
+    view.refresh(); http.expectNone(api + '/Snapshots'); fixture.destroy();
+  }));
+  it('honors a public read rate limit for polling and explicit checks', fakeAsync(() => {
+    const view = start(testWatch()); view.checkSnapshot();
+    http.expectOne(readUrl).flush(null, { status: 429, statusText: 'Too many requests', headers: { 'Retry-After': '60' } });
+    expect(view.readWait).toBe(60); view.checkSnapshot(); http.expectNone(readUrl);
+    tick(59_000); http.expectNone(readUrl);
+    tick(1000); http.expectOne(readUrl).flush(testWatch());
+    expect(view.readWait).toBe(0); fixture.destroy();
+  }));
+  it('keeps an initial failed capture shareable and recovers its external retry identity', () => {
+    sessionStorage.setItem('sengoku.snapshot-selections.v1', JSON.stringify({ [testWatchId]: { eventSlug: testEventSlug, startggPlayerId: 100 } }));
+    const view = start(testWatch({ snapshot: null, rounds: [], lastError: 'First capture failed.' }));
+    expect(view.shareUrl).toContain(testWatchId); expect(view.canRefresh).toBeTrue();
+    view.refresh(); csrf(); const request = http.expectOne(api + '/Snapshots');
+    expect(request.request.body.startggPlayerId).toBe(100); request.flush(testWatch());
+  });
+  it('waits for a confirmed next pool and preserves each visited pool', fakeAsync(() => {
+    const waiting = testSnapshot({ state: 'AwaitingNextRound', path: [] });
+    const view = start(testWatch({ snapshot: waiting, rounds: [waiting] }));
+    expect(view.rounds.length).toBe(1); expect(fixture.nativeElement.textContent).toContain('finished this pool');
+    expect(fixture.nativeElement.textContent).not.toContain('Next opponent');
+    tick(15_000);
+    const next = testSnapshot({ snapshotId: 'new-capture', phaseGroupId: 41, phaseName: 'Top 32', poolName: 'B1' });
+    http.expectOne(readUrl).flush(testWatch({ snapshot: next, rounds: [waiting, next] })); fixture.detectChanges();
+    expect(view.rounds.length).toBe(2); expect(view.displayedSnapshot?.phaseGroupId).toBe(41);
+    view.pool = '40'; fixture.detectChanges(); expect(view.displayedSnapshot?.phaseGroupId).toBe(40);
+    expect(view.currentCapture).toBeFalse(); fixture.destroy();
+  }));
+  for (const state of ['Completed', 'Eliminated', 'Disqualified'] as const) {
+    it(`stops polling for ${state} while retaining manual refresh`, fakeAsync(() => {
+      const view = start(testWatch({ snapshot: testSnapshot({ state, path: [] }) }));
+      tick(60_000); http.expectNone(readUrl); expect(view.canRefresh).toBeTrue(); fixture.destroy();
+    }));
+  }
+  it('stops polling an unavailable watch', fakeAsync(() => {
+    const view = start(testWatch()); view.checkSnapshot();
+    http.expectOne(readUrl).flush(null, { status: 404, statusText: 'Not found' });
+    expect(view.unavailable).toBeTrue(); expect(view.result).toBeNull();
+    tick(60_000); http.expectNone(readUrl); fixture.destroy();
+  }));
+  it('handles expired CSRF and sessions through existing account flows without requiring ownership', () => {
+    const view = start(testWatch()); view.refresh(); csrf();
+    http.expectOne(api + '/Snapshots').flush(null, { status: 400, statusText: 'Bad Request' });
+    expect(view.mutationError).toContain('refresh your session');
+    expect(view.mutationError).not.toContain('Link your Start.gg');
+    view.refresh(); csrf(); http.expectOne(api + '/Snapshots').flush(null, { status: 401, statusText: 'Unauthorized' }); fixture.detectChanges();
+    expect(users.account()).toBeNull(); expect(view.result?.snapshot).not.toBeNull(); expect(view.canRefresh).toBeFalse();
+  });
+  it('cancels protected lookup and clears choices when accounts change', () => {
+    const view = start(); view.tournamentInput = 'tournament/test'; view.playerQuery = 'Mirror'; view.findPlayers(); csrf();
+    const request = http.expectOne(api + '/Lookup'); users.account.set({ ...owner, userId: 2 }); fixture.detectChanges();
+    expect(request.cancelled).toBeTrue(); expect(view.events).toEqual([]); expect(view.playerId).toBeNull();
   });
 });

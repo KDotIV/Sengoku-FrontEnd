@@ -7,7 +7,7 @@ interface CandidateGroup { step: number | null; cards: EntrantSetCard[]; }
   selector: 'app-path-list',
   imports: [DatePipe],
   templateUrl: './path-list.component.html',
-  styleUrl: './bracket-runner.component.css',
+  styleUrl: './legacy-bracket-runner.component.css',
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class PathListComponent {
