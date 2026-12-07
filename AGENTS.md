@@ -157,13 +157,27 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   its public API URL is not ready. Junes architecture/foundation and the linked
   Channel Surfer assessment define behavior, not an approved visual layout. See
   [design context](docs/current-integration-context.md#watch-guide-design-review--december-6).
-  The owner's latest direction is a static lineup of game-specific channels
-  (e.g. Tekken, City of the Wolves, Smash Ultimate), each carrying only its game's
-  tournaments, podcasts and content. Do not organize the page around one active
-  player or substitute a transient broadcaster list for those persistent channels.
-  Playback layout/autoplay remains unspecified. The current backend first release
-  serves live tournaments and curated live podcasts; never draw confirmed broadcast
-  slots from tournament dates or expected VIP windows.
+  The owner's latest layout puts the selected stream above a persistent lineup of
+  game-specific channels (e.g. Tekken, City of the Wolves, Smash Ultimate). The stream
+  takes most of the viewing area by default (66%); users adjust the vertical split
+  with a slider or pointer/keyboard divider. The lower guide scrolls within its
+  bounds and preserves channel identity and each game's programming. This supersedes
+  the earlier prohibition on a dominant player; it does not authorize substituting
+  transient broadcasters for the fixed game channels. Autoplay remains unspecified.
+  The current backend first release serves live tournaments and curated live
+  podcasts; never draw confirmed broadcast slots from tournament dates or VIP windows.
+- The first [Watch Guide design draft](docs/watch-guide-design-draft.md) lives at
+  `/watch-guide/preview`. The owner selected blue cable-guide styling with arcade
+  accents. Its local fixture roster, display channel numbers and sample time slots
+  are explicitly fictional presentation data, not an API contract or an approved
+  live lineup. Do not turn the preview into a production fallback or infer live
+  status from its sample clock. Category highlighting preserves every game row.
+  Selecting a listing changes the stream preview; program details are a separate
+  action. Native fullscreen expands the preview with explicit unsupported/error
+  states; no broadcast is connected. Preserve media aspect ratio with letterboxing
+  when needed at every split and in fullscreen. Future provider embeds require
+  appropriate fullscreen iframe/Permissions Policy support and real playback
+  verification; preview fullscreen tests do not establish that integration.
 
 ## Frontend verification commands and environments
 

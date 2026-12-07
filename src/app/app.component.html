@@ -6,6 +6,7 @@
       <li><a routerLink="/feeds" routerLinkActive="active">Event Feeds</a></li>
       <li><a routerLink="/leaderboards" routerLinkActive="active">Leaderboards</a></li>
       <li><a routerLink="/bracket-runner" routerLinkActive="active">BracketRunner</a></li>
+      <li><a class="watch-guide-link" routerLink="/watch-guide/preview" routerLinkActive="active" ariaCurrentWhenActive="page">Watch Guide <span class="preview-badge">Preview</span></a></li>
       @if (users.account()?.isAdmin) { <li><a routerLink="/admin/vip-sources" routerLinkActive="active">VIP Sources</a></li> }
       <li><a routerLink="/co-op" routerLinkActive="active">Co-Ops</a></li>
     </ul>

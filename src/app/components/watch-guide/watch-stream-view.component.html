@@ -1,0 +1,27 @@
+<section #streamView class="stream-view" aria-label="Selected stream preview">
+  <header class="stream-toolbar">
+    <span class="channel-number">CH <b>{{ selection().channel.number }}</b></span>
+    <div class="stream-identity">
+      <p>{{ selection().channel.name }}</p>
+      <h2>{{ selection().program.title }}</h2>
+    </div>
+    <button type="button" class="fullscreen-button" [disabled]="fullscreenPending()" (click)="toggleFullscreen()">
+      <span aria-hidden="true">{{ fullscreen() ? '↙' : '⛶' }}</span>{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}
+    </button>
+  </header>
+  <div class="standby-stage">
+    <p class="preview-label"><span aria-hidden="true">◆</span> SYNTHETIC BROADCAST PREVIEW</p>
+    <div class="standby-art">
+      @if (artwork(); as image) { <img [src]="image" alt="" /> }
+      @else { <strong>{{ selection().channel.shortName }}</strong> }
+    </div>
+    <div class="standby-copy"><strong>BROADCAST STANDBY</strong><p>No broadcast is connected. This is a fictional program preview.</p></div>
+    <div class="signal-strip" aria-hidden="true"></div>
+  </div>
+  <footer class="stream-footer">
+    <span><b>{{ selection().program.kind }}</b> · Sample program</span>
+    @if (fullscreen()) { <span class="exit-hint">Press Esc or choose Exit fullscreen</span> }
+    @else { <button type="button" class="details-button" (click)="details.emit()">Program info <span aria-hidden="true">↗</span></button> }
+  </footer>
+  @if (fullscreenMessage()) { <p class="fullscreen-message" role="status">{{ fullscreenMessage() }}</p> }
+</section>

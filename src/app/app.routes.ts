@@ -8,6 +8,7 @@ import { UserLoginComponent } from './components/user/user-login/user-login.comp
 import { LeagueRegisterComponent } from './components/leaderboard/league-register/league-register.component';
 
 export const routes: Routes = [
+  { path: 'watch-guide/preview', title: 'Watch Guide — Design Preview | BattleLedger', loadComponent: () => import('./components/watch-guide/watch-guide.component').then(m => m.WatchGuideComponent) },
   { path: 'admin/vip-sources', loadComponent: () => import('./components/vip-admin/vip-admin.component').then(m => m.VipAdminComponent) },
   { path: 'leaderboards/:leagueId/register', component: LeagueRegisterComponent },
   { path: 'leaderboards/:leagueId', loadComponent: () => import('./components/leaderboard/league-details/league-details.component').then(m => m.LeagueDetailsComponent) },

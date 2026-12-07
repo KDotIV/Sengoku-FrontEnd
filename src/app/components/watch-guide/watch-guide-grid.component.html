@@ -1,0 +1,28 @@
+<section class="guide-console" aria-label="Sample game-channel guide">
+  <div class="console-top">
+    <div><span class="on-air-square" aria-hidden="true"></span><h2>THE EVENING LINEUP</h2><span class="channel-count">{{ channels().length }} GAME CHANNELS</span></div>
+    <label class="texture-switch"><input type="checkbox" [checked]="texture" (change)="texture = !texture" />CRT texture</label>
+  </div>
+  <div class="controls">
+    <div class="categories" role="group" aria-label="Highlight program type">
+      <span class="highlight-label">HIGHLIGHT</span>
+      @for (kind of categories; track kind) {
+        <button type="button" [attr.aria-pressed]="category === kind" (click)="category = kind">{{ kind === 'All' ? 'All programs' : kind + 's' }}</button>
+      }
+    </div>
+    <span class="sample-time">SAMPLE EVENING / 18:00—20:00</span>
+  </div>
+  <p class="swipe-hint">Scroll channels ↕ · Swipe times ↔</p>
+  <div class="scrollbox" [class.crt]="texture" tabindex="0" aria-label="Sample schedule; scroll horizontally for later programs" (keydown)="navigate($event)">
+    <div class="schedule">
+      <div class="time-header" aria-hidden="true">
+        <span class="channel-heading">CHANNEL <small>SELECT YOUR GAME</small></span>
+        <div class="times">@for (time of times; track time) { <span>{{ time }}</span> }</div>
+      </div>
+      @for (channel of channels(); track channel.id) {
+        <app-watch-guide-channel [channel]="channel" [selectedId]="selectedId()" [highlight]="category" (choose)="choose.emit({channel, program: $event})" />
+      }
+    </div>
+  </div>
+  <div class="console-bottom"><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> BROWSE <b>·</b> <kbd>ENTER</kbd> SELECT STREAM</span><span>SCROLL FOR MORE CHANNELS <b>◆</b></span></div>
+</section>

@@ -1,0 +1,13 @@
+<section class="watch-guide" aria-labelledby="watch-title">
+  <div class="preview-note"><span>DESIGN PREVIEW <b>01</b></span><span>Fictional programs & times · No live broadcasts</span></div>
+  <app-watch-guide-masthead />
+  <app-watch-viewing-layout>
+    <app-watch-stream-view streamPane [selection]="selection" [artwork]="artwork" (details)="openDetails()" />
+    <app-watch-guide-grid guidePane [channels]="channels" [selectedId]="selection.program.id" (choose)="select($event)" />
+  </app-watch-viewing-layout>
+  <footer class="guide-footer"><strong>GOOD GAMES.<br>GREAT TELEVISION.</strong><p>One home for every game's tournaments, podcasts and community.<br><span>Sample lineup for design review. Channel numbers and schedules are illustrative.</span></p><a routerLink="/">BACK TO BATTLELEDGER <span aria-hidden="true">↗</span></a></footer>
+</section>
+<dialog #programDialog class="program-dialog" aria-labelledby="program-title" aria-describedby="program-description">
+  <div class="dialog-top"><span>CHANNEL {{ selection.channel.number }} / PROGRAM INFO</span><button type="button" (click)="closeDetails()" aria-label="Close program details" autofocus>✕</button></div>
+  <div class="dialog-body"><p class="eyebrow">{{ selection.channel.name }}</p><h2 id="program-title">{{ selection.program.title }}</h2><p class="dialog-meta">{{ selection.program.kind }} · {{ time(selection.program.start) }}–{{ time(selection.program.start + selection.program.duration) }}</p><p id="program-description">{{ selection.program.description }}</p><p class="host">WITH {{ selection.program.host }}</p><div class="preview-disclosure">SAMPLE PROGRAM · This design preview has no connected broadcast or playback.</div><button class="return-button" type="button" (click)="closeDetails()">Back to the guide <span aria-hidden="true">↵</span></button></div>
+</dialog>

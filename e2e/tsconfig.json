@@ -22,6 +22,8 @@
     "feeds/**/*.ts",
     "../playwright.feeds.config.ts",
     "vip/**/*.ts",
-    "../playwright.vip.config.ts"
+    "../playwright.vip.config.ts",
+    "watch-guide/**/*.ts",
+    "../playwright.watch-guide.config.ts"
   ]
 }

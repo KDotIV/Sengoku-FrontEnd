@@ -1,0 +1,14 @@
+<div class="layout-controls">
+  <span class="layout-label">YOUR VIEW <b>{{ streamPercent() }}% STREAM</b></span>
+  <label><span>More guide</span><input type="range" aria-label="Stream size" [min]="minStream" [max]="maxStream()" step="1" [value]="streamHeight()" [attr.aria-valuetext]="valueText()" (input)="resizeFromInput($event)" /><span>Bigger stream</span></label>
+  <button type="button" (click)="reset()" aria-label="Reset viewing layout">Reset</button>
+</div>
+<div #deck class="watch-deck" [style.--stream-height]="streamHeight() + 'px'" [class.resizing]="resizing()">
+  <div id="watch-stream-region" class="stream-pane"><ng-content select="[streamPane]" /></div>
+  <div class="splitter" role="separator" tabindex="0" aria-label="Resize stream and guide" aria-orientation="horizontal" aria-controls="watch-stream-region"
+    [attr.aria-valuemin]="minStream" [attr.aria-valuemax]="maxStream()" [attr.aria-valuenow]="streamHeight()" [attr.aria-valuetext]="valueText()"
+    (pointerdown)="beginResize($event)" (pointermove)="resize($event)" (pointerup)="endResize($event)" (pointercancel)="endResize($event)" (lostpointercapture)="endResize($event)" (keydown)="resizeWithKeys($event)">
+    <span class="grip" aria-hidden="true">═</span><span>DRAG TO RESIZE</span><span class="key-hint" aria-hidden="true">↑ ↓</span>
+  </div>
+  <div class="guide-pane" [style.--guide-options-display]="guideHeight() < 280 ? 'none' : 'flex'"><ng-content select="[guidePane]" /></div>
+</div>

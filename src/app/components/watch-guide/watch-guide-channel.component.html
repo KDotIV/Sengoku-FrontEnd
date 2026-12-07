@@ -1,0 +1,22 @@
+<div class="channel-row" [style.--channel-accent]="channel().accent">
+  <div class="channel-name">
+    <span class="channel-number"><small>CH</small>{{ channel().number }}</span>
+    <h3 [attr.title]="channel().name">{{ channel().shortName }}</h3>
+  </div>
+  <div class="programs" [attr.aria-label]="channel().name + ' sample programming'">
+    @for (program of channel().programs; track program.id) {
+      <button type="button" class="program" [attr.data-program]="program.id"
+        [style.grid-column]="(program.start + 1) + ' / span ' + program.duration"
+        [class.selected]="selectedId() === program.id"
+        [class.quiet]="highlight() !== 'All' && highlight() !== program.kind"
+        [attr.aria-pressed]="selectedId() === program.id"
+        [attr.aria-label]="channel().name + ': ' + program.title + ', ' + program.kind + ', sample program details'"
+        (click)="choose.emit(program)">
+        <span class="program-kind" [class.podcast]="program.kind === 'Podcast'" [class.showcase]="program.kind === 'Showcase'">{{ program.kind }}</span>
+        <strong>{{ program.title }}</strong>
+        <span class="program-host">{{ program.host }}</span>
+        <span class="info" aria-hidden="true">↗</span>
+      </button>
+    }
+  </div>
+</div>

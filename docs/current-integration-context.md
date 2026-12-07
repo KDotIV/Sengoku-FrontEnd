@@ -160,15 +160,25 @@ A future form must reuse `UserService` and the existing account destinations.
 Junes owns registry scheduling and stream verification. Enabling a VIP does not
 approve all its content: latest source also requires fresh active-set evidence or
 a reviewed dated tournament/podcast program. Program management, full guide
-snapshots, SignalR, EventSub, player UI and replays remain separate future work.
+snapshots, SignalR, EventSub, connected broadcast playback and replays remain separate future work.
 No form or rollout was requested or implemented by this context assessment.
 
 ### Watch Guide design review — December 6
 
-The owner confirmed that the public Junes API URL is not ready. The subsequent VIP
-editor implementation leaves `junesApiUrl` empty; it does not implement or determine
-the design of the public Watch Guide. No Watch Guide route, player, live/editions
-client, SignalR client or approved visual specification exists in the frontend yet.
+At the initial review, the owner confirmed that the public Junes API URL was not
+ready. The subsequent VIP editor implementation leaves `junesApiUrl` empty; it does
+not determine the design of the public Watch Guide. At that point there was no
+Watch Guide route or approved visual specification. The preview additions below
+supersede that UI inventory; a live/editions client, connected broadcast player and
+SignalR client are still absent.
+
+**Subsequent design draft:** the owner requested a retro TV Guide/cable-menu
+direction and selected blue cable-guide styling with arcade accents. A local,
+explicitly fictional preview now exists at `/watch-guide/preview`; it adds no
+broadcast client or live embed. See [the design draft](watch-guide-design-draft.md).
+The owner subsequently approved discoverability through **Watch Guide Preview** in
+the main navigation and a home-page feature below the existing three columns; both
+link to that same preview route and retain the fictional-data boundary.
 
 Reviewed Junes [architecture](../../Sengoku-Junes/docs/architecture.md),
 [backend foundation](../../Sengoku-Junes/docs/backend-foundation.md), and the linked
@@ -177,22 +187,38 @@ These define architectural behavior, not a wireframe or visual style. The Channe
 Surfer assessment describes timed YouTube playlists and official embeds; its
 recorded-program mechanism is not proof of current tournament broadcasting.
 
-**Owner clarification, December 6:** the Watch Guide is a static lineup of
-game-specific channels, not a page organized around one active player. A Tekken
-channel contains Tekken tournaments, podcasts and content; City of the Wolves and
-Smash Ultimate have their own distinct channels and game-specific programming.
-The channel identity persists as its programming changes. Do not replace this with
-a transient list of live broadcasters or a single-player dashboard. This explicit
-direction supersedes the earlier player-focused suggestion and the architecture's
-single-player layout assumption. It does not by itself specify simultaneous embed
-or autoplay behavior.
+**Initial owner clarification, December 6:** the Watch Guide has a static lineup
+of game-specific channels. A Tekken channel contains Tekken tournaments, podcasts
+and content; City of the Wolves and Smash Ultimate retain their own channels and
+programming. The initial interpretation excluded a dominant player. The later
+explicit layout direction below supersedes that restriction while retaining the
+persistent channel identities, rather than a transient broadcaster list.
 
-Proposed styling, not an approved visual specification: retain BattleLedger's dark
-navy surfaces, cyan/gold/red accents and typography around a persistent channel
-lineup, with each game's programming presented within its channel. Keep the same
-channel identity on desktop and mobile, including when nothing is currently live.
-Review a responsive channel-guide prototype before treating layout and playback
-interactions as settled.
+**Latest owner refinement, December 6:** the selected stream occupies most of the
+viewing area above the guide. `WatchViewingLayoutComponent` defaults to a 66% stream
+share and exposes a native slider plus a draggable, keyboard-operable horizontal
+divider to adjust the vertical split. Both panes retain minimum heights; the lower
+guide scrolls internally, retains all eight fictional game rows, and preserves
+channel labels on narrow screens. A reset restores the default share. Selecting a
+listing changes the upper stream preview; its separate Program info action opens
+the details dialog. Blue cable-guide styling and arcade accents remain the selected
+visual direction. Autoplay and actual provider playback are not established.
+
+`WatchStreamViewComponent` uses native fullscreen for the selected preview, observes
+the browser's actual fullscreen state, and provides exit, unsupported-browser and
+rejected-request states. This is a fictional standby scene, not connected video.
+Preserve media aspect ratio and letterbox unused space as the split or fullscreen
+dimensions change; do not stretch or crop the eventual stream to fill the pane.
+Future provider embeds need appropriate fullscreen iframe/Permissions Policy
+permissions and separate real-player verification.
+
+Five dedicated browser checks passed for persistent channels/category highlighting,
+selection/details/keyboard navigation, 390px internal scrolling, split adjustment
+by slider/keyboard/pointer, and native preview fullscreen with simulated rejection
+recovery. These fixture-only results do not establish Junes readiness or playback.
+The draft has component CSS budget warnings, including stream and guide styles;
+see the [design draft validation](watch-guide-design-draft.md#validation) for the
+build and visual-review evidence boundary.
 
 The existing backend first-release scope is live tournaments and curated live
 podcasts; recorded/replay programming remains a separate contract dependency for
