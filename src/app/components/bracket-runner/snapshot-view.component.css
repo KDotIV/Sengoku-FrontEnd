@@ -1,4 +1,8 @@
 :host { display: block; min-width: 0; container-type: inline-size; }
+.snapshot-overview { display: grid; align-items: start; gap: 20px; }
+.snapshot-overview.with-controls { grid-template-columns: minmax(340px, 1fr) minmax(600px, 1.2fr); }
+.snapshot-controls, .focal-player { min-width: 0; }
+@container (max-width: 960px) { .snapshot-overview.with-controls { grid-template-columns: minmax(0, 1fr); } }
 .summary-fallback { padding: 20px; background: #0c1220; border: 1px solid #2a374a; border-radius: 18px; }
 .event-heading, .run-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; }
 .event-heading { justify-content: space-between; }
@@ -8,6 +12,7 @@ p { line-height: 1.6; }
 .event { margin: 8px 0 16px; }
 .state { color: #6edcff; font-size: 12px; border: 1px solid #6edcff40; border-radius: 20px; padding: 3px 10px; }
 .run-summary { margin-top: 16px; font-size: 13px; }
+.run-summary:empty { display: none; }
 .run-summary p { margin: 0; }
 .state-detail { margin: 10px 0 0; }
 .empty-path { padding: 16px 0; color: #a5b4c7; }

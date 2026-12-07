@@ -93,6 +93,13 @@ broader content direction without claiming recorded/replay support is implemente
 Junes' existing first release still covers eligible live tournaments and curated
 live podcasts. The public API origin remains unconfigured.
 
+Junes `738b743` subsequently published its QA API origin and schema-5 rollout
+evidence. The [integration handoff](watch-guide-integration-handoff.md) records
+what can use existing live reads, what needs a real schedule contract, and remaining
+frontend playback work. The preview's 200px stream minimum and narrow mobile layout
+must be revisited for actual provider embed minimum dimensions; standby resizing
+tests do not establish compliant video-player dimensions.
+
 There are no live embeds, provider requests, source-management actions or user
 channel-request submissions on this page. VIP creation remains Admin-only; the
 separate data-add request workflow still needs the approved contract described in

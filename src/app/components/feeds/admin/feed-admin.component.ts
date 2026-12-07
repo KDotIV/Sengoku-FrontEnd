@@ -27,7 +27,7 @@ import { apiErrorMessage } from '../../../shared/api-error';
     }
     @if (error) { <p role="alert">{{ error }}</p> }
   </section>`,
-  styles: `.admin{max-width:1500px;margin:auto;font-size:1rem;line-height:1.5}h1{font-size:clamp(2rem,4vw,3rem)}nav{display:flex;flex-direction:row;min-height:0;flex-wrap:wrap;gap:12px;margin:24px 0}button[aria-pressed=true]{border-color:#8ce4ff;background:#153244}`,
+  styles: `.admin{margin:auto;font-size:1rem;line-height:1.5}h1{font-size:clamp(2rem,4vw,3rem)}nav{display:flex;flex-direction:row;min-height:0;flex-wrap:wrap;gap:12px;margin:24px 0}button[aria-pressed=true]{border-color:#8ce4ff;background:#153244}`,
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class FeedAdminComponent {

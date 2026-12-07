@@ -20,30 +20,34 @@
     @if (notice) { <p role="status" class="notice">{{ notice }}</p> }
     @if (options; as catalogue) {
       @if (!catalogue.deliveryEnabled) { <p class="warning">Feed delivery is currently unavailable. You can still browse and manage your subscriptions.</p> }
-      <div class="filters">
-        <label>Find a feed<input type="search" [(ngModel)]="query" placeholder="Search by name" /></label>
-        <label>Game<select [(ngModel)]="gameId"><option value="">All games</option>
-          @for (game of catalogue.games; track game.id) { <option [value]="game.id">{{ game.name }}</option> }
-        </select></label>
-      </div>
       <div class="workspace">
+        <div class="filters">
+          <label>Find a feed<input type="search" [(ngModel)]="query" placeholder="Search by name" /></label>
+          <label>Game<select [(ngModel)]="gameId"><option value="">All games</option>
+            @for (game of catalogue.games; track game.id) { <option [value]="game.id">{{ game.name }}</option> }
+          </select></label>
+        </div>
         <section class="feed-list" [attr.aria-label]="view === 'catalogue' ? 'Feed catalogue' : 'My subscriptions'">
           <h2>{{ view === 'catalogue' ? 'Curated feeds' : 'My Subscriptions' }}</h2>
-          @if (view === 'catalogue') {
-            @for (feed of visibleDefinitions; track feed.id) {
-              <button type="button" class="feed-card" [class.selected]="selected?.id === feed.id" [disabled]="subscribing" (click)="select(feed)">
-                <strong>{{ feed.name }}</strong><span>{{ gameNames(feed.filter.gameIds) }}</span><span>{{ regions(feed) }}</span>
-                <small>{{ feed.enabled ? 'Preview & subscribe' : 'Disabled feed' }}</small>
-              </button>
-            } @empty { <p>{{ definitions.length ? 'No feeds match your search.' : 'No curated feeds are available yet. Check back soon.' }}</p> }
-          } @else {
-            @for (sub of visibleSubscriptions; track sub.id) {
-              <button type="button" class="feed-card" [class.selected]="selected?.id === sub.feedId" [disabled]="subscribing" (click)="selectSubscription(sub)">
-                <strong>{{ sub.name }}</strong><span>{{ gameNames(sub.filter.gameIds) }}</span>
-                <small>Discord · {{ sub.connectionStatus === 'Connected' ? 'Connected' : 'Connection needed' }} · {{ sub.enabled ? 'Enabled' : 'Paused' }}</small>
-              </button>
-            } @empty { <p>{{ subscriptions.length ? 'No subscriptions match your search.' : 'No subscriptions yet. Choose a feed from the catalogue to get started.' }}</p> }
-          }
+          <div class="feed-cards">
+            @if (view === 'catalogue') {
+              @for (feed of visibleDefinitions; track feed.id) {
+                <button type="button" class="feed-card" [class.selected]="selected?.id === feed.id" [disabled]="subscribing" (click)="select(feed)">
+                  <app-feed-game-banner [gameIds]="feed.filter.gameIds" />
+                  <strong>{{ feed.name }}</strong><span>{{ gameNames(feed.filter.gameIds) }}</span><span>{{ regions(feed) }}</span>
+                  <small>{{ feed.enabled ? 'Preview & subscribe' : 'Disabled feed' }}</small>
+                </button>
+              } @empty { <p>{{ definitions.length ? 'No feeds match your search.' : 'No curated feeds are available yet. Check back soon.' }}</p> }
+            } @else {
+              @for (sub of visibleSubscriptions; track sub.id) {
+                <button type="button" class="feed-card" [class.selected]="selected?.id === sub.feedId" [disabled]="subscribing" (click)="selectSubscription(sub)">
+                  <app-feed-game-banner [gameIds]="sub.filter.gameIds" />
+                  <strong>{{ sub.name }}</strong><span>{{ gameNames(sub.filter.gameIds) }}</span>
+                  <small>Discord · {{ sub.connectionStatus === 'Connected' ? 'Connected' : 'Connection needed' }} · {{ sub.enabled ? 'Enabled' : 'Paused' }}</small>
+                </button>
+              } @empty { <p>{{ subscriptions.length ? 'No subscriptions match your search.' : 'No subscriptions yet. Choose a feed from the catalogue to get started.' }}</p> }
+            }
+          </div>
         </section>
         <div class="detail">
           @if (selected; as feed) {

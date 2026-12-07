@@ -2,7 +2,8 @@
   <p class="eyebrow">Know the players. Prepare for the next round.</p>
   <div class="heading"><h1 id="runner-title">BracketRunner</h1>@if (watchId) { <a routerLink="/bracket-runner">Find another player</a> }</div>
   @if (watchId) {
-    <section class="watch-tools" aria-label="Snapshot controls">
+    <ng-template #watchControls let-projected="projected">
+    <section class="watch-tools" [class.projected]="projected" aria-label="Snapshot controls">
       <div class="actions">
         <button type="button" (click)="refresh()" [disabled]="!canRefresh">{{ generating ? 'Refreshing…' : cooldown ? 'Refresh available in ' + cooldown + 's' : 'Refresh snapshot' }}</button>
         <button type="button" (click)="checkSnapshot()" [disabled]="reading || generating || unavailable || !!readWait">{{ reading ? 'Checking snapshot…' : readWait ? 'Check available in ' + readWait + 's' : 'Check saved snapshot' }}</button>
@@ -19,28 +20,32 @@
       @if (result?.lastCheckedAt) { <p class="muted">Last checked {{ utc(result!.lastCheckedAt) | date:'medium' }}.</p> }
       @if (!users.account() && users.ready()) { <p><a routerLink="/user-login" [queryParams]="{returnTo}">Sign in</a> to refresh this snapshot. Anyone with this link can read it.</p> }
       @if (recoveryRequired) { <p role="status">Check the saved snapshot before requesting another refresh.</p> }
+      @if (readError) { <p class="error" role="alert">{{ readError }}</p> }
+      @if (mutationError) { <p class="error" role="alert">{{ mutationError }}</p> }
+      @if (result?.lastError) {
+        <p class="stale" role="status">{{ result!.snapshot ? 'Refresh did not complete. Showing the last successful snapshot.' : 'The first capture did not complete. This link is saved; automatic checks will continue.' }} {{ result!.lastError }}</p>
+      }
+      @if (reading && !result?.snapshot) { <p role="status">Loading snapshot…</p> }
+      @if (result && !result.snapshot && !result.lastError && result.outcome !== 'Refreshing') { <p role="status">Waiting for the first successful capture.</p> }
+      @if (rounds.length > 1) {
+        <label for="round-choice">Visited pools</label>
+        <select id="round-choice" name="pool" [(ngModel)]="pool">
+          <option value="current">Current pool</option>
+          @for (round of rounds; track round.phaseGroupId) {
+            <option [value]="round.phaseGroupId">{{ round.phaseName || 'Phase' }} · {{ poolLabel(round.poolName, round.phaseGroupId) }}</option>
+          }
+        </select>
+      }
+      @if (displayedSnapshot && !currentCapture) { <p class="stale">Viewing a previously visited pool. Refresh always checks the player's current assignment.</p> }
     </section>
-    @if (readError) { <p class="error" role="alert">{{ readError }}</p> }
-    @if (result?.lastError) {
-      <p class="stale" role="status">{{ result!.snapshot ? 'Refresh did not complete. Showing the last successful snapshot.' : 'The first capture did not complete. This link is saved; automatic checks will continue.' }} {{ result!.lastError }}</p>
-    }
-    @if (reading && !result?.snapshot) { <p role="status">Loading snapshot…</p> }
-    @if (result && !result.snapshot && !result.lastError && result.outcome !== 'Refreshing') { <p role="status">Waiting for the first successful capture.</p> }
-    @if (rounds.length > 1) {
-      <label for="round-choice">Visited pools</label>
-      <select id="round-choice" name="pool" [(ngModel)]="pool">
-        <option value="current">Current pool</option>
-        @for (round of rounds; track round.phaseGroupId) {
-          <option [value]="round.phaseGroupId">{{ round.phaseName || 'Phase' }} · {{ poolLabel(round.poolName, round.phaseGroupId) }}</option>
-        }
-      </select>
-    }
+    </ng-template>
     @if (displayedSnapshot; as snapshot) {
-      @if (!currentCapture) { <p class="stale">Viewing a previously visited pool. Refresh always checks the player's current assignment.</p> }
-      <app-bracket-snapshot [snapshot]="snapshot" [current]="currentCapture" />
+      <app-bracket-snapshot [snapshot]="snapshot" [current]="currentCapture" [controls]="watchControls" />
+    } @else {
+      <ng-container [ngTemplateOutlet]="watchControls" />
     }
   }
-  @if (mutationError) { <p class="error" role="alert">{{ mutationError }}</p> }
+  @if (!watchId && mutationError) { <p class="error" role="alert">{{ mutationError }}</p> }
   @if (!watchId || unavailable || !result?.snapshot && result?.outcome !== 'Refreshing') {
     <section class="finder" aria-label="Find an event and player">
       <h2>Find an event and player</h2>

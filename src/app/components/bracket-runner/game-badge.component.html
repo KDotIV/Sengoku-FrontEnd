@@ -1,0 +1,5 @@
+<span class="badge-art" aria-hidden="true">
+  @if (image(); as source) { <img [src]="source" alt="" loading="lazy" (error)="imageFailed()" /> }
+  @else { <span class="neutral-mark">◆</span> }
+</span>
+<span class="badge-copy"><strong>{{ label() }}</strong><span>{{ enteredEvents() }} {{ enteredEvents() === 1 ? 'event' : 'events' }} entered</span></span>

@@ -76,7 +76,7 @@ a:hover {
   color: var(--text-primary);
 }
 
-.league-details-wrapper { max-width: 1200px; margin: 0 auto; }
+.league-details-wrapper { margin: 0 auto; }
 .schedule-container, .league-details-container { min-width: 0; }
 h1 { margin: .5rem 0 1.5rem; font-size: clamp(1.7rem, 4vw, 2.5rem); }
 h3 { margin: 1.5rem 0 .5rem; }

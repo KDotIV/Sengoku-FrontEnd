@@ -213,6 +213,7 @@ app-root nav,
 app-root nav ul {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 app-root nav {
@@ -240,6 +241,7 @@ app-root .last-of-type {
 
 app-root nav li {
   display: block;
+  min-width: 0;
 }
 
 app-root nav a {
@@ -247,6 +249,8 @@ app-root nav a {
   align-items: center;
   min-height: 42px;
   width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 0 14px;
   color: rgba(249, 249, 249, .82);
   text-decoration: none;
@@ -268,8 +272,14 @@ app-root nav a.active {
     0 0 18px rgba(110, 220, 255, .12);
 }
 
+app-root nav button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 app-root > main {
-  width: min(calc(100% - var(--nav-rail-left) - var(--nav-rail-width) - 56px), 1280px);
+  width: calc(100% - var(--nav-rail-left) - var(--nav-rail-width) - 56px);
+  min-width: 0;
   margin: 0 auto 0 calc(var(--nav-rail-left) + var(--nav-rail-width) + 28px);
   padding: 28px 0 64px;
 }

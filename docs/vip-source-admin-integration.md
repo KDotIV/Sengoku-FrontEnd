@@ -7,6 +7,12 @@ Junes follow-up `873f71d` updates documentation only; the reviewed contracts are
 No Backend/Junes code, configuration, migration, service, or live source was changed.
 Earlier configurable-feed-cooldown work is preserved.
 
+Completion review, December 6: frontend `3471501`, Backend `4002d572`, Junes
+`738b743`. The Admin GET/PUT contract remains unchanged. New committed Junes
+handoff evidence supplies the QA public origin, schema-5 rollout and authenticated
+registry-read results below. These are owner-recorded results, not probes rerun by
+this frontend documentation task.
+
 ## Route and access
 
 `/admin/vip-sources` is lazy-loaded. Navigation and the account-page entry appear
@@ -59,14 +65,18 @@ The handoff requires public Junes GET `/api/tv/channels`, returning
 `[{gameId, name}]`. This uses HttpClient without credentials or CSRF and is independent
 of the authenticated Provider API. No internal Junes gateway is exposed to the browser.
 
-A public Junes API origin was not present in the reviewed committed deployment
-handoffs. The owner confirmed on December 6 that it is not ready yet. The documented
-Worker address is not a substitute for that API. Leave the catalogue unconfigured
-until the public API origin is available; existing game assignments remain intact.
+Junes `738b743` now publishes the QA API origin
+`https://sengoku-junes-api-qa.azurewebsites.net` in
+[its handoff](../../Sengoku-Junes/docs/vip-admin-handoff.md#public-channel-endpoints-and-watch-guide).
+This supersedes the earlier unavailable-origin note. Its recorded GET/OPTIONS
+checks permit the two agreed BattleLedger HTTPS origins without credentials and
+deny CORS permission to an unapproved origin. No localhost origin was added.
+The Worker address is not a substitute, and QA is not an asserted production target.
 
 Set `junesApiUrl` in `src/environments/environment-api.ts` and/or
 `environment-api.prod.ts` to the approved HTTPS **origin only**, without a path or
-trailing slash. It is currently empty pending that value. Angular environment values
+trailing slash. Both remain empty; this documentation task did not configure them.
+Angular environment values
 are build-time configuration; rebuild/redeploy after changing them. No secret belongs
 in this property. Provider `apiUrl` and the current local proxy remain unchanged.
 
@@ -78,19 +88,21 @@ server remains authoritative for validating membership, including saved stale ID
 
 ## Backend/Junes handoff and acceptance prerequisites
 
-No new browser DTO or endpoint is needed. Owners should verify the following in an
-authorized environment before deployed acceptance:
+No new browser DTO or endpoint is needed for the existing VIP editor. User requests
+and a timed Watch Guide have separate gaps in the
+[Watch Guide completion handoff](watch-guide-integration-handoff.md).
+Owners should verify the following in an authorized environment before deployed acceptance:
 
-1. Supply the approved public Junes API origin and ensure its explicit GET-only
-   CORS origins include the intended frontend. Localhost is not advertised by the
-   current Junes CORS defaults; testing that deployment requires owner-approved
-   origin/proxy setup. Do not use the Worker address or send account credentials.
-2. Confirm Provider's optional VIP gateway is configured and connects to Junes with
-   server-only credentials. Existing Provider readiness alone does not prove this.
-3. Apply the applicable existing Junes migration/grants and deploy compatible hosts
-   through their owners. Newest Junes source requires schema 005/rc.3; historical
-   QA Worker evidence is schema 004 with polling disabled. This UI does not change
-   that activation gate or approve program airings.
+1. Configure the frontend for the intended public API deployment and verify actual
+   browser catalogue reads. The QA origin and allowed-origin checks are documented;
+   localhost testing still needs an owner-approved exact HTTPS origin or local
+   proxy arrangement. Do not use the Worker address or send account credentials.
+2. Junes `738b743` records authenticated Provider-to-Junes registry GET and revoked
+   session denials. This is non-browser read evidence; complete browser session,
+   write/CSRF and persisted-version acceptance separately with server-only credentials.
+3. The committed Junes deployment record now reports schema 005/rc.3 and compatible
+   API/Worker hosts. Verify the target still matches that evidence before acceptance.
+   Polling remains disabled; deployment does not approve sources or program airings.
 4. Verify an authorized Admin can list/create/edit/disable, sees effective versions
    after reload, and can reconcile stale/uncertain saves. Verify ordinary, expired
    and revoked sessions remain denied, and missing/invalid CSRF cannot save.

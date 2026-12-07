@@ -45,11 +45,15 @@ test('local BracketRunner: visible player search, analyst capture and public sha
   await expect(page.getByRole('article', { name: 'Mirror player card' })).toHaveCount(2);
   await expect(page.getByText('Next opponent', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Public snapshot link')).toHaveValue(`${baseURL}/bracket-runner/${capture.watchId}`);
-  const emptyPlacements = page.getByText('No qualifying final placements in this period.', { exact: true }).first();
+  const emptyCard = page.locator('app-bracket-player-card').filter({ has: page.getByText('No qualifying final placements in this period.', { exact: true }) }).first();
+  await emptyCard.getByText('Player history', { exact: true }).click();
+  const emptyPlacements = emptyCard.getByText('No qualifying final placements in this period.', { exact: true });
+  await expect(emptyPlacements).toBeVisible();
   expect(await emptyPlacements.evaluate(element => {
     const text = document.createRange(); text.selectNodeContents(element);
     return text.getBoundingClientRect().width / element.getBoundingClientRect().width;
   }), 'Empty history text must use the card width instead of the rank column').toBeGreaterThan(0.6);
+  await emptyCard.getByText('Player history', { exact: true }).click();
   await page.screenshot({ path: 'test-results/bracket-local-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

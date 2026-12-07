@@ -5,21 +5,21 @@ import { opponentContext, pathGroups } from './snapshot-path';
 import { testPlayer, testSnapshot } from '../../services/bracket-snapshot.test-data';
 
 describe('Portrait dossier cards and opponent context', () => {
-  it('keeps tracked-player games visible while placements and history dates start collapsed', () => {
-    const fixture = TestBed.createComponent(PlayerCardComponent);
-    fixture.componentRef.setInput('player', testPlayer());
-    fixture.componentRef.setInput('banner', true); fixture.detectChanges();
-    const dom: HTMLElement = fixture.nativeElement;
-    const history = dom.querySelector('details')!;
-    expect(history.open).toBeFalse();
-    expect(dom.querySelector('.summary-games .games')).not.toBeNull();
-    expect(history.querySelector('.games')).toBeNull();
-    expect(history.querySelector('.placements li')).not.toBeNull();
-    expect(history.querySelector('footer')?.textContent).toContain('History as of');
-    fixture.componentRef.setInput('compact', true); fixture.detectChanges();
-    expect(history.open).toBeFalse();
-    expect(dom.querySelector('.summary-games .games')).not.toBeNull();
-    fixture.destroy();
+  it('keeps tracked and competitor games visible while placements and history dates start collapsed at every size', () => {
+    for (const banner of [false, true]) for (const compact of [false, true]) {
+      const fixture = TestBed.createComponent(PlayerCardComponent);
+      fixture.componentRef.setInput('player', testPlayer());
+      fixture.componentRef.setInput('banner', banner);
+      fixture.componentRef.setInput('compact', compact); fixture.detectChanges();
+      const dom: HTMLElement = fixture.nativeElement;
+      const history = dom.querySelector('details')!;
+      expect(history.open).toBeFalse();
+      expect(dom.querySelector('.summary-games .games')).not.toBeNull();
+      expect(history.querySelector('.games')).toBeNull();
+      expect(history.querySelector('.placements li')).not.toBeNull();
+      expect(history.querySelector('footer')?.textContent).toContain('History as of');
+      fixture.destroy();
+    }
   });
   it('shows supplied results, real field size, history date, and Start.gg links', () => {
     const fixture = TestBed.createComponent(PlayerCardComponent);
@@ -33,8 +33,9 @@ describe('Portrait dossier cards and opponent context', () => {
   it('falls back after image failure and distinguishes unavailable from empty history', () => {
     const fixture = TestBed.createComponent(PlayerCardComponent);
     fixture.componentRef.setInput('player', { ...testPlayer(), profileImageUrl: 'https://example.test/avatar.png' }); fixture.detectChanges();
-    fixture.nativeElement.querySelector('img').dispatchEvent(new Event('error')); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('img')).toBeNull();
+    fixture.nativeElement.querySelector('.portrait img').dispatchEvent(new Event('error')); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.portrait img')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-bracket-game-badge img')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[aria-label="Profile image unavailable"]')).not.toBeNull();
     fixture.componentRef.setInput('player', { ...testPlayer(), historyStatus: 'Unavailable' }); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('History unavailable');

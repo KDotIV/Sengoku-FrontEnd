@@ -1,4 +1,4 @@
-<article class="dossier" [class.next-opponent]="context().includes('next') || context().includes('Next')" [attr.aria-label]="player().gamerTag + ' player card'">
+<article class="dossier" [class.trade]="!banner()" [class.next-opponent]="context().includes('next') || context().includes('Next')" [attr.aria-label]="player().gamerTag + ' player card'">
   <header>
     <ng-content select="[event-context]" />
     <div class="kicker"><span>{{ banner() ? 'Following' : 'BracketRunner' }}</span>@if (context()) { <span class="context">{{ context() }}</span> }</div>
@@ -10,16 +10,15 @@
     <h3>{{ player().gamerTag }}</h3>
     </div>
     <ng-content select="[run-context]" />
-    <ng-content select="[match-context]" />
+    <div class="match-panel"><ng-content select="[match-context]" /></div>
   </header>
-  @if (banner()) { <div class="summary-games"><ng-container [ngTemplateOutlet]="games" /></div> }
-  <details class="history" [open]="!banner() && !compact()">
+  <div class="summary-games"><ng-container [ngTemplateOutlet]="games" /></div>
+  <details class="history">
   <summary>Player history</summary>
   <div class="content">
     @if (player().historyStatus === 'Unavailable') {
       <div class="empty"><h4>History unavailable</h4><p>A public Start.gg profile could not be found. This player's bracket path is still available.</p></div>
     } @else {
-      @if (!banner()) { <ng-container [ngTemplateOutlet]="games" /> }
       <section class="placements" aria-label="Best tournament placements">
         <div class="section-title"><h4>Best placements</h4><span>Past six months</span></div>
         <ol>
@@ -41,9 +40,8 @@
       </section>
     }
   </div>
-  @if (banner()) { <ng-container [ngTemplateOutlet]="historyDates" /> }
+  <ng-container [ngTemplateOutlet]="historyDates" />
   </details>
-  @if (!banner()) { <ng-container [ngTemplateOutlet]="historyDates" /> }
 </article>
 
 <ng-template #games>
@@ -53,7 +51,10 @@
     @else {
       <ul class="games">
         @for (game of player().topGames.slice(0, 3); track game.gameId) {
-          <li><span>{{ game.name }}</span><span class="count">{{ game.enteredEvents }} {{ game.enteredEvents === 1 ? 'event' : 'events' }}</span></li>
+          <li>
+            @if (banner()) { <span>{{ game.name }}</span><span class="count">{{ game.enteredEvents }} {{ game.enteredEvents === 1 ? 'event' : 'events' }}</span> }
+            @else { <app-bracket-game-badge [gameId]="game.gameId" [name]="game.name" [enteredEvents]="game.enteredEvents" /> }
+          </li>
         } @empty { <li class="no-games">No qualifying singles events in this period.</li> }
       </ul>
     }

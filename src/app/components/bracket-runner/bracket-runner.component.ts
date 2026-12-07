@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, finalize, interval, of, switchMap, tap, timer } from 'rxjs';
@@ -14,7 +14,7 @@ import { SnapshotViewComponent, poolLabel } from './snapshot-view.component';
 
 @Component({
   selector: 'app-bracket-runner',
-  imports: [FormsModule, RouterLink, DatePipe, SnapshotViewComponent],
+  imports: [FormsModule, RouterLink, DatePipe, NgTemplateOutlet, SnapshotViewComponent],
   templateUrl: './bracket-runner.component.html',
   styleUrl: './bracket-runner.component.css',
   changeDetection: ChangeDetectionStrategy.Eager

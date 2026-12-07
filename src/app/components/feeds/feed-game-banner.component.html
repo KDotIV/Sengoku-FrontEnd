@@ -1,0 +1,5 @@
+<span class="game-banner" [class.neutral]="!images().length">
+  @for (image of images(); track image) {
+    <span class="game-art"><img [src]="image" alt="" loading="lazy" (error)="imageFailed(image)" /></span>
+  }
+</span>

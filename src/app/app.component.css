@@ -1,3 +1,3 @@
-header { overflow-y: auto; }
+header { overflow-y: auto; overflow-x: hidden; }
 .watch-guide-link { flex-wrap: wrap; gap: 4px 8px; padding-block: 8px; }
 .preview-badge { padding: 2px 5px; border: 1px solid #f6d87c; color: #f6d87c; font: 700 9px/1.2 Consolas, monospace; letter-spacing: .04em; text-transform: uppercase; }

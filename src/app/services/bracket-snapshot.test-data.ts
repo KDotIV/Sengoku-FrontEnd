@@ -6,9 +6,9 @@ export function testPlayer(id = 100, gamerTag = 'Oni_Shogi'): BracketPlayerCard 
   return {
     startggPlayerId: id, gamerTag, profileImageUrl: null,
     asOf: '2026-12-05T17:10:00Z', windowStart: '2026-06-05T17:10:00Z', historyStatus: 'Complete',
-    topGames: [{ gameId: 1, name: 'Street Fighter 6', enteredEvents: 14 }],
+    topGames: [{ gameId: 43868, name: 'Street Fighter 6', enteredEvents: 14 }],
     bestPlacements: [{ tournamentId: 1, tournamentName: 'Autumn Clash', eventId: 10, eventSlug: testEventSlug,
-      eventName: 'Street Fighter 6 Singles', gameId: 1, gameName: 'Street Fighter 6', placement: 1, entrants: 128, startTime: '2026-11-14T15:00:00Z' }]
+      eventName: 'Street Fighter 6 Singles', gameId: 43868, gameName: 'Street Fighter 6', placement: 1, entrants: 128, startTime: '2026-11-14T15:00:00Z' }]
   };
 }
 export function testSnapshot(overrides: Partial<BracketSnapshot> = {}): BracketSnapshot {
@@ -50,7 +50,7 @@ export function testCarouselSnapshot(): BracketSnapshot {
   const names = ['Rival', 'Kaze', 'A very long gamerTag with spaces and Møkū', 'Sora', 'Ren', 'Private history', 'Missing dossier'];
   const players = [testPlayer(), ...names.slice(0, -1).map((name, i) => testPlayer(101 + i, name))];
   for (const player of players) {
-    player.topGames.push({ gameId: 2, name: 'Guilty Gear Strive', enteredEvents: 8 }, { gameId: 3, name: 'Tekken 8', enteredEvents: 4 });
+    player.topGames.push({ gameId: 33945, name: 'Guilty Gear Strive', enteredEvents: 8 }, { gameId: 49783, name: 'Tekken 8', enteredEvents: 4 });
     const best = player.bestPlacements[0];
     player.bestPlacements = Array.from({ length: 5 }, (_, i) => ({ ...best, tournamentId: i + 1, tournamentName: ['Autumn Clash', 'Arcade Summit', 'Weekend Warriors', 'Night Shift Open', 'City Clash'][i], placement: i + 1 }));
   }

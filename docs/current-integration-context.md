@@ -16,6 +16,14 @@ workstation. Historical `C:\Users\fiend\source` references describe another work
 | Sengoku-Backend | `190fa9b` | December 6 VIP proxy/Postman/required-definition fields; includes accepted completed-history commit `4405c3f` |
 | Sengoku-Junes | `c317e34` | December 6 private content-eligibility assets; follows implementation `f479859` |
 
+**Watch Guide completion recheck, later December 6:** frontend `3471501`, Backend
+`4002d572`, Junes `738b743`. Backend has unrelated working-tree league/tooling edits;
+Junes has pending instruction/documentation and token-provider edits. None were
+changed. The committed Junes public-origin, schema-5 and authenticated registry-read
+records supersede the earlier unavailable-origin/schema-4 observations below. This
+recheck read source and handoffs, not deployed services. See the
+[completion handoff](watch-guide-integration-handoff.md) for current dependencies.
+
 Source presence, accepted integration, and deployment are different claims. Recheck
 HEAD, working-tree state, handoff revisions and deployment evidence before future work.
 An old note saying the primary Backend checkout is at `0b1843d` is historical now.
@@ -133,9 +141,12 @@ default history TTL six hours). Measure lookup versus capture/card-cache behavio
 before treating this as missing caching or adding persistence/freshness rules.
 No performance measurement or new cache was implemented during this assessment.
 
-### Junes public display and deferred VIP form
+### Junes public display and VIP administration
 
-**Subsequent frontend update, December 6:** the VIP source editor is now implemented at `/admin/vip-sources`; the public Junes API origin is still a deployment configuration prerequisite. The following text preserves the earlier assessment. See [VIP implementation and handoff](vip-source-admin-integration.md).
+**Subsequent frontend update, December 6:** the VIP source editor is implemented at
+`/admin/vip-sources`; Junes `738b743` supplies its QA API origin, while frontend
+environment values remain empty. The following inventory at `813cb93` is historical.
+See [VIP implementation and handoff](vip-source-admin-integration.md).
 
 **Owner access clarification:** VIP creation/management is Admin-only. Other users
 will submit Twitch/YouTube channels through a separate data-add request form for
@@ -179,6 +190,11 @@ broadcast client or live embed. See [the design draft](watch-guide-design-draft.
 The owner subsequently approved discoverability through **Watch Guide Preview** in
 the main navigation and a home-page feature below the existing three columns; both
 link to that same preview route and retain the fictional-data boundary.
+The [completion handoff](watch-guide-integration-handoff.md) now separates available
+live-read contracts, missing timed program data, ordinary-user requests and remaining
+frontend playback work. Junes' pilot includes Avatar Legends while the design fixture
+includes Smash Ultimate; use the enabled public catalogue for real channels rather
+than promoting the fixture into a roster decision.
 
 Reviewed Junes [architecture](../../Sengoku-Junes/docs/architecture.md),
 [backend foundation](../../Sengoku-Junes/docs/backend-foundation.md), and the linked
@@ -237,19 +253,22 @@ synthetic and must not introduce assumed runtime DTOs.
 
 ## Junes deployment and ownership limits
 
-Junes `f479859`/`c317e34` require private DatabaseAssets `1.0.0-rc.3`, migration
-005 and content-eligibility grants before deployment and successful readiness checks. The
-December 6 deployment record instead describes QA Worker `5d9d525`, schemas
-001–004, healthy with provider polling disabled. Latest policy source revision 3
-ships empty source/program lists. Do not claim the newest policy or live guide is
-running merely because an older host passed readiness.
+Junes `738b743` now records QA API and Worker running source `873f71d`, schema 005
+and content-eligibility grants from private DatabaseAssets `1.0.0-rc.3`, with healthy
+readiness. This supersedes the earlier schema-4 deployment observation. The recorded
+state still has provider polling disabled, zero sources/VIPs and no broadcast
+observations; disabled polling has not applied repository source policy revision 3.
+Readiness is not live guide or playback evidence.
 
-Backend's merged VIP proxy deployment/readiness evidence does not establish real
-Provider-to-Junes gateway connectivity. The standard Backend local transport is
-synthetic/in-memory. Real source review, service connectivity, migration/grants,
-provider credentials, live Start.gg schema checks, monitoring and activation are
-separate owner-controlled gates. A direct Twitch token/category check is not a
-complete stream discovery or browser acceptance test.
+The same committed handoff publishes QA origin
+`https://sengoku-junes-api-qa.azurewebsites.net` and records eight-channel/CORS reads
+for the agreed BattleLedger HTTPS origins. No localhost permission was added.
+It also records authenticated Provider-to-Junes registry GET and revoked-session
+denials. These non-browser reads do not verify persisted writes/CSRF, browser cookie
+behavior or live discovery. Frontend `junesApiUrl` remains empty, and the standard
+Backend local transport remains synthetic/in-memory. Source review, provider
+credentials, monitoring and polling activation are separate owner-controlled gates.
+The frontend recheck did not repeat those live probes or change any configuration.
 
 Junes media ownership is still in shadow transfer. Backend catalog/event metadata
 remains Backend-owned; legacy media columns remain authoritative until consumer

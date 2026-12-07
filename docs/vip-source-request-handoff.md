@@ -16,8 +16,10 @@ requests to add a broadcaster as a content source.
 
 ## Verified existing contract and missing behavior
 
-Checked frontend `813cb93` plus the current uncommitted VIP editor, Backend
-`61f40a8`, and Junes `873f71d`:
+Rechecked December 6 against frontend `3471501`, Backend `4002d572` and Junes
+`738b743`. The VIP editor is committed. Unrelated sibling working-tree changes
+were preserved; the implemented Provider VIP contract is unchanged. This is a
+source/handoff review, not a new deployed submission or registry test:
 
 - Frontend navigation is Admin-only; direct anonymous/member access displays no
   editor and makes no VIP registry calls. Component and synthetic browser tests
@@ -85,3 +87,20 @@ and Provider-to-Junes connectivity separately from synthetic frontend contracts.
 
 This handoff is saved locally for the Backend owner; no external message, backend
 service invocation, deployment or live submission was performed.
+
+## Relationship to completing Watch Guide
+
+The [Watch Guide integration handoff](watch-guide-integration-handoff.md) separates
+public Junes playback/schedule requirements from this account-owned workflow.
+No new Provider proxy is required to read the existing public channels, editions
+or eligible-live endpoints. This request/review capability is still needed to
+fulfill the ordinary-user channel-add requirement; it does not block an initial
+read-only guide backed by administrator-curated sources.
+
+Backend should publish the approved request/review contract and sanitized success,
+duplicate, validation, conflict and uncertain-response examples before frontend
+implementation. Define whether approval only records a decision or also coordinates
+an explicit admin source creation, and document recovery between those operations.
+Keep a newly created source disabled until separately reviewed for activation.
+Existing VIP registry write/CSRF acceptance and Junes broadcast eligibility remain
+separate checks; authenticated registry GET evidence does not establish either.

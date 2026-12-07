@@ -7,6 +7,14 @@ h2 { font-size: 1.35rem; margin-top: 0; }
 p { line-height: 1.6; overflow-wrap: anywhere; }
 .finder, .watch-tools { background: #0c1220; border: 1px solid #2a374a; border-radius: 12px; padding: 22px; margin: 20px 0; }
 .finder { max-width: 780px; }
+.watch-tools.projected { margin: 0; padding: 16px; }
+.projected .actions { gap: 8px; }
+.projected .actions button { width: 100%; min-height: 44px; padding: 10px 12px; font-size: 13px; }
+.projected p { margin: 12px 0 0; font-size: 12px; line-height: 1.5; }
+.projected label { margin: 12px 0 6px; font-size: 12px; }
+.projected input, .projected select { padding: 10px; font-size: 12px; }
+.projected select { margin-bottom: 0; }
+.projected .stale { padding: 10px 12px; }
 fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .player-search { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); gap: 16px; }
 input, select { width: 100%; min-width: 0; padding: 12px; font: inherit; background: #111b2b; color: #edf3fa; border: 1px solid #526277; border-radius: 5px; }

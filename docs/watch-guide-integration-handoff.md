@@ -1,0 +1,219 @@
+# Watch Guide integration — Junes, Backend and Frontend handoff
+
+December 6, 2026. Frontend-owned record of the approved direction, contracts and remaining
+work. It changes no configuration, sibling source, deployment, database or polling policy.
+
+## Reviewed baseline and evidence limits
+
+| Checkout | Reviewed revision and working-tree boundary |
+| --- | --- |
+| Frontend | `3471501`, including the selected-stream, adjustable-split, fullscreen and navigation preview; the subsequent desktop-width review does not change its API boundary |
+| Sengoku-Backend | `4002d5725d4c4279e427ee01acc670b095c5fe1b`; VIP contract files unchanged by concurrent local work |
+| Sengoku-Junes | `738b7437604ee58348bb95945bd706b2b1cc080e`; public endpoint/DTO source reviewed |
+
+Backend contains unrelated staged/unstaged work. Junes has existing edits in `AGENTS.md`,
+`docs/architecture.md`, `docs/vip-admin-handoff.md` and `src/Junes.Infrastructure/TwitchTokenProvider.cs`.
+All were preserved. Public-origin/schema-5/QA read evidence is committed in `738b743`.
+
+No live API/provider probes were made. Historical deployment evidence, synthetic checks
+and actual playback are different acceptance levels. Recheck revisions/deployment records.
+
+## Approved product behavior and ownership
+
+The [design draft](watch-guide-design-draft.md) has persistent game-channel rows, a dominant
+selected stream, adjustable vertical stream/schedule split and stream fullscreen.
+This supersedes earlier prose prohibiting a dominant player. Empty channels stay
+visible; broadcaster availability does not define the roster.
+
+`/watch-guide/preview` uses fictional programs/hosts/times/numbers; standby is not playback.
+`GuideProgram`/`GuideChannel` fixtures are not API DTOs; never send their IDs upstream.
+
+| Owner | Responsibility |
+| --- | --- |
+| Junes | Enabled game channels, discovery, eligible live results, real broadcast programming, freshness, default-feed policy and publication |
+| Backend | Existing account/session/CSRF boundary, Admin VIP proxy and the separate ordinary-user source-request/review workflow |
+| Frontend | Viewing layout, selection, official embeds, resizing/fullscreen, responsive accessibility and contract-driven read/recovery behavior |
+
+Fullscreen/resizing need no endpoint; direct Junes public reads need no new Provider proxy.
+
+## Existing public Junes contract
+
+Routes: [ApiHost.cs](../../Sengoku-Junes/src/Junes.Api/ApiHost.cs):38–48. No public cookie/CSRF/gateway credentials.
+
+| Route | Existing response | Limits and meaning |
+| --- | --- | --- |
+| `GET /api/tv/channels` | Array of `{gameId,name}` | Enabled channels, ordered by name; independent of whether a stream is live |
+| `GET /api/tv/channels/{gameId}/editions` | `{items,nextAfter,serverTime}` | Catalog metadata, not a broadcast schedule; unknown/disabled channel returns 404 |
+| `GET /api/tv/channels/{gameId}/live` | `{items,serverTime}` | At most 100 stored eligible streams; enabled channel with none returns 200 with `items:[]`; unknown/disabled channel returns 404 |
+
+Edition items: `id`, `sourceEditionId`, nullable `startggTournamentId`, `name`, `startsAt`,
+`monitoringEndsAt`, `hasConfirmedEnd`, `isMajor`, nullable `urlSlug`, `observedAt`.
+See [CatalogServices.cs](../../Sengoku-Junes/src/Junes.Application/CatalogServices.cs):6–9.
+Monitoring ends and tournament dates are not confirmed airtimes.
+
+Edition requests accept UTC `Z` timestamps `from`/`to`, defaulting to now through
+30 days ahead. The span is at most 366 days, begins no earlier than seven days ago
+and ends no later than 366 days ahead. `limit` is 1–100, default 100. Keep the same
+window while following the returned numeric `nextAfter`; do not derive a cursor.
+Ordering is source edition ID, not time or broadcast priority. Invalid bounds return
+400. See [foundation](../../Sengoku-Junes/docs/backend-foundation.md#current-http-contract) and
+[PostgresCatalogStore.cs](../../Sengoku-Junes/src/Junes.Infrastructure/PostgresCatalogStore.cs), lines 12–20.
+
+Live items contain `provider`, `key`, `sessionId`, nullable `broadcasterId`, nullable
+`title`, `evidence`, `verifiedAt` and `expiresAt`.
+See [BroadcastServices.cs](../../Sengoku-Junes/src/Junes.Application/BroadcastServices.cs), lines 7–9.
+For Twitch, `key` is the login, `sessionId` the broadcast and `broadcasterId` the
+numeric broadcaster identity. For YouTube, `key`/`sessionId` identify the video;
+`broadcasterId` identifies its channel. A YouTube channel ID is not a playable video.
+
+Live/edition responses use `Cache-Control: no-store`; GET never triggers discovery.
+Live DTOs lack program ID/kind/description, edition association, schedule, priority,
+default, version and truncation indicator. Never infer these from titles/query order.
+
+Observations expire after 180 seconds using database time; failures retain eligible
+last-known data only until expiry; assignment/content evidence also constrains eligibility.
+Use returned `serverTime`/`expiresAt`, not a new 180-second timer. Empty results cannot
+distinguish offline sources, disabled polling, missing approval or expired verification:
+say “No eligible live broadcasts.” See [discovery](../../Sengoku-Junes/docs/stream-discovery.md#api-and-administration-boundary)
+and [eligibility](../../Sengoku-Junes/docs/content-eligibility.md).
+
+## Immediate live viewing versus a real timed guide
+
+Channel/live reads can support persistent rows and explicit eligible-feed selection
+after activation/playback acceptance. Keep empty channels, retain the chosen eligible
+feed across refreshes and expose alternatives. The first item is not an endorsed default.
+
+It cannot populate the preview's precise program blocks. Upcoming editions may be
+shown separately as tournament metadata, with unknown broadcast times explicit.
+VIP weekly windows control discovery cadence and possible game hints; neither they
+nor edition durations may be transformed into confirmed broadcast slots.
+
+The [pilot](../../Sengoku-Junes/docs/pilot-channels.md) contains SF6, Tekken 8, Strive, City of
+the Wolves, Marvel Tōkon, UMVC3, Avatar Legends and Granblue Rising. The preview replaces
+Avatar with Smash Ultimate; this does not authorize a roster migration. Use returned
+enabled IDs; Junes should confirm display order/numbering and any intended roster change.
+
+## Junes additions to define and publish
+
+These are semantic proposals, not approved routes/payloads. Junes owns the final
+additive contracts, persistence and rollout.
+
+1. **Real programming:** stable program/segment identity, game association, approved
+   content kind, title/context, source/feed association and dated UTC time bounds.
+   Distinguish expected and actual starts/ends, uncertain ends, delays, cancellations
+   and overruns. Support simultaneous feeds without inventing nonoverlapping slots.
+2. **Selection:** publish default/ranking semantics, eligible alternatives, stable
+   playback identity and the reason a feed is selected. Define what happens when a
+   chosen session ends, changes game or loses eligibility; preserve manual selection
+   while eligible and avoid mid-match switches caused only by metadata changes.
+3. **Windowed reads:** publish bounds, ordering, continuation, completeness/truncation
+   and missing-window behavior. Provide coherent program/feed relationships and
+   server time so each game row can render actual scheduling information.
+4. **Freshness/recovery:** define revision/version semantics, effective provider/game/content
+   expiry, stale states, cancellation/removal, retry guidance and conditional reads. Publish an
+   interim visible-tab polling policy if real-time notifications are not yet ready.
+5. **Notifications, if delivered:** specify hub URL, origin/credential policy, groups,
+   message/version contract, snapshot/subscription race handling and reconnect recovery.
+   Define invalidation across API replicas and how duplicate/out-of-order events behave.
+6. **Content scope:** expose authoritative tournament/podcast context if the UI uses
+   those labels. The fixture's Showcase category and replay-like scheduling are not
+   approved live contracts; broader content/replays require a separate published scope.
+
+The [architecture](../../Sengoku-Junes/docs/architecture.md#build-a-guide-for-ongoing-and-future-events)
+already sketches guide snapshots, ETags, now/next, outbox and SignalR. Those remain
+planned, despite `If-None-Match` being allowed by CORS. Publish actual routes/DTOs,
+representative responses and contract tests before the frontend consumes them.
+
+Eligibility requires fresh active-set evidence or a source-bound dated approved program,
+plus fresh provider/game evidence. VIP enablement is not blanket approval. Program
+management remains repository-reviewed configuration, not a browser API.
+
+## Backend administration and ordinary-user requests
+
+Keep the existing Admin-only Provider `GET /api/admin/vip-sources` and
+CSRF-protected `PUT /api/admin/vip-sources/{key}`. PUT returns a complete saved
+definition and incremented version; create at 0, edit/disable at the returned version.
+Disabling sends the full preserved definition with `enabled=false`; no DELETE exists.
+On 409 or an uncertain save, read and reconcile before an explicit subsequent write.
+
+Reuse `UserService`, credentialed reads and protected writes; clear protected state on
+identity changes and never replay writes automatically. Gateway keys remain server-only.
+See [VIP integration](vip-source-admin-integration.md) and [Backend's contract](../../Sengoku-Backend/docs/vip-admin-integration.md).
+
+Ordinary users need the separate [channel data-add request workflow](vip-source-request-handoff.md).
+Backend must publish durable submission/status and Admin review contracts, accepted
+channel formats, ownership/visibility, duplicate and uncertain-response recovery,
+and concurrent decision behavior. A request must not call the Admin PUT, automatically
+create/enable a source or establish broadcast eligibility. Neither sibling currently
+provides that request/review API. This is separate from public Watch Guide reading.
+
+## Deployment evidence and remaining activation
+
+Committed Junes `738b743` supplies public origin
+`https://sengoku-junes-api-qa.azurewebsites.net` for an origin-only `junesApiUrl` setting.
+No trailing slash or `/api`; the Worker origin is not a substitute. Frontend values
+remain empty. Origin configuration/rebuild is future work, not changed by this handoff.
+
+[Junes' handoff](../../Sengoku-Junes/docs/vip-admin-handoff.md#public-channel-endpoints-and-watch-guide)
+records successful eight-channel reads and GET-only CORS for `https://battleledger.io`
+and `https://wonderful-rock-033284310.4.azurestaticapps.net`, without credentials.
+Unapproved origins received no CORS permission; localhost was not added. These probes
+do not establish deployed browser playback or cookie behavior.
+
+The [rollout record](../../Sengoku-Junes/docs/worker-azure-deployment.md#current-schema-5-rollout--december-6-2026)
+records healthy API/Worker source `873f71d`, schema 005/private DatabaseAssets rc.3.
+Polling stays disabled; source/VIP/observation counts are zero. Catalog sync/maintenance
+run independently. Old schema-4/API-unavailable notes are historical; health is not playback.
+
+Authenticated Provider registry GET and revoked-session checks passed in the recorded
+QA acceptance. Create/read/edit/stale-version/disable, CSRF and ordinary-user denial
+still need deployed acceptance; preserve polling-disabled policy during Admin checks.
+Owners complete source/program review, remaining credentials, monitoring and explicit
+activation, then publish deployed revisions and real evidence.
+
+## Frontend playback, sizing and fullscreen
+
+Use validated identities for one selected official embed; never include credentials.
+Avoid remounting for title-only updates. Cancel obsolete reads on channel changes,
+preserve last-good metadata on transient failures and remove expired live claims.
+Distinguish playback errors from ended feeds; provide explicit retry/alternative actions.
+
+Twitch requires at least **400×300** and the embedding host's `parent` hostname for
+its iframe. Include the actual BattleLedger/Azure hostname and fullscreen permission;
+test mobile user-gesture behavior. [Official Twitch contract](https://dev.twitch.tv/docs/embed/video-and-clips/), checked December 6, 2026.
+
+YouTube requires at least **200×200**, with room for visible controls. Supply the
+host `origin` for IFrame API integration. Handle embedding denial 101/150, missing
+Referer/equivalent client identity 153 and `onAutoplayBlocked`; retain a visible
+manual-play/fallback path. See the [official IFrame API reference](https://developers.google.com/youtube/iframe_api_reference), checked December 6, 2026.
+
+The preview's `minStream=200` includes toolbar/footer, so it cannot guarantee a 200px
+media viewport. A 390px phone cannot fit a 400px-wide Twitch embed after page margins.
+Before playback, make splitter limits provider-aware using actual media space. Where
+an embed cannot fit, offer an open-on-provider fallback without forcing page overflow
+or shrinking controls. Preserve aspect ratio/letterboxing; never stretch/crop broadcasts.
+
+Fullscreen stays scoped to the selected stream, with visible exit, Escape, external-exit
+sync and denial handling; add real iframe/SDK/Permissions Policy acceptance. Preserve
+keyboard/pointer resizing, visible focus, reduced motion and usable labels at zoom/mobile sizes.
+
+## Acceptance matrix and handback
+
+| Check | Required evidence / owner |
+| --- | --- |
+| Persistent roster | Junes enabled IDs retained with empty live lists; no fixture IDs or unauthorized Smash substitution / Frontend + Junes |
+| Eligible live playback | Reviewed real source → provider verification → game/content eligibility → public live read → selected official embed / Junes + Frontend |
+| Unknown/stale/offline | Empty, expiry, provider outage and reclassification do not create false live/offline claims; channels remain / both |
+| Real schedule | Dated segments, missing airtime, overlaps, delays, overrun/cancellation and timezone/DST render truthfully / Junes contract + Frontend |
+| Selection/refresh | Stable eligible selection; explicit alternatives; older responses/notifications cannot replace newer state / both |
+| Public origin | Both deployed frontend origins, denied origin, no credentials, documented local test strategy / deployment owners |
+| Resizing/mobile | Actual embed minima at splitter extremes, 390px fallback, zoom/orientation, internal guide scrolling and keyboard/pointer controls / Frontend |
+| Fullscreen | Real provider playback, enter/exit/Escape/external exit, rejection and media aspect ratio / Frontend |
+| Player failures | Autoplay blocked, unavailable/private/embedding-denied video and missing client identity are recoverable and honest / Frontend |
+| Admin writes | Persisted full PUT, 409/uncertain-save reconciliation, disable, session/CSRF/role denials and audit evidence / Backend + Junes |
+| User requests | Durable submission, own-status visibility, Admin review/concurrency and no implicit registry activation / Backend + Frontend |
+
+Junes/Backend should return additive contracts, examples, test evidence and deployed
+revisions/activation limits. Frontend replaces only supported fixture behaviors and
+records synthetic versus actual browser/provider acceptance separately. Documenting
+these dependencies does not authorize or perform service/configuration/deployment changes.

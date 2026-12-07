@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, TemplateRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { BracketPlayedSet, BracketSnapshot, snapshotStates } from '../../services/bracket-snapshot.models';
 import { parseUtcDate } from '../../shared/utc-date';
@@ -18,6 +18,7 @@ export { poolLabel } from './snapshot-path';
 export class SnapshotViewComponent {
   readonly snapshot = input.required<BracketSnapshot>();
   readonly current = input(true);
+  readonly controls = input<TemplateRef<{ projected: boolean }> | null>(null);
   readonly utc = parseUtcDate;
   readonly eventUrl = startggEventUrl;
   readonly poolLabel = poolLabel;

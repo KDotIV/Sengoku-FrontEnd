@@ -28,6 +28,8 @@ Run `npm test` for watch mode or `npm run test:unit` for one ChromeHeadless run.
 
 Run `npm run test:e2e:watch-guide` for the isolated Watch Guide design-preview checks on loopback port 4282. The draft is at `/watch-guide/preview`, with fictional programming and no broadcast API integration. See [the design draft](docs/watch-guide-design-draft.md).
 
+The [Watch Guide completion handoff](docs/watch-guide-integration-handoff.md) separates existing Junes contracts, remaining schedule and source-request requirements, and frontend playback acceptance.
+
 Run `npm run test:e2e:vip` for synthetic VIP Admin browser checks on loopback port 4281; no backend is started.
 
 Run `npm run test:e2e:feeds` for configurable-cooldown browser checks. This suite intercepts API requests with synthetic contracts on frontend port 4280 and needs no backend. See [cooldown integration](docs/feed-cooldown-integration.md) for the supported policy and deployment acceptance.

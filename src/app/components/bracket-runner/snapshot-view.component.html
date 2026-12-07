@@ -1,4 +1,8 @@
 <section aria-label="Pool snapshot" [attr.data-snapshot-id]="snapshot().snapshotId">
+  <div class="snapshot-overview" [class.with-controls]="controls()">
+    @if (controls(); as template) {
+      <div class="snapshot-controls"><ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="{ projected: true }" /></div>
+    }
   @if (player(); as focal) {
     <section class="focal-player" aria-label="Followed player">
       <app-bracket-player-card [player]="focal" [banner]="true" [compact]="mobile()">
@@ -13,6 +17,7 @@
       <p class="path-note">Tracked player dossier unavailable.</p>
     </header>
   }
+  </div>
   <app-competitor-carousel [snapshot]="snapshot()" [current]="current()" [mobile]="mobile()" />
   <section class="played-history" aria-label="Played sets">
     @if (history(); as sets) {

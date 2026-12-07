@@ -107,7 +107,10 @@ test('alternative next opponents, private and empty histories, and delayed next 
   snapshot.players[1] = { ...testPlayer(101, 'Rival'), bestPlacements: [], topGames: [] };
   await page.goto(watchUrl);
   await expect(page.getByText('Possible next opponent', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Public game history unavailable.', { exact: true })).toBeVisible();
+  await page.getByRole('article', { name: 'Private Rival player card', exact: true }).getByText('Player history', { exact: true }).click();
   await expect(page.getByText('History unavailable', { exact: true })).toBeVisible();
+  await page.getByRole('article', { name: 'Rival player card', exact: true }).getByText('Player history', { exact: true }).click();
   await expect(page.getByText('No qualifying final placements in this period.')).toBeVisible();
   const waiting = testSnapshot({ state: 'AwaitingNextRound', path: [], players: [testPlayer()] });
   data.watch = testWatch({ snapshot: waiting, rounds: [waiting] });
@@ -323,7 +326,7 @@ test('completed history keeps rematches, readable dossiers and legacy compatibil
   expect(data.posts).toHaveLength(0);
 });
 
-test('Blended row shows three competitors under the full-width tracked player and preserves browsing across unchanged reads', async ({ page }) => {
+test('Blended row aligns snapshot controls beside the tracked player and preserves three-card browsing across unchanged reads', async ({ page }) => {
   const data = await setup(page, false), snapshot = testCarouselSnapshot();
   data.watch = testWatch({ snapshot, rounds: [snapshot] });
   await page.goto(watchUrl);
@@ -332,7 +335,13 @@ test('Blended row shows three competitors under the full-width tracked player an
   await expect(carousel.locator('.slide')).toHaveCount(3);
   await expect(carousel.locator('.position')).toHaveText('1–3 of 7');
   const focal = await page.locator('.focal-player article').boundingBox(), row = await carousel.locator('.cards').boundingBox();
-  expect(focal!.width).toBeGreaterThanOrEqual(row!.width - 1);
+  const controls = (await page.getByRole('region', { name: 'Snapshot controls' }).boundingBox())!;
+  expect(controls.width).toBeGreaterThanOrEqual(340);
+  expect((await page.getByLabel('Public snapshot link').boundingBox())!.width).toBeGreaterThan(300);
+  expect(Math.abs(focal!.y - controls.y)).toBeLessThanOrEqual(1);
+  expect(focal!.x).toBeGreaterThan(controls.x + controls.width);
+  expect(focal!.width).toBeGreaterThan(controls.width);
+  expect(row!.width).toBeGreaterThanOrEqual(focal!.width + controls.width);
   expect(focal!.y + focal!.height).toBeLessThan(row!.y);
   expect(focal!.height).toBeLessThan(350);
   expect(row!.y - (focal!.y + focal!.height)).toBeLessThan(180);
@@ -345,6 +354,18 @@ test('Blended row shows three competitors under the full-width tracked player an
   await expect(followed.locator('.placements')).toBeVisible();
   await expect(followed.locator('.placements li')).toHaveCount(5);
   await followed.getByText('Player history', { exact: true }).click();
+  const opponent = carousel.locator('article').first(), neighbour = carousel.locator('article').nth(1);
+  await expect(opponent.locator('.summary-games')).toBeVisible();
+  await expect(opponent.locator('.placements')).not.toBeVisible();
+  await expect(opponent.locator('footer')).not.toBeVisible();
+  const collapsedHeight = (await opponent.boundingBox())!.height, neighbourHeight = (await neighbour.boundingBox())!.height;
+  await opponent.getByText('Player history', { exact: true }).click();
+  await expect(opponent.locator('.placements li')).toHaveCount(5);
+  await expect(opponent.locator('.placements')).toBeVisible();
+  await expect(opponent.locator('footer')).toBeVisible();
+  expect((await opponent.boundingBox())!.height).toBeGreaterThan(collapsedHeight);
+  expect(Math.abs((await neighbour.boundingBox())!.height - neighbourHeight)).toBeLessThanOrEqual(1);
+  await opponent.getByText('Player history', { exact: true }).click();
   const cards = await carousel.locator('.slide').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
   expect(Math.abs(cards[0].y - cards[2].y)).toBeLessThan(1);
   expect(cards[0].right).toBeLessThan(cards[1].left);
@@ -388,6 +409,7 @@ test('mobile carousel moves vertically using arrows and a gesture strip without 
   await expect(page.locator('.focal-player .history')).not.toHaveAttribute('open');
   await expect(page.locator('.focal-player .summary-games')).toBeVisible();
   await expect(carousel.locator('.history')).not.toHaveAttribute('open');
+  await expect(carousel.locator('.summary-games')).toBeVisible();
   await next.click(); await expect(carousel.locator('.position')).toHaveText('2 of 7');
   expect(await carousel.locator('.cards').evaluate(element => element.getAnimations().length)).toBe(0);
   const swipe = carousel.locator('.swipe'); await swipe.scrollIntoViewIfNeeded();

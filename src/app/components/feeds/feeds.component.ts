@@ -9,12 +9,13 @@ import { apiErrorMessage } from '../../shared/api-error';
 import { FEED_CHANNELS, FeedChannel } from './feed-channels';
 import { FeedPreviewComponent } from './feed-preview.component';
 import { FeedSubscriptionComponent } from './feed-subscription.component';
+import { FeedGameBannerComponent } from './feed-game-banner.component';
 
 export type FeedSummary = Pick<EventFeedDefinition, 'id' | 'name' | 'filter' | 'schedule' | 'enabled'>;
 
 @Component({
   selector: 'app-feeds',
-  imports: [FormsModule, RouterLink, FeedPreviewComponent, FeedSubscriptionComponent],
+  imports: [FormsModule, RouterLink, FeedPreviewComponent, FeedSubscriptionComponent, FeedGameBannerComponent],
   templateUrl: './feeds.component.html',
   styleUrl: './feeds.component.css',
   changeDetection: ChangeDetectionStrategy.Eager

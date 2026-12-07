@@ -1,16 +1,22 @@
 :host{display:block}
-.feeds{max-width:1500px;margin:auto;font-size:1rem;line-height:1.5}
+.feeds{margin:auto;font-size:1rem;line-height:1.5}
 .intro{max-width:760px;margin-bottom:28px}
 h1{font-size:clamp(2rem,4vw,3rem);margin:0}
 h2{margin:0 0 12px}
 h3{margin:22px 0 12px}
 .eyebrow{color:var(--aether-cyan);font-size:.875rem;letter-spacing:.08em;text-transform:uppercase}
-.toolbar,.filters{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
-.filters label{display:grid;gap:6px;flex:1;min-width:180px}
-input,select{width:100%;padding:12px;color:var(--text-primary);background:#080c1a;border:1px solid #566078;font:inherit}
-.workspace{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:24px;align-items:start}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
+.filters{grid-area:filters;display:grid;gap:16px;min-width:0}
+.filters label{display:grid;gap:6px;min-width:0}
+input,select{width:100%;min-width:0;padding:12px;color:var(--text-primary);background:#080c1a;border:1px solid #566078;font:inherit}
+.workspace{display:grid;grid-template-columns:minmax(280px,320px) minmax(0,1fr);grid-template-areas:"filters catalogue" "detail catalogue";grid-template-rows:auto 1fr;gap:24px;align-items:start}
+.feed-list{grid-area:catalogue}
+.feed-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;align-content:start}
+.feed-cards>p{grid-column:1/-1}
+.detail{grid-area:detail;overflow-wrap:anywhere}
 .panel{padding:24px;border:1px solid #726039;background:#090e20e6;margin-bottom:20px}
-.feed-card{display:grid;gap:8px;width:100%;text-align:left;margin-bottom:12px;padding:18px}
+.feed-card{display:grid;align-content:start;gap:8px;width:100%;min-width:0;text-align:left;padding:18px;overflow-wrap:anywhere}
+.feed-card app-feed-game-banner{margin:-18px -18px 2px}
 .feed-card strong{font-size:1.15rem}
 .feed-card span,.muted{color:#b7c5d9}
 small{font-size:.875rem}
@@ -29,9 +35,7 @@ button:disabled{opacity:.55;cursor:default;transform:none}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #8ce4ff;outline-offset:4px}
 .detail,.feed-list{min-width:0}
 select{color-scheme:dark;padding-right:32px}
-@media(max-width:1000px){.workspace{grid-template-columns:1fr}
-.feed-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
-.feed-list h2{grid-column:1/-1}
+@media(max-width:1000px){.workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"filters" "catalogue" "detail";grid-template-rows:auto auto auto}
 }
 @media(max-width:480px){.channels{grid-template-columns:1fr}
 .panel{padding:16px}

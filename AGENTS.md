@@ -54,11 +54,23 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 
 ## BracketRunner product context
 
-- Use the approved Portrait dossier player-card design. Opponent badges describe
+- Preserve the Portrait dossier's identity and data in the requested layered
+  trading-card treatment for Competitor Path: framed nameplates, overlapping info
+  panels and game artwork/badges. Exact Start.gg game IDs select catalogue assets;
+  unknown IDs or missing artwork retain neutral text fallbacks. Event counts describe
+  participation, not a fabricated skill rating, rarity, power score or rank.
+  Opponent badges describe
   next/possible-next opponents only when the returned current path supports that.
-- The approved Blended row layout puts the tracked dossier across the full width
-  above **Competitor Path**: three opponents horizontally on desktop, one compact
-  dossier with vertical navigation on mobile. Team/clan tags belong beside names.
+- The approved Blended row layout keeps **Competitor Path** at full width: three
+  opponents horizontally on desktop, one compact dossier with vertical navigation
+  on mobile. The latest December 6 refinement widens the snapshot-controls/share-link
+  column on the left, moving the tracked dossier into the slightly wider right column;
+  Competitor Path follows directly below. These top panels stack on narrow screens.
+  This supersedes the earlier full-width tracked-dossier placement. Team/clan tags belong beside names.
+  Competitor cards fit their own content instead of stretching to the tallest card.
+  Keep their portrait/name spacing compact, top games visible, and placements plus
+  history dates behind “Player history” on desktop and mobile. Expanding one card
+  must not stretch its neighbours; preserve full names and matchup/result text.
   Combine event/phase/pool, status, placement and run record with the tracked
   player's identity in one compact summary. Keep top games visible; put best
   placements and their history dates behind “Player history” on every screen size.
@@ -106,6 +118,10 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 - Feeds use GUID definitions/subscriptions, not numeric league IDs. Discord webhook
   setup is primary; OAuth is capability-controlled. X, Instagram and email/Excel
   remain planned. Use Provider options to decide supported channels and games.
+- Feed-card banners are decorative previews of configured game filters, not
+  confirmation of upcoming tournaments. Reuse local catalogue art by exact game ID,
+  retain Provider game names and subscription status, and use neutral fallbacks for
+  unavailable artwork. Multi-game artwork must not change the feed's actual filters.
 - Admin access comes from the session's `isAdmin`, with server authorization still
   authoritative. Preserve drafts on version conflicts, reconcile uncertain saves
   by reading, and clear protected drafts on identity changes. Never persist webhook
@@ -146,15 +162,19 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 - Keep Junes game IDs distinct from Twitch categories and YouTube channel/video
   IDs. VIP enablement does not approve every broadcast. Dated program approval and
   fresh provider/game/content evidence are separate server-owned requirements.
-- New source requires Junes schema 005/private DatabaseAssets rc.3; documented QA
-  Worker evidence is schema 004 with polling disabled. Check current rollout status
-  in Junes `docs/content-eligibility.md` and `docs/worker-azure-deployment.md`.
+- New source requires Junes schema 005/private DatabaseAssets rc.3. Junes `738b743`
+  records both QA hosts on schema 005, deployed source `873f71d`, with polling still
+  disabled and no broadcast observations. Check current rollout status in Junes
+  `docs/content-eligibility.md` and `docs/worker-azure-deployment.md`.
   Healthy hosts do not prove provider polling or an end-to-end guide is working.
 - Guide snapshots, SignalR, program-management forms and replays remain deferred.
   Media ownership is still a staged shadow transfer; frontend tasks cannot remove
   legacy fields or authorize the ownership cutover.
-- The public Watch Guide is separate from VIP administration. The owner confirmed
-  its public API URL is not ready. Junes architecture/foundation and the linked
+- The public Watch Guide is separate from VIP administration. Junes `738b743` now
+  documents `https://sengoku-junes-api-qa.azurewebsites.net` as the QA public API
+  origin; frontend `junesApiUrl` remains empty pending configuration/integration.
+  See [Watch Guide completion handoff](docs/watch-guide-integration-handoff.md) for
+  current contracts, owner requests and evidence limits. Junes architecture/foundation and the linked
   Channel Surfer assessment define behavior, not an approved visual layout. See
   [design context](docs/current-integration-context.md#watch-guide-design-review--december-6).
   The owner's latest layout puts the selected stream above a persistent lineup of

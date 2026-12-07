@@ -3,10 +3,11 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { BracketPlayerCard } from '../../services/bracket-snapshot.models';
 import { startggEventUrl } from '../../shared/startgg-url';
 import { parseUtcDate } from '../../shared/utc-date';
+import { GameBadgeComponent } from './game-badge.component';
 
 @Component({
   selector: 'app-bracket-player-card',
-  imports: [DatePipe, NgTemplateOutlet],
+  imports: [DatePipe, NgTemplateOutlet, GameBadgeComponent],
   templateUrl: './player-card.component.html',
   styleUrl: './player-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
