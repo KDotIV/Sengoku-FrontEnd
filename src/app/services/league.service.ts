@@ -6,9 +6,9 @@ import { gameName } from '../shared/game-catalogue';
 import { dateOnly } from '../shared/date-only';
 import { parseUtcDate } from '../shared/utc-date';
 import { UserService } from './user.service';
-import { LeagueByOrgData, LeagueDto, LeaguePlayerRankingData, LeagueRankingDto, LeagueRegistration, LeagueScheduleDto, LeagueStandingsData, LeagueTournamentData } from './league.models';
+import { LeagueByOrgData, LeagueDto, LeagueRegistration, LeagueScheduleDto, LeagueStandingsData, LeagueTournamentData } from './league.models';
 import { readLeagueStandings } from './league-standings';
-export type { LeagueByOrgData, LeaguePlayerRankingData, LeagueRegistration, LeagueStandingsData, LeagueTournamentData } from './league.models';
+export type { LeagueByOrgData, LeagueRegistration, LeagueStandingsData, LeagueTournamentData } from './league.models';
 
 function timestamp(value: string | null): Date | null {
   return typeof value === 'string' && !value.startsWith('0001-') ? parseUtcDate(value) : null;
@@ -46,12 +46,6 @@ export class LeagueService {
           isPast: !!startTime && startTime.getTime() < Date.now() };
       }).sort((a, b) => (a.startTime?.getTime() ?? Infinity) - (b.startTime?.getTime() ?? Infinity) || a.tournamentLinkId - b.tournamentLinkId))
     );
-  }
-  queryPlayerRankings(leagueIds: number[], topN: number): Observable<LeaguePlayerRankingData[]> {
-    return this.http.get<LeagueRankingDto[]>(`${environment.apiUrl}/leagues/GetLeaderboardResultsByLeagueId`, {
-      params: this.params(leagueIds).set('topN', topN)
-    }).pipe(map(result => rows(result).map(dto => ({ ...dto, scoreChange: dto.scoreChange ?? null,
-      gameName: label(dto.gameId), lastUpdated: timestamp(dto.lastUpdated) }))));
   }
   getStandings(leagueId: number): Observable<LeagueStandingsData> {
     if (!Number.isSafeInteger(leagueId) || leagueId < 1 || leagueId > 2147483647) {

@@ -52,6 +52,36 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 - Preserve earlier authorized work. Revert only edits made for the current task,
   using targeted reverse patches or a reviewed backup when needed.
 
+## Repository hygiene and history
+
+- Keep private/local operational scripts, database migrations/assets and credentials
+  out of this frontend repository and its Git history. Add matching `.gitignore`
+  rules before creating local artifacts; use ignored `tmp/` for one-off tooling,
+  audit reports and history-cleanup work. Do not force-add ignored private files.
+- Keep required npm commands, build/deployment configuration and automated tests
+  tracked and reproducible. The owner explicitly exempted this tooling from the
+  scripts exclusion. `playwright.local.config.ts` is sanitized loopback test
+  configuration, not private machine configuration. New tooling exceptions must
+  be explicit, reviewed and contain no real credentials.
+- Never embed real tokens, passwords, webhook URLs, private keys, connection
+  strings, browser storage states or secret-bearing captures in source, fixtures,
+  documentation or logs. Clearly synthetic credentials confined to disposable
+  local tests are not production secrets. API origins, public IDs and references
+  to GitHub/Azure-managed secrets are not secret values.
+- `.gitignore` neither untracks existing files nor removes earlier commits. Check
+  the index and all available refs when auditing an exposure. Report only paths,
+  categories and counts; never print detected values. A scan is evidence within
+  its documented scope, not proof that every clone or binary artifact is clean.
+- For a verified exposure, remove the material from current tracking, revoke or
+  rotate credentials with their owner, and prepare a narrowly scoped history
+  cleanup. Preserve unrelated work; verify the rewritten trees and use explicit
+  branch leases for an authorized published rewrite. Do not bypass branch
+  protection or overwrite concurrent work. Coordinate existing clones/forks and
+  GitHub retained references; a force push cannot erase copies held elsewhere.
+- Review the last 30 days of commits for context before removing redundant code.
+  File age alone is not a deletion reason: verify routes, imports, templates,
+  configuration and tests first. Preserve active features and accepted handoffs.
+
 ## BracketRunner product context
 
 - Preserve the Portrait dossier's identity and data in the requested layered

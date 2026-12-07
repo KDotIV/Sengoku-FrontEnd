@@ -8,13 +8,6 @@ export interface LeagueScheduleDto {
   playerIds: number[] | null; entrantsNum: number | null; lastUpdated: string | null;
   viewershipUrls: string[] | null; gameId: number; startTime: string | null;
 }
-/** One scoring result per player/league/game/tournament, not a player total. */
-export interface LeagueRankingDto {
-  playerId: number; leagueId: number; leagueName: string; playerName: string;
-  gainedPoints: number; tournamentId: number; urlSlug: string | null;
-  currentScore: number; scoreChange: number | null; tournamentCount: number;
-  gameId: number; lastUpdated: string | null;
-}
 /** Published aggregate values. The server alone owns scoring, ordering and ranks. */
 export interface LeagueScoringPolicyDto {
   version: string; resultsPerPlayerPerGame: number; ranking: 'competition';
@@ -54,9 +47,6 @@ export interface LeagueByOrgData extends Omit<LeagueDto, 'lastUpdate' | 'game'> 
 export interface LeagueTournamentData extends Omit<LeagueScheduleDto, 'lastUpdated' | 'startTime' | 'playerIds' | 'viewershipUrls'> {
   gameName: string; lastUpdated: Date | null; startTime: Date | null;
   playerIds: number[]; viewershipUrls: string[]; eventUrl: string | null; isPast: boolean;
-}
-export interface LeaguePlayerRankingData extends Omit<LeagueRankingDto, 'lastUpdated'> {
-  gameName: string; lastUpdated: Date | null;
 }
 export interface LeagueRegistration {
   leagueId: number; playerId: number; registered: boolean; alreadyRegistered?: boolean;

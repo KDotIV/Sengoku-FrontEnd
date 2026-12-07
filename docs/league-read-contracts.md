@@ -29,7 +29,7 @@ shows “No tournaments with announced dates are available for this league yet.�
 
 `GET /api/leagues/{leagueId}/standings` returns one coherent committed publication for one positive league ID. It is public, needs no session or CSRF, accepts no `topN`, and never triggers recalculation. `environment.apiUrl` already includes `/api`. **Refresh standings** rereads this GET only; it is not the Admin publication command and promises no recalculation ETA.
 
-The aggregate DTO is separate from `LeagueRankingDto` tournament-result rows. Missing/malformed members, objects or arrays fail as contract errors rather than becoming successful empty standings. Preserve explicit null, zero, false and signed numeric values. Map only presentation fields: game labels and instant parsing with the shared helpers. Do not sum points, select duplicates, rerank, sort by a derived score or calculate changes in the browser.
+The aggregate DTO replaces the retired frontend `LeagueRankingDto` tournament-result path. Missing/malformed members, objects or arrays fail as contract errors rather than becoming successful empty standings. Preserve explicit null, zero, false and signed numeric values. Map only presentation fields: game labels and instant parsing with the shared helpers. Do not sum points, select duplicates, rerank, sort by a derived score or calculate changes in the browser.
 
 | Aggregate field | Display meaning |
 | --- | --- |
@@ -60,7 +60,7 @@ No-op publication preserves revision, time and deltas. The frontend reread must 
 
 ### Legacy result compatibility
 
-`GET /api/leagues/GetLeaderboardResultsByLeagueId?leagueIds=…&topN=3` remains a tournament-result read for compatibility, not an aggregate fallback. Its `gainedPoints` describes one result and its legacy `currentScore` is not an authoritative total. `topN` limits results per player/game (default three, accepted 1–100). Preserve the service/DTO for result-detail consumers while removing it from the public standings calculation path. The old frontend rules selecting the highest duplicate score/newest row and assigning competition ranks are superseded by the backend publisher.
+`GET /api/leagues/GetLeaderboardResultsByLeagueId?leagueIds=…&topN=3` remains a backend tournament-result read for compatibility, not an aggregate fallback. Its `gainedPoints` describes one result and its legacy `currentScore` is not an authoritative total. `topN` limits results per player/game (default three, accepted 1–100). The December 6 repository audit found no frontend result-detail consumers, so the unused `queryPlayerRankings` wrapper and its DTOs were removed. The backend endpoint was not changed. The old frontend rules selecting the highest duplicate score/newest row and assigning competition ranks are superseded by the backend publisher.
 
 ## Request states and routes
 
