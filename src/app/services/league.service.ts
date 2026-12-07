@@ -1,13 +1,14 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { map, Observable } from 'rxjs';
+import { map, Observable, throwError } from 'rxjs';
 import { environment } from '../../environments/environment-api';
 import { gameName } from '../shared/game-catalogue';
 import { dateOnly } from '../shared/date-only';
 import { parseUtcDate } from '../shared/utc-date';
 import { UserService } from './user.service';
-import { LeagueByOrgData, LeagueDto, LeaguePlayerRankingData, LeagueRankingDto, LeagueRegistration, LeagueScheduleDto, LeagueTournamentData } from './league.models';
-export type { LeagueByOrgData, LeaguePlayerRankingData, LeagueRegistration, LeagueTournamentData } from './league.models';
+import { LeagueByOrgData, LeagueDto, LeaguePlayerRankingData, LeagueRankingDto, LeagueRegistration, LeagueScheduleDto, LeagueStandingsData, LeagueTournamentData } from './league.models';
+import { readLeagueStandings } from './league-standings';
+export type { LeagueByOrgData, LeaguePlayerRankingData, LeagueRegistration, LeagueStandingsData, LeagueTournamentData } from './league.models';
 
 function timestamp(value: string | null): Date | null {
   return typeof value === 'string' && !value.startsWith('0001-') ? parseUtcDate(value) : null;
@@ -51,6 +52,13 @@ export class LeagueService {
       params: this.params(leagueIds).set('topN', topN)
     }).pipe(map(result => rows(result).map(dto => ({ ...dto, scoreChange: dto.scoreChange ?? null,
       gameName: label(dto.gameId), lastUpdated: timestamp(dto.lastUpdated) }))));
+  }
+  getStandings(leagueId: number): Observable<LeagueStandingsData> {
+    if (!Number.isSafeInteger(leagueId) || leagueId < 1 || leagueId > 2147483647) {
+      return throwError(() => new Error('A positive league ID is required.'));
+    }
+    return this.http.get<unknown>(`${environment.apiUrl}/leagues/${leagueId}/standings`)
+      .pipe(map(response => readLeagueStandings(response, leagueId)));
   }
   registration(leagueId: number): Observable<LeagueRegistration> {
     return this.users.authenticatedGet(`/leagues/${leagueId}/registration`);

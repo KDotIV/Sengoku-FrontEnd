@@ -11,6 +11,7 @@
     "test:e2e:vip": "playwright test --config=playwright.vip.config.ts",
     "test:e2e:watch-guide": "playwright test --config=playwright.watch-guide.config.ts",
     "test:e2e:feeds": "playwright test --config=playwright.feeds.config.ts",
+    "test:e2e:standings": "playwright test --config=playwright.standings.config.ts",
     "test:e2e:bracket": "playwright test --config=playwright.bracket.config.ts",
     "test:e2e:live-startgg": "playwright test --config=playwright.live.config.ts",
     "dev:https": "ng serve --configuration development"

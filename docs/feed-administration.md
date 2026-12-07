@@ -2,6 +2,12 @@
 
 Open **Event Feeds → Admin: feeds & calendar**, or `/feeds/admin`. The link and editors require the session's `isAdmin` flag. Direct navigation by a regular or anonymous user makes no admin requests. Every write checks access again, and a server 401/403 removes privileged controls. An explicit session check is required after access is denied. Account changes discard protected drafts and cancel pending requests. Backend authorization remains authoritative.
 
+The selected Event Feed page's delivery history has a separate admin-only display
+requirement: show it last and do not request it for regular users. The existing
+history endpoint is still owner-authorized in Backend `45034ae`; hiding the UI
+does not add server-side role enforcement or cross-user admin access. See
+[selected feed layout and backend authorization handoff](feed-selected-view.md).
+
 ## Shared feeds
 
 Admins can create, edit, enable/disable, and delete catalogue definitions. Forms use games, regions, providers and schedules from options, with the backend's numeric limits. Daily schedules use UTC; other schedule modes omit irrelevant time fields. Discord remains the only supported provider. Feed updates send the definition's `expectedVersion`, independent of subscription versions.

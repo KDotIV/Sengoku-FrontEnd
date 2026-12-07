@@ -108,15 +108,16 @@ describe('Discord subscription management', () => {
     component.webhookUrl = 'secret'; component.connectWebhook(); fixture.destroy();
     expect(pending.observed).toBeFalse(); expect(component.webhookUrl).toBe('');
   });
-  it('shows ambiguous, disabled, pending and unfamiliar states without inventing an ETA or retry action', () => {
-    const { component, fixture } = setup(false, { ...connected, enabled: false, cooldownHours: 12 });
-    component.history = ['Pending', 'Sent', 'Failed', 'Unknown', 'Future'].map((status, i) => ({ id: String(i), feedId: testSubscription.feedId,
-      subscriptionId: testSubscription.id, status, attempts: 1, scheduledFor: '2026-11-27T18:00:00Z', completedAt: status === 'Sent' ? '2026-11-27T18:00:00Z' : null, messageId: null, outcome: null }));
-    fixture.detectChanges();
+  it('keeps subscription policy and reconnect guidance without fetching delivery history', () => {
+    const { component, fixture, feeds } = setup(false, { ...connected, enabled: false, cooldownHours: 12 });
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Delivery paused'); expect(text).toContain('may already be in Discord');
-    expect(text).toContain('12 hours apart'); expect(text).toContain('unfamiliar delivery state');
-    expect(text).toContain('Last confirmed send'); expect(text).not.toContain('Send now');
+    expect(text).toContain('Delivery paused'); expect(text).toContain('Check Discord before reconnecting');
+    expect(text).toContain('12 hours apart'); expect(text).toContain('does not guarantee delivery');
+    expect(text).not.toContain('Delivery history'); expect(text).not.toContain('Last confirmed send');
+    expect(text).not.toContain('unknown outcome'); expect(text).not.toContain('Send now');
+    component.refresh();
+    component.webhookUrl = 'secret'; component.connectWebhook();
+    expect(feeds.getDeliveries).not.toHaveBeenCalled();
   });
 
   for (const hours of [1, 5, 24, 168]) {

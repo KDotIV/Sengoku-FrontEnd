@@ -8,22 +8,30 @@
     <h1>League not found</h1><p role="status">This league is unavailable. Return to the catalogue to find another league.</p>
   } @else if (league.data; as details) {
     <header class="league-details-container">
+      <div class="league-heading">
       <p class="eyebrow">League {{ details.leagueId }} · {{ details.gameName }}</p>
       <h1>{{ details.leagueName }}</h1>
+      </div>
       <dl>
         <div><dt>Season starts</dt><dd><time [attr.datetime]="details.startDate">{{ details.startDate | calendarDate }}</time></dd></div>
         <div><dt>Season ends</dt><dd><time [attr.datetime]="details.endDate">{{ details.endDate | calendarDate }}</time></dd></div>
         <div><dt>Registration</dt><dd>{{ details.isActive ? 'Open' : 'Closed' }}</dd></div>
       </dl>
-      @if (details.isActive) { <a class="register-link" [routerLink]="['/leaderboards', details.leagueId, 'register']">Join this league</a> }
-      @if (details.lastUpdated) { <p class="muted">League updated {{ details.lastUpdated | date:'medium' }}</p> }
+      @if (details.isActive || details.lastUpdated) {
+        <div class="league-actions">
+          @if (details.isActive) { <a class="register-link" [routerLink]="['/leaderboards', details.leagueId, 'register']">Join this league</a> }
+          @if (details.lastUpdated) { <p class="muted">League updated {{ details.lastUpdated | date:'medium' }}</p> }
+        </div>
+      }
     </header>
+    <div class="league-data-grid">
     <section class="schedule-container" aria-labelledby="schedule-title" [attr.aria-busy]="schedule.status === 'loading'">
       <div class="section-heading"><h2 id="schedule-title">Schedule</h2><button type="button" (click)="loadSchedule()" [disabled]="schedule.status === 'loading'">Refresh schedule</button></div>
+      <div class="section-scroll" tabindex="0" role="region" aria-label="Scheduled tournaments">
       <p class="muted">Bracket times are shown in your local time zone.</p>
       @if (schedule.status === 'loading') { <p role="status">Loading schedule…</p> }
       @else if (schedule.status === 'error') { <p role="alert">{{ schedule.error }}</p><button type="button" (click)="loadSchedule()">Retry schedule</button> }
-      @else if (schedule.status === 'loaded' && !schedule.data?.length) { <p role="status">No tournaments are scheduled for this league yet.</p> }
+      @else if (schedule.status === 'loaded' && !schedule.data?.length) { <p role="status">No tournaments with announced dates are available for this league yet.</p> }
       @else if (schedule.data?.length) {
         <div class="table-wrapper" tabindex="0" role="region" aria-label="League schedule table">
           <table>
@@ -33,7 +41,7 @@
                 <tr [class.past-event]="event.isPast">
                   <th scope="row">@if (event.eventUrl) { <a [href]="event.eventUrl" target="_blank" rel="noopener noreferrer">{{ event.tournamentName }} ↗</a> } @else { {{ event.tournamentName }} }</th>
                   <td>{{ event.gameName }}</td>
-                  <td>@if (event.startTime) { <time [attr.datetime]="event.startTime.toISOString()">{{ event.startTime | date:'medium' }}</time> @if (event.isPast) { <small>Started</small> } } @else { To be announced }</td>
+                  <td>@if (event.startTime) { <time [attr.datetime]="event.startTime.toISOString()">{{ event.startTime | date:'medium' }}</time> @if (event.isPast) { <small>Started</small> } }</td>
                   <td>{{ event.entrantsNum ?? 'Unknown' }}</td>
                 </tr>
               }
@@ -41,31 +49,67 @@
           </table>
         </div>
       }
+      </div>
     </section>
-    <section class="player-rankings-container" aria-labelledby="standings-title" [attr.aria-busy]="rankings.status === 'loading'">
-      <div class="section-heading"><h2 id="standings-title">Standings</h2><button type="button" (click)="loadRankings()" [disabled]="rankings.status === 'loading'">Refresh standings</button></div>
-      <p class="muted">Best {{ topN }} results per player, ranked separately for each game. Scoring results count only the tournaments included in these points.</p>
-      @if (rankings.status === 'loading') { <p role="status">Loading standings…</p> }
-      @else if (rankings.status === 'error') { <p role="alert">{{ rankings.error }}</p><button type="button" (click)="loadRankings()">Retry standings</button> }
-      @else if (rankings.status === 'loaded' && !rankings.data?.length) { <p role="status">No standings have been recorded for this league yet. Registered players appear after results are processed.</p> }
-      @else if (rankings.data?.length) {
-        @for (group of rankingGroups; track group.key) {
-          <h3>{{ group.gameName }}</h3>
-          <div class="table-wrapper" tabindex="0" role="region" [attr.aria-label]="group.gameName + ' standings table'">
-            <table>
-              <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Scoring results</th><th scope="col">League change</th><th scope="col">Updated</th></tr></thead>
-              <tbody>
-                @for (player of group.players; track player.playerId) {
-                  <tr><td>{{ player.rank }}</td><th scope="row">{{ player.playerName }}</th><td>{{ player.points }}</td><td>{{ player.resultCount }}</td>
-                    <td>{{ player.leagueChange === null ? 'Unknown' : (player.leagueChange > 0 ? '+' : '') + player.leagueChange }}</td>
-                    <td>{{ player.lastUpdated ? (player.lastUpdated | date:'medium') : 'Unknown' }}</td></tr>
-                }
-              </tbody>
-            </table>
+    <section class="player-rankings-container" aria-labelledby="standings-title" [attr.aria-busy]="standings.status === 'loading'">
+      <div class="section-heading"><h2 id="standings-title">Standings</h2><button type="button" (click)="loadStandings()" [disabled]="standings.status === 'loading'">Refresh standings</button></div>
+      <div class="section-scroll" tabindex="0" role="region" aria-label="Published standings">
+      @if (standings.status === 'loading') { <p role="status">Loading standings…</p> }
+      @else if (standings.status === 'error') { <p role="alert">{{ standings.error }}</p><button type="button" (click)="loadStandings()">Retry standings</button> }
+      @else if (standings.data; as publication) {
+        @if (publication.revision === null) {
+          <p class="publication-status" role="status">Awaiting publication. Standings have not been published for this league yet.</p>
+        } @else {
+          <div class="publication-status" role="status">
+            @if (publication.freshness === 'pending') {
+              <strong>Update pending</strong><span>Showing the last complete publication while updated results are processed.</span>
+            } @else { <strong>Published standings</strong> }
+            <span>Publication revision {{ publication.revision }} ·
+              @if (publication.calculatedAt) { Published <time [attr.datetime]="publication.calculatedAt.toISOString()">{{ publication.calculatedAt | date:'medium' }}</time> }
+              @else { Publication time unavailable }
+            </span>
           </div>
         }
-        <p class="muted">League change is reported for the whole league, not calculated for each game.</p>
+        <details class="standings-notes">
+          <summary>Best {{ publication.policy.resultsPerPlayerPerGame }} results · Scoring details@if (publication.isBaseline) { · Baseline }</summary>
+          <p class="muted">Best {{ publication.policy.resultsPerPlayerPerGame }} results per player and game. Competition ranking preserves tied places. Scoring results count included tournaments, not attendance.</p>
+          @if (publication.isBaseline) { <p class="muted">Baseline publication. Previous scores and changes are unavailable.</p> }
+          <p class="muted">Game change compares this game's scores with the previous publication. Refresh standings checks for a published update.</p>
+          <p class="muted">Scoring policy: {{ publication.policy.version }}</p>
+        </details>
+        @if (publication.revision !== null) {
+          @if (!publication.games.length) { <p role="status">No standings in this publication.</p> }
+          @for (group of publication.games; track group.gameId) {
+            <h3>{{ group.gameName }}</h3>
+            @if (!group.players.length) { <p>No standings for this game in this publication.</p> }
+            @else {
+              <div class="table-wrapper" tabindex="0" role="region" [attr.aria-label]="group.gameName + ' standings table'">
+                <table class="standings-table">
+                  <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Points</th><th scope="col">Scoring results</th><th scope="col">Game change</th><th scope="col">Result updated</th></tr></thead>
+                  <tbody>
+                    @for (player of group.players; track player.playerId) {
+                      <tr>
+                        <td>{{ player.rank ?? 'Unranked' }}@if (player.rank === null && player.scoringResultCount === 0 && player.currentScore === 0) { <small>Cleared</small> }</td>
+                        <th scope="row">{{ player.playerName }}</th>
+                        <td class="score">{{ player.currentScore }}<small>Previous: {{ player.previousScore ?? 'Unavailable' }}</small></td>
+                        <td>
+                          @if (player.countedTournamentIds.length) {
+                            <details class="counted-results"><summary>{{ player.scoringResultCount }} {{ player.scoringResultCount === 1 ? 'result' : 'results' }}</summary><p>Counted tournament IDs: {{ player.countedTournamentIds.join(', ') }}</p></details>
+                          } @else { {{ player.scoringResultCount }} }
+                        </td>
+                        <td class="score">{{ player.scoreChange === null ? 'Unavailable' : (player.scoreChange > 0 ? '+' : '') + player.scoreChange }}</td>
+                        <td>@if (player.lastResultUpdatedAt) { <time [attr.datetime]="player.lastResultUpdatedAt.toISOString()">{{ player.lastResultUpdatedAt | date:'medium' }}</time> } @else { Unavailable }</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        }
       }
+      </div>
     </section>
+    </div>
   }
 </main>

@@ -122,6 +122,14 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   confirmation of upcoming tournaments. Reuse local catalogue art by exact game ID,
   retain Provider game names and subscription status, and use neutral fallbacks for
   unavailable artwork. Multi-game artwork must not change the feed's actual filters.
+- Selecting a feed opens a focused detail view and hides the other feed cards, with
+  a back action to the list. Keep curated-feed details and Discord subscription
+  controls beside each other on desktop and stacked on mobile; put upcoming events
+  before delivery history. History is last and only rendered/requested when session
+  `isAdmin` is true (the existing `sengoku_admin` privilege). Frontend hiding is not
+  server authorization: Backend `45034ae` still authorizes the history GET by
+  subscription ownership alone. Preserve owner scope and see the concrete
+  [backend restriction handoff](docs/feed-selected-view.md).
 - Admin access comes from the session's `isAdmin`, with server authorization still
   authoritative. Preserve drafts on version conflicts, reconcile uncertain saves
   by reading, and clear protected drafts on identity changes. Never persist webhook
@@ -133,9 +141,38 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   or acknowledgement is not delivery proof.
 - League membership uses session-derived `/leagues/{id}/registration`, requiring
   verified Start.gg linking for joining. The retired account-creating endpoint must
-  not be revived. Standings still use transitional result aggregation; the
-  [batch-seven scoring handoff](docs/batch-seven-backend-scoring-handoff.md) remains
-  unimplemented and its suggested DTO is not an approved runtime contract.
+  not be revived. Backend `99e7e06` delivers authoritative published standings;
+  rollout record `875f2ba` and the
+  [published standings handoff](../Sengoku-Backend/docs/frontend-standings-handoff.md)
+  supersede the historical [batch-seven proposal](docs/batch-seven-backend-scoring-handoff.md).
+  Use public GET `/leagues/{id}/standings`, preserving server order, scores, ranks,
+  counts, counted tournament IDs and per-game deltas. Do not pass `topN`, aggregate
+  legacy result rows, fall back to the old endpoint, or make Refresh standings a
+  publication write. Distinguish unpublished, published-empty, pending with a last
+  publication, baseline null changes and unranked cleared rows. A null game ID is
+  its own unassigned group. Frontend cutover is implemented with unit, synthetic
+  browser and read-only QA browser checks. The QA check used a local frontend;
+  frontend deployment and production-origin acceptance remain separate. See
+  [league read contracts](docs/league-read-contracts.md) and
+  [frontend acceptance](docs/league-standings-acceptance.md) for current evidence.
+- League details keeps a compact metadata header above Schedule and Standings.
+  The latest owner request stacks both panels at full available width on every
+  screen size: Schedule above Standings. Their content scroll areas use fixed
+  heights of 280px for Schedule and 500px for Standings; at viewport widths of
+  600px or less, use 480px and 640px respectively. The latest sizing should reveal
+  three dated tournaments and the first five standings rows when available; this
+  takes precedence over fitting both complete panels into one 900px-high viewport.
+  Keep section titles and refresh controls outside those areas and
+  preserve keyboard access to vertical/horizontal scrolling. Each bounded content
+  area owns both scroll axes, with sticky table headers and its horizontal scrollbar
+  at the panel bottom; do not nest horizontal scrollers below a long table. The schedule shows
+  only rows with a valid assigned bracket `startTime`; omit undated/invalid rows,
+  retain dated past events, and never substitute result-update or season dates.
+  Keep publication status/revision/time visible and move longer policy, baseline
+  and score-change explanations behind the keyboard-accessible Scoring details
+  disclosure. Its summary retains the returned result limit and Baseline marker;
+  do not remove the contract explanations or let them hide the initial player rows.
+  This is presentation filtering only, not a scoring or backend contract change.
 - Reuse `shared/game-catalogue.ts` for presentation, `date-only.ts` for season
   calendar days and `utc-date.ts` for instants. Do not fabricate unknown dates,
   game identities, supported feed options or per-game score changes.

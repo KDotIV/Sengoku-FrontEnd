@@ -27,4 +27,12 @@ describe('Independent league request state', () => {
     state.load(throwError(() => new HttpErrorResponse({ status: 429 })), 'Standings');
     expect(state.error).toContain('Wait a moment');
   });
+  it('distinguishes missing leagues and temporary failures from empty standings', () => {
+    const state = new LeagueLoadState<unknown>();
+    for (const status of [404, 503]) {
+      state.load(throwError(() => new HttpErrorResponse({ status })), 'Standings');
+      expect(state.status).toBe('error'); expect(state.data).toBeNull();
+      expect(state.error).toContain(status === 404 ? 'this league could not be found' : 'temporarily unavailable');
+    }
+  });
 });

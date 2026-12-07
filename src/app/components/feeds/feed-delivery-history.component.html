@@ -1,0 +1,20 @@
+@if (canView()) {
+  <section class="history" aria-labelledby="delivery-history-title" [attr.aria-busy]="loading">
+    <div class="heading"><h2 id="delivery-history-title">Delivery history</h2><button type="button" (click)="loadHistory()" [disabled]="loading">Refresh history</button></div>
+    <p class="muted">Administrator view · Latest 50 deliveries. All times are in your timezone.</p>
+    @if (ambiguous) { <p class="warning">A previous delivery has an unknown outcome and may already be in Discord. Check the channel before reconnecting.</p> }
+    @if (lastSent; as sent) { <p>Last confirmed send: <time [attr.datetime]="sent.toISOString()">{{ sent | date:'medium' }}</time></p> }
+    @if (loading) { <p role="status">Loading delivery history…</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (!loading && !error) {
+      <ol aria-label="Recent deliveries">
+        @for (delivery of history; track delivery.id) {
+          <li><div class="heading"><strong>{{ delivery.status }}</strong><time>{{ utc(delivery.scheduledFor) | date:'medium' }}</time></div>
+            <p>{{ statusDetail(delivery.status) }}</p>
+            <small>Attempts: {{ delivery.attempts }}@if (delivery.completedAt) { · Completed: {{ utc(delivery.completedAt) | date:'medium' }} }</small>
+          </li>
+        } @empty { <li>No deliveries yet. A connection acknowledgement is not an event digest.</li> }
+      </ol>
+    }
+  </section>
+}

@@ -16,6 +16,8 @@ export class LeagueLoadState<T> {
         this.status = 'error';
         this.error = error instanceof TimeoutError ? `${label} took too long to load. Try again.`
           : error instanceof HttpErrorResponse && error.status === 429 ? `Too many requests. Wait a moment, then retry ${label.toLowerCase()}.`
+          : error instanceof HttpErrorResponse && error.status === 404 ? `${label} unavailable: this league could not be found.`
+          : error instanceof HttpErrorResponse && error.status === 503 ? `${label} could not be loaded because the service is temporarily unavailable. Try again.`
           : `${label} could not be loaded. Try again.`;
       }
     });

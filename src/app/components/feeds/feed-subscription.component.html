@@ -9,7 +9,7 @@
     <div class="states"><span>{{ current.connectionStatus === 'AwaitingDiscord' ? 'Awaiting Discord' : current.connectionStatus }}</span><span>{{ current.enabled ? 'Delivery enabled' : 'Delivery paused' }}</span></div>
     @if (current.discordChannelId) { <p class="destination">Server ID: {{ current.discordGuildId }} · Channel ID: {{ current.discordChannelId }}</p> }
     @if (!current.enabled) { <p class="warning">Delivery is paused or this feed is disabled. Review its status before reconnecting.</p> }
-    @if (ambiguous) { <p class="warning">A previous delivery has an unknown outcome and may already be in Discord. Check the channel before reconnecting.</p> }
+    <p class="muted">Check Discord before reconnecting. An earlier notification may already be in the channel.</p>
     @if (options.discordWebhookConnectionAvailable) {
       <form (ngSubmit)="connectWebhook()">
         <h3>{{ current.connectionStatus === 'Connected' ? 'Replace or reconnect a webhook' : 'Connect a Discord webhook' }}</h3>
@@ -26,25 +26,10 @@
         @if (busy === 'oauth') { <button type="button" (click)="cancelOAuth()">Cancel Discord setup</button> }
       </div>
     }
-    <div class="history">
-      <div class="heading"><h3>Delivery history</h3><button type="button" (click)="loadHistory()" [disabled]="historyLoading || !!busy">Refresh history</button></div>
+    <div class="delivery-policy">
       <p class="cooldown-policy">{{ cooldownMessage }}</p>
       <p class="muted">A saved connection does not guarantee delivery. New events may take time to arrive.</p>
-      @if (lastSent; as sent) { <p>Last confirmed send: {{ sent | date:'medium' }}</p> }
       @if (current.nextRunAtUtc) { <p class="muted">Next scheduled check: {{ utc(current.nextRunAtUtc) | date:'medium' }}. This is not a promised send time.</p> }
-      @if (historyLoading) { <p role="status">Loading delivery history…</p> }
-      @if (historyError) { <p class="error" role="alert">{{ historyError }}</p> }
-      @if (!historyLoading && !historyError) {
-        <ol aria-label="Recent deliveries">
-          @for (delivery of history; track delivery.id) {
-            <li><div class="heading"><strong>{{ delivery.status }}</strong><time>{{ utc(delivery.scheduledFor) | date:'medium' }}</time></div>
-              <p>{{ statusDetail(delivery.status) }}</p>
-              <small>Attempts: {{ delivery.attempts }}@if (delivery.completedAt) { · Completed: {{ utc(delivery.completedAt) | date:'medium' }} }</small>
-            </li>
-          } @empty { <li>No deliveries yet. A connection acknowledgement is not an event digest.</li> }
-        </ol>
-      }
-      <p class="muted">Latest 50 deliveries. All times are in your timezone.</p>
     </div>
     <div class="remove">
       @if (confirmUnsubscribe) {

@@ -1,3 +1,12 @@
+.league-data-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+:host { display: block; container-type: inline-size; }
+
 .league-details-wrapper {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -17,9 +26,16 @@
   backdrop-filter: blur(14px);
 }
 
-.table-wrapper {
-  overflow-x: auto;
+.section-scroll {
+  height: 500px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+  margin-top: 16px;
+  padding: 0 3px;
 }
+
+.schedule-container .section-scroll { height: 280px; }
 
 h2 {
   color: #ffffff;
@@ -40,7 +56,7 @@ button {
 table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 10px;
+  margin-top: 0;
   color: white;
 }
 
@@ -55,6 +71,8 @@ th {
   color: #dcefff;
   font-weight: var(--font-weight-semibold);
 }
+
+thead th { position: sticky; top: 0; z-index: 1; background: linear-gradient(180deg, #313b52, #0c1022); }
 
 td {
   background-color: rgba(8, 12, 26, .58);
@@ -77,10 +95,12 @@ a:hover {
 }
 
 .league-details-wrapper { margin: 0 auto; }
-.schedule-container, .league-details-container { min-width: 0; }
-h1 { margin: .5rem 0 1.5rem; font-size: clamp(1.7rem, 4vw, 2.5rem); }
-h3 { margin: 1.5rem 0 .5rem; }
-dl { display: flex; gap: 1rem 3rem; flex-wrap: wrap; }
+.league-details-container { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 24px; }
+.league-actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
+.schedule-container, .league-details-container, .player-rankings-container { min-width: 0; }
+h1 { margin: .4rem 0; font-size: clamp(1.7rem, 3vw, 2rem); overflow-wrap: anywhere; }
+h3 { margin: .75rem 0 .5rem; }
+dl { display: flex; gap: 1rem 2rem; flex-wrap: wrap; margin: 0; }
 dt { color: #b9c5d9; font-size: .9rem; }
 dd { margin: .4rem 0; }
 .eyebrow { color: #e7b76f; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
@@ -90,6 +110,26 @@ p.muted { color: #b9c5d9; font-size: .9rem; line-height: 1.5; }
 small { display: block; margin-top: .4rem; font-weight: normal; }
 [role=alert] { color: #ffc2b6; }
 [aria-busy=true] { min-height: 120px; }
-.table-wrapper { margin-top: 1rem; }
+.table-wrapper { margin-top: .5rem; }
 tbody th { background: rgba(8, 12, 26, .58); }
 :focus-visible { outline: 2px solid #a3c9f9; outline-offset: 3px; }
+.publication-status { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--aether-cyan); background: rgba(28, 164, 206, .1); font-size: .9rem; line-height: 1.4; }
+.publication-status strong { color: var(--aether-cyan); }
+.publication-status span, .counted-results p { overflow-wrap: anywhere; }
+.standings-table { min-width: 44rem; }
+.standings-table th, .standings-table td { vertical-align: top; }
+.standings-table th[scope=row] { overflow-wrap: anywhere; min-width: 8rem; max-width: 22rem; }
+.score { font-variant-numeric: tabular-nums; }
+.counted-results { min-width: 7rem; max-width: 16rem; }
+.counted-results summary { cursor: pointer; color: var(--aether-cyan); }
+.counted-results p { font-size: .85rem; }
+.standings-notes { margin-top: 12px; }
+.standings-notes summary { color: var(--aether-cyan); cursor: pointer; font-size: .9rem; }
+@container (max-width: 1000px) {
+  .league-details-container { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .league-details-container, .schedule-container, .player-rankings-container { padding: 14px; }
+  .section-scroll { height: 640px; }
+  .schedule-container .section-scroll { height: 480px; }
+}

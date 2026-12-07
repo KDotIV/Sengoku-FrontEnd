@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, untracked } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, Injector, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription, finalize, forkJoin, timeout } from 'rxjs';
@@ -10,12 +10,13 @@ import { FEED_CHANNELS, FeedChannel } from './feed-channels';
 import { FeedPreviewComponent } from './feed-preview.component';
 import { FeedSubscriptionComponent } from './feed-subscription.component';
 import { FeedGameBannerComponent } from './feed-game-banner.component';
+import { FeedDeliveryHistoryComponent } from './feed-delivery-history.component';
 
 export type FeedSummary = Pick<EventFeedDefinition, 'id' | 'name' | 'filter' | 'schedule' | 'enabled'>;
 
 @Component({
   selector: 'app-feeds',
-  imports: [FormsModule, RouterLink, FeedPreviewComponent, FeedSubscriptionComponent, FeedGameBannerComponent],
+  imports: [FormsModule, RouterLink, FeedPreviewComponent, FeedSubscriptionComponent, FeedGameBannerComponent, FeedDeliveryHistoryComponent],
   templateUrl: './feeds.component.html',
   styleUrl: './feeds.component.css',
   changeDetection: ChangeDetectionStrategy.Eager
@@ -24,6 +25,8 @@ export class FeedsComponent {
   readonly users = inject(UserService);
   private readonly feeds = inject(FeedsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
   readonly channels = FEED_CHANNELS;
   options: EventFeedOptions | null = null;
   definitions: EventFeedDefinition[] = [];
@@ -102,6 +105,24 @@ export class FeedsComponent {
     this.selected = feed;
     this.channel = 'discord';
     this.actionError = this.notice = '';
+    afterNextRender(() => {
+      if (this.selected?.id !== feed.id) return;
+      this.host.nativeElement.querySelector<HTMLElement>('#selected-feed-title')?.focus({ preventScroll: true });
+      this.host.nativeElement.scrollIntoView({ block: 'start' });
+    }, { injector: this.injector });
+  }
+  backToFeeds(): void {
+    if (this.subscribing) return;
+    const id = this.selected?.id;
+    this.selected = null;
+    this.actionError = this.notice = '';
+    this.channel = 'discord';
+    afterNextRender(() => {
+      if (this.selected || !this.users.account()) return;
+      const button = [...this.host.nativeElement.querySelectorAll<HTMLButtonElement>('[data-feed-id]')]
+        .find(item => item.dataset['feedId'] === id);
+      (button ?? this.host.nativeElement.querySelector<HTMLInputElement>('input[type=search]'))?.focus();
+    }, { injector: this.injector });
   }
   selectSubscription(sub: EventFeedSubscription): void {
     this.select(this.definitions.find(feed => feed.id === sub.feedId) ?? { ...sub, id: sub.feedId });

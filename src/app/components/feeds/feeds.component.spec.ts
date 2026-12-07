@@ -56,6 +56,45 @@ describe('Feeds screen', () => {
     component.view = 'subscriptions'; fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No subscriptions yet');
   });
+  it('opens a dedicated detail view and returns to the same filtered subscription list', () => {
+    const { fixture, component } = setup();
+    component.subscriptions = [testSubscription];
+    component.view = 'subscriptions'; component.query = testSubscription.name; component.gameId = '33945';
+    component.selectSubscription(testSubscription); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.filters')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.feed-list')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.detail-grid [aria-label="Selected feed"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.detail-grid app-feed-subscription')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Back to my subscriptions');
+    component.backToFeeds(); fixture.detectChanges();
+    expect(component.selected).toBeNull(); expect(component.view).toBe('subscriptions');
+    expect(component.query).toBe(testSubscription.name); expect(component.gameId).toBe('33945');
+    expect(fixture.nativeElement.querySelector('.feed-list')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-feed-subscription')).toBeNull();
+  });
+  it('keeps delivery history out of regular sessions while keeping subscription policy visible', () => {
+    const { fixture, component, feeds } = setup();
+    component.subscriptions = [testSubscription]; component.select(testFeed); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Your Discord subscription');
+    expect(fixture.nativeElement.querySelector('.cooldown-policy')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-feed-delivery-history')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Delivery history');
+    expect(feeds.getDeliveries).not.toHaveBeenCalled();
+  });
+  it('renders admin history after the upcoming events and clears it on role loss', () => {
+    const { fixture, component, feeds, users } = setup();
+    feeds.listSubscriptions.and.returnValue(of([testSubscription]));
+    users.account.set({ userId: 1, playerId: 2, userName: 'Local', isAdmin: true }); fixture.detectChanges();
+    component.select(testFeed); fixture.detectChanges();
+    const detail = fixture.nativeElement.querySelector('.detail-view');
+    expect(detail.lastElementChild.tagName.toLowerCase()).toBe('app-feed-delivery-history');
+    expect(detail.querySelector('app-feed-preview')).not.toBeNull();
+    const historyCalls = feeds.getDeliveries.calls.count(); expect(historyCalls).toBeGreaterThan(0);
+    users.account.set({ userId: 1, playerId: 2, userName: 'Local', isAdmin: false }); fixture.detectChanges();
+    expect(component.selected).toBeNull(); expect(fixture.nativeElement.querySelector('app-feed-delivery-history')).toBeNull();
+    component.select(testFeed); fixture.detectChanges();
+    expect(feeds.getDeliveries.calls.count()).toBe(historyCalls);
+  });
   it('prevents duplicate subscription submits and re-reads after a lost response', () => {
     const { component, feeds } = setup();
     const pending = new Subject<EventFeedSubscription>();

@@ -2,11 +2,11 @@ import { Component, ChangeDetectionStrategy, DestroyRef, inject } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { tap } from 'rxjs';
-import { LeagueByOrgData, LeaguePlayerRankingData, LeagueService, LeagueTournamentData } from '../../../services/league.service';
+import { map, tap } from 'rxjs';
+import { LeagueByOrgData, LeagueService, LeagueTournamentData } from '../../../services/league.service';
+import { LeagueStandingsData } from '../../../services/league.models';
 import { CalendarDatePipe } from '../../../shared/date-only';
 import { LeagueLoadState } from '../league-load-state';
-import { leagueRankings } from '../league-rankings';
 
 @Component({
   selector: 'app-league-details', standalone: true,
@@ -17,12 +17,10 @@ import { leagueRankings } from '../league-rankings';
 export class LeagueDetailsComponent {
   readonly league = new LeagueLoadState<LeagueByOrgData | undefined>();
   readonly schedule = new LeagueLoadState<LeagueTournamentData[]>();
-  readonly rankings = new LeagueLoadState<LeaguePlayerRankingData[]>();
-  readonly topN = 3;
+  readonly standings = new LeagueLoadState<LeagueStandingsData>();
   private readonly leagues = inject(LeagueService);
   leagueId = 0;
   routeError = '';
-  get rankingGroups() { return leagueRankings(this.rankings.data ?? []); }
   constructor() {
     inject(DestroyRef).onDestroy(() => this.reset());
     inject(ActivatedRoute).paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
@@ -33,14 +31,18 @@ export class LeagueDetailsComponent {
       this.loadLeague();
     });
   }
-  private reset(): void { this.league.reset(); this.schedule.reset(); this.rankings.reset(); }
+  private reset(): void { this.league.reset(); this.schedule.reset(); this.standings.reset(); }
   loadLeague(): void {
     if (!this.leagueId) return;
-    this.schedule.reset(); this.rankings.reset();
+    this.schedule.reset(); this.standings.reset();
     this.league.load(this.leagues.getLeagueById(this.leagueId).pipe(tap(league => {
-      if (league) { this.loadSchedule(); this.loadRankings(); }
+      if (league) { this.loadSchedule(); this.loadStandings(); }
     })), 'League details');
   }
-  loadSchedule(): void { this.schedule.load(this.leagues.queryTournamentsByLeague([this.leagueId]), 'Schedule'); }
-  loadRankings(): void { this.rankings.load(this.leagues.queryPlayerRankings([this.leagueId], this.topN), 'Standings'); }
+  loadSchedule(): void {
+    this.schedule.load(this.leagues.queryTournamentsByLeague([this.leagueId]).pipe(
+      map(events => events.filter(event => event.startTime instanceof Date && Number.isFinite(event.startTime.getTime())))
+    ), 'Schedule');
+  }
+  loadStandings(): void { this.standings.load(this.leagues.getStandings(this.leagueId), 'Standings'); }
 }

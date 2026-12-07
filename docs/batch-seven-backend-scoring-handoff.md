@@ -1,8 +1,26 @@
-# Batch seven backend scoring handoff
+# Batch seven backend scoring handoff — historical proposal
 
 Prepared November 27, 2026 for implementation in `C:\Users\fiend\source\Sengoku-Backend`.
 
-**Status: implementation handoff only.** The backend developer owns the changes below. This handoff does not implement the fix, change runtime frontend behavior, or certify persisted scores. Preserve ongoing work in both checkouts.
+**Superseded December 6, 2026.** Backend runtime `99e7e06` implements authoritative
+league scoring; rollout record `875f2ba` documents its verified QA deployment. The
+[implemented frontend handoff](../../Sengoku-Backend/docs/frontend-standings-handoff.md)
+and [backend scoring specification](../../Sengoku-Backend/docs/league-scoring.md)
+are now the contract authority. Frontend cutover is implemented in the working tree
+based on `4b6351d`, with unit/synthetic and read-only QA browser checks passed;
+frontend deployment and production-origin acceptance remain pending in the
+[acceptance record](league-standings-acceptance.md). The November
+proposal below is retained as historical rationale and acceptance intent, not as
+current missing backend work or authority to edit the backend checkout.
+
+Key differences from this proposal: the first publication is always a repair
+baseline with null prior scores/deltas, including newly populated leagues; a prior
+empty publication can establish trusted zero for later additions. The final DTO
+includes explicit `leagueTotals` with `scope: 'wholeLeague'`. Database definitions
+and migrations are versioned private assets; the old public-migration suggestion
+below does not apply. Backend owns canonical duplicate selection and can reject
+conflicts rather than trusting row time/order. Do not copy the illustrative DTO
+below in place of the implemented contract.
 
 ## Required outcome
 
@@ -12,7 +30,7 @@ Repair the legacy recalculation operation and provide the new read contract toge
 
 The proposed policy below preserves the screen's best-three, per-game presentation. Adopt it as a backend rule or explicitly revise it in the backend contract before frontend integration. The client must follow the returned policy rather than retain its own `topN = 3` constant.
 
-## Current failure points
+## Historical failure points
 
 | Location in the backend checkout | Problem to address |
 | --- | --- |
@@ -25,7 +43,7 @@ The proposed policy below preserves the screen's best-three, per-game presentati
 | Same schema, `player_leagues` | Primary key is `(player_id, league_id)`; a single `current_score`/`score_change` cannot represent separate game standings. |
 | `SengokuProvider.API/Controllers/LeagueController.cs` | `PUT /api/leagues/UpdateLeaderboardStandingsLeague` remains the Admin/CSRF-protected update entry point. Keep those protections when replacing its implementation. |
 
-The baseline schema is evidence of the local contract, not proof that QA has the same migration state or corrupted data. Inspect the deployed schema during implementation. Add a tracked migration; editing the disposable local baseline alone is not a deployment fix.
+At proposal time, the baseline schema was evidence of the local contract, not proof of QA's migration state or corrupted data. The implemented migration/backfill is now owned by Backend's private database assets and recorded rollout; do not publish private schema definitions in this repository.
 
 ## Proposed backend scoring policy
 
@@ -167,9 +185,9 @@ Use isolated real PostgreSQL tests for stored values and transactions, plus HTTP
 
 `tests/LocalEnvironment/LeagueReadChecks.cs` already provides a 90/70/50/30 multi-game fixture and real HTTP reads. Extend it for the new contract, but add a dedicated recalculation integration suite covering publication and failures. `tests/AccountAuthentication.Tests/LegacyLeagueChecks.cs` uses workflow spies for authorization; keep those checks and add real persistence coverage rather than replacing it with another spy. Register any new suite in the solution and `tests/Run-RegressionTests.ps1` so the standard command actually runs it.
 
-## Migration and frontend integration order
+## Historical migration and frontend integration sequence
 
-1. Add tracked schema changes for authoritative game scores/publication metadata and canonical result handling. Preserve membership keys, identity relationships and existing consumers. Add indexes for league/game/player result selection and publication reads.
+1. Add versioned schema changes for authoritative game scores/publication metadata and canonical result handling. Preserve membership keys, identity relationships and existing consumers. Add indexes for league/game/player result selection and publication reads. The delivered implementation uses Backend-owned private database assets, superseding the original public-migration suggestion.
 2. Implement the shared calculator, transactional recalculation, refresh triggers, and additive GET. Repair the legacy adapter and its response identities. Keep the old result GET compatible during this stage.
 3. Run migration/backfill tests on disposable data. Rebuild affected historical leagues from source results as explicit baselines; do not use possibly invalid legacy totals to invent changes. Compare persisted output to independent expected fixtures.
 4. Deliver the implemented contract, migrations, backfill procedure, and passing test evidence to the frontend task. Backend contract decisions supersede the proposals in this handoff.
@@ -177,14 +195,21 @@ Use isolated real PostgreSQL tests for stored values and transactions, plus HTTP
 6. Add frontend contract/browser tests proving that the UI displays backend-supplied scores, ranks, counts and changes verbatim—even when a local recomputation or a hardcoded limit would disagree. The frontend must not silently fall back to local scoring when the new endpoint fails.
 7. Deploy the backend and backfill before switching the frontend to the new contract. Retire legacy aggregation/compatibility fields only after their callers have migrated. Update the handoff gap review once recalculation and the frontend transition are actually complete.
 
-## Backend delivery checklist
+## Delivered backend and remaining frontend boundary
 
-- [ ] One documented backend policy and calculation path, with no best-two/best-three disagreement.
-- [ ] Correct persisted per-game scores, explicit compatibility totals, and documented baseline/no-op/change semantics.
-- [ ] Atomic, concurrent-safe recalculation, stale-result clearing, and backend-owned refresh behavior.
-- [ ] Authoritative standings GET with example populated, empty, pending and baseline responses.
-- [ ] Tracked migrations and a reproducible backfill procedure that does not fabricate historical deltas.
-- [ ] Real database and HTTP tests for the matrix above, wired into normal regression execution.
-- [ ] Final API paths, DTO fields, policy decisions and verification results returned to the frontend implementer.
+Backend's implemented handoff reports the shared policy/publisher, stored game
+scores and compatibility totals, transactional refresh/clearing, public GET,
+private migration/backfill, PostgreSQL/HTTP tests and verified QA rollout. Its
+rollout record includes 14 revision-one baselines, 147 player/game totals, eight
+empty leagues, storage/API agreement and unchanged repeated publication. These
+are attributed backend observations, not fresh frontend checks or permanent QA
+test constants.
 
-Batch seven remains an implementation task until these backend changes and the subsequent frontend switch are complete. This document prepares that work without touching the backend checkout.
+The frontend working-tree cutover now consumes the aggregate response, removes local
+scoring, distinguishes publication states and keeps refresh GET-only. Unit and
+synthetic and read-only QA browser checks passed. Frontend deployment and
+production-origin acceptance remain separate release work, recorded in
+[frontend acceptance](league-standings-acceptance.md).
+The [league read contract](league-read-contracts.md) describes the implementation
+boundary. Preserve the legacy result API for compatibility. Never infer frontend
+deployment or cross-origin acceptance from backend tests alone.

@@ -1,9 +1,11 @@
 # Current integration context — December 6, 2026
 
-This is a source and handoff assessment, not a deployment or runtime certification.
-Read alongside [AGENTS.md](../AGENTS.md). No application code, sibling repositories,
-services, configuration, databases or external accounts were changed for this review.
-Existing Junes working-tree edits were left untouched.
+The original source/handoff assessment below is historical, not a deployment or
+runtime certification. Read alongside [AGENTS.md](../AGENTS.md). Subsequent frontend
+updates are explicitly identified, including the published-standings implementation
+and its [acceptance record](league-standings-acceptance.md). The original review did
+not change application code, sibling repositories, services, configuration, databases
+or external accounts. Existing Junes working-tree edits were left untouched.
 
 ## Reviewed revisions and reading order
 
@@ -24,6 +26,17 @@ records supersede the earlier unavailable-origin/schema-4 observations below. Th
 recheck read source and handoffs, not deployed services. See the
 [completion handoff](watch-guide-integration-handoff.md) for current dependencies.
 
+**Published standings recheck, later December 6:** frontend integration starts from
+`4b6351d`; Backend HEAD is `875f2ba`, whose rollout record documents Provider and
+Dispatcher running `99e7e06`. The backend-owned
+[frontend standings handoff](../../Sengoku-Backend/docs/frontend-standings-handoff.md)
+was present as an untracked delivered document in that checkout; its DTO matches
+the committed runtime source. Unrelated Backend working-tree edits remain untouched.
+This supersedes the old unimplemented-scoring assessment below. Frontend cutover
+is implemented in the working tree with unit, synthetic browser and read-only QA
+browser checks. QA used a local frontend; deployment is not claimed. See
+[frontend standings acceptance](league-standings-acceptance.md).
+
 Source presence, accepted integration, and deployment are different claims. Recheck
 HEAD, working-tree state, handoff revisions and deployment evidence before future work.
 An old note saying the primary Backend checkout is at `0b1843d` is historical now.
@@ -39,7 +52,9 @@ Primary references (paths are relative to this frontend checkout's `docs` direct
 - [Backend feeds](../../Sengoku-Backend/docs/event-feeds.md),
   [legacy league authorization](../../Sengoku-Backend/docs/legacy-league-authorization.md),
   [frontend batch-six review](backend-handoff-gap-review.md), and
-  [pending authoritative scoring](batch-seven-backend-scoring-handoff.md).
+  [published standings handoff](../../Sengoku-Backend/docs/frontend-standings-handoff.md),
+  [authoritative scoring specification](../../Sengoku-Backend/docs/league-scoring.md),
+  and the [historical scoring proposal](batch-seven-backend-scoring-handoff.md).
 - [Backend VIP browser contract](../../Sengoku-Backend/docs/vip-admin-integration.md) and
   [Junes VIP handoff](../../Sengoku-Junes/docs/vip-admin-handoff.md).
 - [Junes content eligibility](../../Sengoku-Junes/docs/content-eligibility.md),
@@ -115,17 +130,28 @@ Do not invent an exact delivery ETA. This review documents the mismatch only.
 
 ### League scoring authority
 
-Batch seven remains unimplemented at Backend `190fa9b`. The public read still
-returns result rows with client `topN`; the legacy updater still requests top two,
-keys prior results only by player, and relies on unpopulated score fields. The
-prior-score query still expects result-style columns from `player_leagues`.
+Backend `99e7e06` implements the authoritative publisher and public
+`GET /api/leagues/{leagueId}/standings`. Backend `875f2ba` records the verified QA
+rollout, including 14 initial baselines, public readback, no-op stability and worker
+refresh. Those are backend-owner observations, not frontend acceptance repeated by
+this source review. Database definitions and migrations remain privately owned.
 
-Frontend `LeagueService` and `league-rankings.ts` still sum/deduplicate result rows
-and rank per game. That is transitional behavior, not accepted authoritative
-published scoring. Preserve the [backend-owned handoff](batch-seven-backend-scoring-handoff.md).
-Acceptance requires a published backend implementation/DTO and then a frontend
-switch to returned totals, ranks, counts, policy and deltas. Do not code against
-the proposal as if the endpoint already exists.
+The accepted aggregate DTO is separate from legacy result rows. The frontend
+cutover consumes server totals, ranks, included-result counts, counted tournament
+IDs, per-game changes, policy and publication metadata without recalculation.
+Whole-league compatibility sums never supply a game change/rank. Preserve server
+player order, null unassigned-game IDs, baseline null deltas and cleared unranked
+rows; distinguish awaiting publication, published empty and pending updates with
+last committed data. Refresh is a GET-only reread, not an Admin publication command.
+
+The [league read contract](league-read-contracts.md) records the frontend work and
+acceptance boundary. The working-tree cutover has passed unit and synthetic browser
+checks; read-only QA browser acceptance confirms populated `333404` and published-empty
+`404590` on desktop/mobile, including GET-only refresh and recovery after an injected
+503. It used a local frontend, so no new frontend deployment is certified.
+See [frontend standings acceptance](league-standings-acceptance.md) for actual results.
+Never point local write/fault fixtures at QA or start sibling services to fill an
+acceptance gap without explicit scope.
 
 ### Bracket context and performance
 
@@ -303,6 +329,8 @@ Use supported Node/installed Chrome, and choose the appropriate verification:
 | `npx tsc -p e2e/tsconfig.json`, `npm run build` | Type/build checks, not deployment validation |
 
 Frontend-only scope does not authorize starting or reconfiguring sibling services
-to satisfy test prerequisites. This documentation-only review checked source,
-commit ancestry, handoffs, local Markdown targets and whitespace; no runtime test,
-provider request, database access, deployment or new live acceptance is claimed.
+to satisfy test prerequisites. The original documentation-only review checked
+source, commit ancestry, handoffs, local Markdown targets and whitespace; it did
+not run runtime/provider/database checks or deploy anything. Later frontend
+implementation and live-read checks are explicitly scoped in their linked
+acceptance records; none authorizes sibling mutations or establishes deployment.

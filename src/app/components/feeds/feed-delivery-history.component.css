@@ -1,0 +1,13 @@
+:host{display:block;min-width:0}
+.history{padding:20px;border:1px solid #4d617a;background:#090e20e6;line-height:1.4}
+.heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h2{margin:0;font-size:1.4rem}
+p{margin:8px 0}
+.muted,small,time{color:#b7c5d9;font-size:.875rem}
+ol{list-style:none;padding:0;margin:12px 0 0}
+li{padding:12px 0;border-top:1px solid #334158;overflow-wrap:anywhere}
+.error{color:#ffb5b5}
+.warning{color:#f5d79c}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible{outline:2px solid #8ce4ff;outline-offset:4px}
+@media(max-width:480px){.history{padding:16px}}

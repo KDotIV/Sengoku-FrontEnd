@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { LeagueService } from './league.service';
 import { environment } from '../../environments/environment-api';
+import { LeagueStandingsDto } from './league.models';
 
 describe('League membership HTTP contract', () => {
   let leagues: LeagueService, http: HttpTestingController;
@@ -77,5 +78,46 @@ describe('League membership HTTP contract', () => {
     leagues.queryAvailableLeagues().subscribe({ next: () => fail('Unexpected success'), error: () => failed = true });
     http.expectOne(r => r.url.endsWith('/GetAvailableLeagues')).flush({ response: 'not a collection' });
     expect(failed).toBeTrue();
+  });
+  it('reads public published standings without topN, credentials, CSRF or legacy result reads', () => {
+    const publication: LeagueStandingsDto = { leagueId: 71, revision: 1, calculatedAt: '2026-12-06T21:00:00Z', freshness: 'current',
+      isBaseline: true, policy: { version: 'best-results-v1', resultsPerPlayerPerGame: 3, ranking: 'competition' }, games: [], leagueTotals: [] };
+    leagues.getStandings(71).subscribe(result => {
+      expect(result.revision).toBe(1); expect(result.isBaseline).toBeTrue(); expect(result.games).toEqual([]);
+      expect(result.calculatedAt?.toISOString()).toBe('2026-12-06T21:00:00.000Z');
+    });
+    const req = http.expectOne(url + '/leagues/71/standings');
+    expect(req.request.method).toBe('GET'); expect(req.request.params.keys()).toEqual([]);
+    expect(req.request.withCredentials).toBeFalse(); expect(req.request.headers.has('X-CSRF-TOKEN')).toBeFalse();
+    req.flush(publication);
+    http.expectNone(r => r.url.endsWith('/GetLeaderboardResultsByLeagueId') || r.url.endsWith('/user/Csrf'));
+  });
+  it('surfaces standings HTTP failures without retry, writes or legacy fallback', () => {
+    for (const status of [400, 404, 429, 503]) {
+      let observedStatus = 0;
+      leagues.getStandings(71).subscribe({ next: () => fail('Unexpected successful standings'), error: error => observedStatus = error.status });
+      http.expectOne(url + '/leagues/71/standings').flush(null, { status, statusText: 'Failed read' });
+      expect(observedStatus).toBe(status);
+      http.expectNone(() => true);
+    }
+  });
+  it('surfaces malformed standings instead of substituting empty or legacy results', () => {
+    let failed = false;
+    leagues.getStandings(71).subscribe({ next: () => fail('Unexpected successful standings'), error: () => failed = true });
+    http.expectOne(url + '/leagues/71/standings').flush({ leagueId: 71, games: [] });
+    expect(failed).toBeTrue(); http.expectNone(() => true);
+  });
+  it('cancels an outstanding standings HTTP read when its subscriber leaves', () => {
+    const subscription = leagues.getStandings(71).subscribe();
+    const req = http.expectOne(url + '/leagues/71/standings');
+    subscription.unsubscribe(); expect(req.cancelled).toBeTrue();
+  });
+  it('rejects invalid single-league IDs without issuing an HTTP request', () => {
+    for (const id of [0, -1, 1.5, NaN, Infinity, 2147483648]) {
+      let failed = false;
+      leagues.getStandings(id).subscribe({ next: () => fail('Unexpected success'), error: () => failed = true });
+      expect(failed).toBeTrue();
+    }
+    http.expectNone(() => true);
   });
 });
