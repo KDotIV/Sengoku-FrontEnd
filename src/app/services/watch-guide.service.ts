@@ -1,0 +1,51 @@
+import { HttpBackend, HttpClient, HttpXhrBackend } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { defer, map, Observable } from 'rxjs';
+import { environment } from '../../environments/environment-api';
+import { readChannelGuide } from './watch-guide-contract';
+import { ChannelGuide, GuideChannel } from './watch-guide.models';
+
+function channelsUrl(): string {
+  const origin = environment.junesApiUrl;
+  if (!environment.production && origin === '/junes') return '/junes/api/tv/channels';
+  if (!origin) throw new Error('The public Junes API address has not been configured.');
+  let url: URL;
+  try { url = new URL(origin); } catch { throw new Error('The public Junes API address is invalid.'); }
+  if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) {
+    throw new Error('The public Junes API address must be an HTTPS origin without a path.');
+  }
+  return origin + '/api/tv/channels';
+}
+
+function gameIdValid(id: number): boolean {
+  return Number.isSafeInteger(id) && id > 0 && id <= 2147483647;
+}
+
+/** Anonymous, read-only Junes endpoints shared by the viewer and the VIP game picker. */
+@Injectable({ providedIn: 'root' })
+export class WatchGuideService {
+  private readonly http = inject(HttpClient);
+  // XHR has no credentials: 'omit' option. The development proxy strips same-origin cookies.
+  private readonly options = {
+    withCredentials: false, credentials: inject(HttpBackend) instanceof HttpXhrBackend ? undefined : 'omit' as const,
+    timeout: 10_000
+  };
+
+  channels(): Observable<GuideChannel[]> {
+    return defer(() => this.http.get<unknown>(channelsUrl(), this.options)).pipe(map(value => {
+      if (!Array.isArray(value) || !value.every(channel => channel && gameIdValid(channel.gameId) &&
+          typeof channel.name === 'string' && channel.name.trim().length > 0) ||
+          new Set(value.map(channel => channel.gameId)).size !== value.length) {
+        throw new Error('The Junes game catalogue could not be read. Try loading it again.');
+      }
+      return value as GuideChannel[];
+    }));
+  }
+
+  guide(gameId: number): Observable<ChannelGuide> {
+    return defer(() => {
+      if (!gameIdValid(gameId)) throw new Error('Choose a valid Junes channel.');
+      return this.http.get<unknown>(channelsUrl() + '/' + gameId + '/guide', this.options);
+    }).pipe(map(value => readChannelGuide(value, gameId)));
+  }
+}

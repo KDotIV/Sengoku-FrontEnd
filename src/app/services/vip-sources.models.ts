@@ -18,7 +18,7 @@ export interface VipSource {
   /** Zero creates; subsequent edits use the last returned version. */
   version: number;
 }
-export interface VipChannel { gameId: number; name: string; }
+export type { GuideChannel as VipChannel } from './watch-guide.models';
 
 export const validVipKey = (value: unknown): value is string =>
   typeof value === 'string' && value.length >= 1 && value.length <= 80 && !/[^a-z0-9-]/.test(value);

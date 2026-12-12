@@ -73,12 +73,14 @@ checks permit the two agreed BattleLedger HTTPS origins without credentials and
 deny CORS permission to an unapproved origin. No localhost origin was added.
 The Worker address is not a substitute, and QA is not an asserted production target.
 
-Set `junesApiUrl` in `src/environments/environment-api.ts` and/or
-`environment-api.prod.ts` to the approved HTTPS **origin only**, without a path or
-trailing slash. Both remain empty; this documentation task did not configure them.
-Angular environment values
-are build-time configuration; rebuild/redeploy after changing them. No secret belongs
-in this property. Provider `apiUrl` and the current local proxy remain unchanged.
+December 12 update. The VIP editor and connected Watch Guide now share
+`WatchGuideService.channels()`. The production build sets `junesApiUrl` to the
+public QA HTTPS origin above. Development uses `/junes` through the GET-only
+[dev proxy](../proxy.development.cjs) which discards local headers and response
+cookies. Provider still uses its existing local proxy. Rebuild after changing
+the origin. The synthetic browser suite exercises game selection, preserving a
+saved ID on catalogue failure, conflict recovery and disable. Authenticated
+deployed browser acceptance is still open.
 
 With no origin, failed CORS/network access, or invalid catalogue response, the editor
 shows game options unavailable and offers an explicit reload. It preserves existing

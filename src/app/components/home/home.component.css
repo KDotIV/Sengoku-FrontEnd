@@ -20,9 +20,7 @@ input { width: 100%; min-width: 0; padding: 12px; background: var(--black-bg); c
 .watch-preview > div { flex: 1; min-width: 0; }
 .watch-preview .feature-number { color: #f6d87c; }
 .watch-preview h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 12px 0; color: #f1ebd8; font-size: 1.75rem; }
-.preview-badge { padding: 4px 7px; border: 1px solid #f6d87c; color: #f6d87c; font: 700 11px/1.2 Consolas, monospace; text-transform: uppercase; }
 .watch-preview p { max-width: 700px; color: #d0daee; margin: 8px 0; }
-.watch-preview .preview-note { font-size: .85rem; }
 .watch-preview-link { flex-shrink: 0; display: inline-flex; align-items: center; gap: 12px; min-height: 44px; padding: 12px 16px; border: 1px solid #ffefb5; background: #f6d87c; color: #112044; font-weight: 700; text-decoration: none; }
 .watch-preview-link:hover { background: #ffefb5; }
 .watch-preview-link:focus-visible { outline: 3px solid #fff4ca; outline-offset: 4px; }

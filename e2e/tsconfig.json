@@ -25,6 +25,7 @@
     "../playwright.vip.config.ts",
     "watch-guide/**/*.ts",
     "../playwright.watch-guide.config.ts",
+    "../playwright.watch-guide-qa.config.ts",
     "standings/**/*.ts",
     "../playwright.standings.config.ts",
     "../playwright.standings-qa.config.ts"

@@ -22,5 +22,6 @@ describe('Feature landing page', () => {
     expect(fixture.nativeElement.querySelectorAll('.feature-grid > article').length).toBe(3);
     const links = [...fixture.nativeElement.querySelectorAll('.feature-link')] as HTMLAnchorElement[];
     expect(links.map(link => link.getAttribute('href'))).toEqual(['/tournament-finder', '/leaderboards', '/bracket-runner']);
+    expect(fixture.nativeElement.querySelector('.watch-preview-link').getAttribute('href')).toBe('/watch-guide');
   });
 });

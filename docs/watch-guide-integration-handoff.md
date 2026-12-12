@@ -1,5 +1,104 @@
 # Watch Guide integration — Junes, Backend and Frontend handoff
 
+## Connected frontend and QA handback — December 12, 2026
+
+This section supersedes the December 6 proposals below for the current release.
+Frontend started from `0b68e1f`. Backend advanced from `e2036ba` to `8f20f83`. Junes advanced to
+`f8ef462` during implementation. The [Junes rollout record](../../Sengoku-Junes/docs/worker-azure-deployment.md)
+identifies QA API `45712b0`, Worker `ae75286`, schema 6 and disabled discovery.
+The [MVP priorities](mvp-priorities.md) separate implementation from release acceptance.
+
+### Viewer behavior
+
+- Home and main navigation open `/watch-guide`. The isolated `/watch-guide/preview`
+  remains available by direct URL. No preview schedules, IDs or video metadata
+  enter the connected experience.
+- Use the [Junes replay contract](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md).
+  The anonymous game catalogue is shared with the VIP editor. All enabled
+  channels stay visible in returned order. Numbers indicate display position.
+  GET `/api/tv/channels/{gameId}/guide` supplies the per-channel state. There
+  is no extra live query. The lineup shows current and upcoming programming.
+  Schedule opens the full upcoming list in local time without tuning away.
+  Reservations have no playable source. Failed reads remove playable media.
+- Initial selection prefers an eligible live channel, then a replay, then an
+  available channel. Multiple streams have no server ranking. The initial
+  selection uses a deterministic provider and session ordering. A viewer can
+  change streams. A manual channel choice survives background refreshes.
+- Poll the visible page every 30 seconds, with a hard deadline of 60 seconds
+  or the next transition measured conservatively from request start. Refresh
+  immediately at transitions, reconnect, visibility restoration and player end.
+  Stop playback in hidden tabs. Respect equal-version withdrawals. A disabled
+  channel triggers a catalogue refresh. Read failures back off from 5 to 60 seconds.
+- Playback is manual. The selected player receives the Twitch login or
+  YouTube video key for live sessions and the recording ID for a replay.
+  Start at the returned offset, including zero. Normal reads preserve a paused
+  or independently positioned player. Rejoin schedule requests a fresh offset.
+  Watch Guide uses the official [Twitch player](https://dev.twitch.tv/docs/embed/video-and-clips/)
+  and the [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference)
+  with [privacy-enhanced embeds](https://support.google.com/youtube/answer/171780).
+  Below the actual player minima of 400×300 for Twitch or 200×200 for YouTube,
+  offer a direct provider link. No video goes through the development proxy.
+
+### Local verification
+
+The production build uses the public QA HTTPS origin for Junes. Development
+uses [proxy.development.cjs](../proxy.development.cjs), retaining the existing
+local Provider settings. Only the public channels and numeric guide paths can
+reach Junes, via GET. The proxy replaces local headers and strips response cookies.
+The regular development server still expects a local Provider for account checks.
+
+| Command | Scope and observations |
+| --- | --- |
+| `npm run test:unit` | 310 passed, including contract validation, refresh timing, withdrawals, live takeover, replay recovery, provider errors and sizing |
+| `npm run test:e2e:watch-guide` | 11 Chrome tests passed using intercepted data and SDKs, including native fullscreen, keyboard navigation, mobile layout, a future replay and automatic end of slot |
+| `npm run test:e2e:vip` | Six synthetic tests passed, including assigning a game, conflict recovery, catalogue failure, permission denials and disable |
+| `npx tsc -p e2e/tsconfig.json` and `npm run build` | Passed. Component styles include warnings above 2 kB. The enforced 4 kB maximum is unchanged |
+| `npm run test:e2e:watch-guide-qa` | Reads current public QA channels and guides through the local HTTPS dev server. Simulates an anonymous Provider session and blocks external media in the roster test. Playback test runs only with an explicit game ID |
+
+### QA playback evidence for Junes
+
+On December 12, the local frontend at `https://localhost:4284` rendered the
+eight QA games in Chrome and Edge with 1440px and 390px viewports. Seven were
+empty at version 0. UMvC3 (game 18) returned the version 1 replay
+**TNS UMvC3 Season 8 Championship - Top 16**. Its single approved window was
+19:00:00–20:44:56 UTC. Do not reuse this schedule or hardcode its video ID.
+
+The official YouTube frame loaded the selected video. In the final Chrome
+check the server returned 825 seconds at 19:13:45 UTC. The embed fit a 390px
+viewport and the selected view entered and exited native fullscreen. Rejoin
+schedule refreshed the frame and direct link to 827 seconds at 19:13:47 UTC.
+**Playback failed with YouTube error 5** in headless Chrome and Edge. The app
+offered Retry player and Open on YouTube. A separate unmodified YouTube iframe
+without Angular also stayed at zero with no playable data during the check.
+The cause remains unresolved. Requested offsets do not prove observed playback.
+
+### Release checks still open
+
+1. During an approved current airing, set `WATCH_GUIDE_REPLAY_GAME` to its
+   numeric ID for the QA command. Optionally set `WATCH_GUIDE_BROWSER=msedge`.
+   Use an isolated test session. This opt-in test contacts YouTube and requires
+   playback progress. Verify in a regular browser on both deployed origins,
+   `https://battleledger.io` and `https://wonderful-rock-033284310.4.azurestaticapps.net`.
+   Record revision, time, game, provider, actual play position, rejoin, mobile
+   fallback, fullscreen and end-of-slot result. Local proxy checks cannot prove
+   deployed CORS or playback. Keep the end-of-slot check open for a real airing.
+2. Junes should confirm an upstream check for each video's
+   [Made for Kids designation](https://developers.google.com/youtube/data/guides/made_for_kids_status)
+   and required handling before rollout. The public guide carries no such field.
+   Confirm eligibility upstream or publish an additive contract if the viewer
+   must handle different playback policies. Keep API secrets out of the browser.
+3. Junes owns source activation and monitoring. Strive #235 was staged only
+   for December 14, 7:30–11:59 PM Eastern. Follow the
+   [pilot runbook](../../Sengoku-Junes/docs/tournament-pilot.md) with separate
+   owner approval. Verify fresh game and streamed-set evidence, matching public
+   live and guide reads, actual Twitch playback and the transition back to the
+   current program. A curated podcast needs its own approved dated program.
+   This frontend change did not enable polling, deploy hosts or write QA data.
+
+---
+
+## Historical integration assessment — December 6
+
 December 6, 2026. Frontend-owned record of the approved direction, contracts and remaining
 work. It changes no configuration, sibling source, deployment, database or polling policy.
 

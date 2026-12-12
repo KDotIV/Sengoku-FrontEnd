@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
   selector: 'app-watch-guide-masthead',
   template: `<header class="masthead">
     <div class="title-lockup"><span class="brand-stamp" aria-label="BattleLedger TV">BL<span>TV</span></span><div><p>BATTLELEDGER PRESENTS</p><h1 id="watch-title" aria-label="Watch Guide">WATCH<span>GUIDE</span></h1></div></div>
-    <div class="edition"><span>THE FIGHTING GAME NETWORK</span><strong>YOUR GAME.<br>YOUR CHANNEL.</strong><span>VOL. 01 / THE EVENING EDITION</span></div>
+    <div class="edition"><span>THE FIGHTING GAME NETWORK</span><strong>YOUR GAME.<br>YOUR CHANNEL.</strong><span>VOL. 01 / THE ARCADE EDITION</span></div>
   </header>
   <div class="strap"><span>FIND YOUR GAME. STAY FOR THE SET.</span><span aria-hidden="true">↓ ↘ → + P <b>◆</b> SELECT YOUR CHANNEL</span></div>`,
   styleUrl: './watch-guide-masthead.component.css'

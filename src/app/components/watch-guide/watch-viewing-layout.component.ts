@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, computed, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, computed, DestroyRef, ElementRef, inject, Input, signal, ViewChild } from '@angular/core';
 
 @Component({
   selector: 'app-watch-viewing-layout',
@@ -7,7 +7,7 @@ import { AfterViewInit, Component, computed, DestroyRef, ElementRef, inject, sig
 })
 export class WatchViewingLayoutComponent implements AfterViewInit {
   @ViewChild('deck') private deck!: ElementRef<HTMLElement>;
-  readonly minStream = 200;
+  @Input() minStream = 200;
   private readonly minGuide = 220;
   private readonly dividerHeight = 44;
   private readonly available = signal(856);

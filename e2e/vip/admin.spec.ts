@@ -6,22 +6,30 @@ interface Source {
   windows: Array<{ dayOfWeek: number; startsAt: string; durationMinutes: number; gameId?: number | null }>;
 }
 const base = '/api/admin/vip-sources';
+const channel = { gameId: 33945, name: 'Synthetic Strive' };
 const source: Source = { key: 'synthetic-weekly', name: 'Synthetic weekly', kind: 'twitch',
   externalId: 'syntheticlocal', timeZone: 'America/New_York', enabled: true, version: 3,
   windows: [{ dayOfWeek: 0, startsAt: '19:00', durationMinutes: 60, gameId: null }] };
 
 async function setup(page: Page, role: 'admin' | 'member' | 'anonymous' = 'admin') {
-  const data = { sources: [structuredClone(source)], puts: [] as Source[], reads: 0,
+  const data = { sources: [structuredClone(source)], puts: [] as Source[], reads: 0, catalogueReads: 0, catalogueDown: false,
     conflict: false, loseResponse: false, deny: false, unexpected: [] as string[] };
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
     if (url.hostname !== '127.0.0.1') return route.abort();
-    if (!path.startsWith('/api/')) return route.continue();
+    if (path === '/junes/api/tv/channels') {
+      expect(req.method()).toBe('GET');
+      expect(req.headers()['x-csrf-token']).toBeUndefined();
+      expect(req.headers()['x-junes-admin-key']).toBeUndefined();
+      expect(req.headers()['authorization']).toBeUndefined();
+      data.catalogueReads++;
+      return data.catalogueDown ? route.fulfill({ status: 503, json: {} }) : route.fulfill({ json: [channel] });
+    }
+    if (!path.startsWith('/api/') && !path.startsWith('/junes/')) return route.continue();
     if (path === '/api/user/Session') return role === 'anonymous'
       ? route.fulfill({ status: 401, json: {} })
       : route.fulfill({ json: { userId: 1, playerId: 2, userName: 'Synthetic account', isAdmin: role === 'admin' } });
     if (path === '/api/user/Csrf') return route.fulfill({ json: { requestToken: 'synthetic-vip-token' } });
-    if (path === '/api/tv/channels') return route.fulfill({ json: [] });
     if (path === base && req.method() === 'GET') {
       data.reads++; return route.fulfill({ json: data.sources });
     }
@@ -64,11 +72,15 @@ test('creates explicit disabled sources, reviews conflicts and disables with a c
   await page.getByRole('combobox', { name: 'Day', exact: true }).selectOption({ label: 'Sunday' });
   await page.getByLabel('Starts at', { exact: true }).fill('19:00');
   await page.getByLabel('Duration (minutes)', { exact: true }).fill('60');
+  const game = page.getByRole('combobox', { name: 'Game', exact: true });
+  await game.selectOption({ label: channel.name });
   await page.getByRole('button', { name: 'Create source', exact: true }).click();
   const save = page.getByRole('button', { name: 'Save changes', exact: true });
   await expect(save).toBeEnabled();
   expect(data.puts[0]).toMatchObject({ key: 'synthetic-created', enabled: false, version: 0,
-    windows: [{ dayOfWeek: 0, startsAt: '19:00', durationMinutes: 60, gameId: null }] });
+    windows: [{ dayOfWeek: 0, startsAt: '19:00', durationMinutes: 60, gameId: channel.gameId }] });
+  await expect(game.locator('option:checked')).toHaveText(channel.name);
+  expect(data.catalogueReads).toBe(1);
   await expect(page.getByLabel('Source key', { exact: true })).toHaveAttribute('readonly', '');
 
   await page.getByLabel('Name', { exact: true }).fill('Retained draft name');
@@ -82,7 +94,7 @@ test('creates explicit disabled sources, reviews conflicts and disables with a c
   await review.getByRole('button', { name: 'Keep draft after review' }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Retained draft name');
   await save.click(); await expect(save).toBeEnabled();
-  expect(data.puts[2]).toMatchObject({ version: 2, name: 'Retained draft name', enabled: true });
+  expect(data.puts[2]).toMatchObject({ version: 2, name: 'Retained draft name', enabled: true, windows: data.puts[0].windows });
 
   await page.getByRole('button', { name: 'Disable source', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm disable', exact: true }).click();
@@ -94,6 +106,23 @@ test('creates explicit disabled sources, reviews conflicts and disables with a c
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/vip/admin-mobile.png', fullPage: true });
+  expect(data.unexpected).toEqual([]);
+});
+
+test('retains the saved game through catalogue failure and recovery without writing the source', async ({ page }) => {
+  const data = await setup(page);
+  data.sources[0].windows[0].gameId = channel.gameId;
+  data.catalogueDown = true;
+  await page.goto('/admin/vip-sources');
+  await page.getByRole('button', { name: /Synthetic weekly/ }).click();
+  await expect(page.getByText('Game options are unavailable.', { exact: false })).toBeVisible();
+  const selected = page.getByRole('combobox', { name: 'Game', exact: true }).locator('option:checked');
+  await expect(selected).toContainText('Game ' + channel.gameId);
+  data.catalogueDown = false;
+  await page.getByRole('button', { name: 'Reload game options' }).click();
+  await expect(selected).toHaveText(channel.name);
+  expect(data.catalogueReads).toBe(2);
+  expect(data.puts).toEqual([]);
   expect(data.unexpected).toEqual([]);
 });
 
@@ -123,6 +152,7 @@ for (const role of ['anonymous', 'member'] as const) {
     await expect(page.getByRole('button', { name: 'Create source', exact: true })).toHaveCount(0);
     if (role === 'anonymous') await expect(page.getByRole('link', { name: 'Sign in', exact: true }).last()).toBeVisible();
     else await expect(page.getByRole('alert')).toContainText('Administrator');
+    expect(data.catalogueReads).toBe(0);
     expect(data.reads).toBe(0); expect(data.puts).toHaveLength(0); expect(data.unexpected).toEqual([]);
   });
 }

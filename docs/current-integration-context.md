@@ -1,5 +1,10 @@
 # Current integration context — December 6, 2026
 
+**December 12 update.** The [current MVP priorities](mvp-priorities.md) and
+[connected Watch Guide handoff](watch-guide-integration-handoff.md) supersede
+the historical preview, deferred replay, empty Junes configuration and feed
+authorization observations below. Recheck deployments before live acceptance.
+
 The original source/handoff assessment below is historical, not a deployment or
 runtime certification. Read alongside [AGENTS.md](../AGENTS.md). Subsequent frontend
 updates are explicitly identified, including the published-standings implementation

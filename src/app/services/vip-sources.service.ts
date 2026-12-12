@@ -1,14 +1,13 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { defer, map, Observable } from 'rxjs';
-import { environment } from '../../environments/environment-api';
 import { UserService } from './user.service';
 import { VipChannel, VipSource, validVipSource } from './vip-sources.models';
+import { WatchGuideService } from './watch-guide.service';
 
 @Injectable({ providedIn: 'root' })
 export class VipSourcesService {
   private readonly path = '/admin/vip-sources';
-  constructor(private readonly users: UserService, private readonly http: HttpClient) {}
+  constructor(private readonly users: UserService, private readonly guide: WatchGuideService) {}
 
   list(): Observable<VipSource[]> {
     return this.users.authenticatedGet<unknown>(this.path).pipe(map(value => {
@@ -42,24 +41,6 @@ export class VipSourcesService {
   }
 
   channels(): Observable<VipChannel[]> {
-    return defer(() => {
-      const origin = environment.junesApiUrl;
-      if (!origin) throw new Error('The public Junes API address has not been configured.');
-      let url: URL;
-      try { url = new URL(origin); } catch { throw new Error('The public Junes API address is invalid.'); }
-      if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) {
-        throw new Error('The public Junes API address must be an HTTPS origin without a path.');
-      }
-      // Public catalogue: no Provider session cookie, CSRF or service credentials.
-      return this.http.get<unknown>(origin + '/api/tv/channels', { withCredentials: false }).pipe(map(value => {
-        if (!Array.isArray(value) || !value.every(channel => channel && typeof channel === 'object' &&
-            Number.isSafeInteger(channel.gameId) && channel.gameId > 0 && channel.gameId <= 2147483647 &&
-            typeof channel.name === 'string' && channel.name.trim().length > 0) ||
-            new Set(value.map(channel => channel.gameId)).size !== value.length) {
-          throw new Error('The Junes game catalogue could not be read. Try loading it again.');
-        }
-        return value as VipChannel[];
-      }));
-    });
+    return this.guide.channels();
   }
 }

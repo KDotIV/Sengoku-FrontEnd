@@ -8,11 +8,9 @@ backend integration.
 
 ## View the draft
 
-With the usual frontend development server running, open `/watch-guide/preview`,
-use **Watch Guide Preview** in the main navigation, or select its home-page feature
-below the existing three feature columns. The owner approved these preview entry
-points. The page still identifies its fictional programs and times at the top;
-navigation visibility does not make it a live Junes guide.
+Open `/watch-guide/preview` directly to review this fictional design. As of December 12,
+Home and the main navigation open the [connected guide](watch-guide-integration-handoff.md)
+at `/watch-guide`. Fixtures never supply missing real programming.
 
 The selected stream preview sits above the persistent game-channel lineup. Tekken,
 Street Fighter, City of the Wolves, Smash Ultimate and other sample channels each

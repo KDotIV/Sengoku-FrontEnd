@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// Fictional design preview only; no backend is started or contacted.
+// Preview and connected guide with intercepted catalogue, guide and player requests.
 export default defineConfig({
   testDir: './e2e/watch-guide', outputDir: 'test-results/watch-guide', timeout: 40_000,
   expect: { timeout: 10_000 }, workers: 1, retries: 0, reporter: 'list',

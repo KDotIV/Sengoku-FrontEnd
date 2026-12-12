@@ -2,7 +2,11 @@
   <div class="preview-note"><span>DESIGN PREVIEW <b>01</b></span><span>Fictional programs & times · No live broadcasts</span></div>
   <app-watch-guide-masthead />
   <app-watch-viewing-layout>
-    <app-watch-stream-view streamPane [selection]="selection" [artwork]="artwork" (details)="openDetails()" />
+    <app-watch-stream-view streamPane [preview]="true" [number]="selection.channel.number" [channel]="selection.channel.name"
+      [title]="selection.program.title" [artwork]="artwork" (details)="openDetails()"
+      [standby]="{label: 'BROADCAST STANDBY', description: 'No broadcast is connected. This is a fictional program preview.'}">
+      <span controls><b>{{ selection.program.kind }}</b> · Sample program</span>
+    </app-watch-stream-view>
     <app-watch-guide-grid guidePane [channels]="channels" [selectedId]="selection.program.id" (choose)="select($event)" />
   </app-watch-viewing-layout>
   <footer class="guide-footer"><strong>GOOD GAMES.<br>GREAT TELEVISION.</strong><p>One home for every game's tournaments, podcasts and community.<br><span>Sample lineup for design review. Channel numbers and schedules are illustrative.</span></p><a routerLink="/">BACK TO BATTLELEDGER <span aria-hidden="true">↗</span></a></footer>

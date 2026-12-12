@@ -1,6 +1,5 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, HostListener, inject, input, output, signal, ViewChild } from '@angular/core';
-import { GuideSelection } from './watch-guide-grid.component';
 
 @Component({
   selector: 'app-watch-stream-view',
@@ -8,8 +7,13 @@ import { GuideSelection } from './watch-guide-grid.component';
   styleUrl: './watch-stream-view.component.css'
 })
 export class WatchStreamViewComponent {
-  readonly selection = input.required<GuideSelection>();
+  readonly number = input.required<string>();
+  readonly channel = input.required<string>();
+  readonly title = input.required<string>();
+  readonly standby = input<{label: string; description: string} | null>(null);
   readonly artwork = input<string | undefined>();
+  readonly preview = input(false);
+  readonly failedArt = signal('');
   readonly details = output<void>();
   readonly fullscreen = signal(false);
   readonly fullscreenPending = signal(false);

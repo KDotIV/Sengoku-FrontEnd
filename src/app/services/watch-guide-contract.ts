@@ -1,0 +1,106 @@
+import { parseUtcDate } from '../shared/utc-date';
+import { ChannelGuide, GuideProvider, isPlaybackId, LiveStream, ReplaySlot, ReservedSlot } from './watch-guide.models';
+
+function invalid(): never {
+  throw new Error('The channel guide response was invalid.');
+}
+
+function instant(value: unknown): number {
+  if (typeof value !== 'string' || !/(Z|\+00:00)$/.test(value) || /^000[01]-/.test(value)) return invalid();
+  const date = parseUtcDate(value);
+  // Reject impossible dates that JS would otherwise normalize into the following month.
+  if (!date || date.toISOString().slice(0, 19) !== value.slice(0, 19)) return invalid();
+  return date.getTime();
+}
+
+function broadcaster(provider: GuideProvider, id: string): boolean {
+  return typeof id === 'string' && (provider === 'twitch' ? /^[1-9]\d{0,18}$/.test(id) : /^UC[A-Za-z0-9_-]{22}$/.test(id));
+}
+
+function validateLive(stream: LiveStream, now: number): number {
+  if (!stream || !isPlaybackId(stream.provider, stream.key, 'live') ||
+      typeof stream.sessionId !== 'string' || !stream.sessionId.trim() ||
+      (stream.provider === 'youtube' && stream.sessionId !== stream.key) ||
+      (stream.broadcasterId !== null && !broadcaster(stream.provider, stream.broadcasterId)) ||
+      (stream.title !== null && typeof stream.title !== 'string') ||
+      typeof stream.evidence !== 'string' || !stream.evidence.trim()) return invalid();
+  const expiry = instant(stream.expiresAt);
+  if (instant(stream.verifiedAt) > now || expiry <= now) return invalid();
+  return expiry;
+}
+
+function validateRecording(slot: ReplaySlot, gameId: number, published: number, now: number): void {
+  const video = slot.video;
+  if (!video || video.gameId !== gameId || !Number.isSafeInteger(video.tournamentId) || video.tournamentId < 1 ||
+      !isPlaybackId(video.provider, video.videoId, 'replay') || !broadcaster(video.provider, video.broadcasterId) ||
+      video.available !== true || !Number.isSafeInteger(video.durationSeconds) || video.durationSeconds < 1 ||
+      typeof video.title !== 'string' || !video.title.trim() || video.title.length > 160) return invalid();
+  const start = instant(slot.startsAt), end = instant(slot.endsAt);
+  const verified = instant(video.verifiedAt), expiry = instant(video.validUntil);
+  if (end - start !== video.durationSeconds * 1000 || verified > Math.min(start, published) ||
+      expiry <= now || expiry < end || expiry - verified > 86_400_000) return invalid();
+}
+
+function validateIntervals(entries: ReservedSlot[], start: number, end: number): void {
+  let cursor = start;
+  for (const entry of entries) {
+    if (!entry) return invalid();
+    const from = instant(entry.startsAt), to = instant(entry.endsAt);
+    if (from < cursor || to <= from || to > end) return invalid();
+    cursor = to;
+  }
+}
+
+function validatePlan(guide: ChannelGuide, now: number): void {
+  const { startsAt, endsAt, publishedAt, slots, reservations } = guide;
+  if (startsAt === null && endsAt === null && publishedAt === null) {
+    // A pruned schedule retains its version. Eligible streams may still be present.
+    if (slots.length || reservations.length) return invalid();
+    return;
+  }
+  const start = instant(startsAt), end = instant(endsAt), published = instant(publishedAt);
+  if (!guide.version || published > now || end <= now || end <= start || end - start > 7 * 86_400_000) return invalid();
+  validateIntervals(reservations, start, end);
+  validateIntervals(slots, start, end);
+  let block = 0;
+  for (const slot of slots) {
+    validateRecording(slot, guide.gameId, published, now);
+    while (block < reservations.length && Date.parse(reservations[block].endsAt) <= Date.parse(slot.startsAt)) block++;
+    if (block < reservations.length && Date.parse(reservations[block].startsAt) < Date.parse(slot.endsAt)) return invalid();
+  }
+}
+
+/** Validate Junes' selection against its own clock and plan. Never infer a fallback on a bad read. */
+export function readChannelGuide(value: unknown, requestedGameId: number): ChannelGuide {
+  const guide = value as ChannelGuide | null;
+  if (!guide || guide.gameId !== requestedGameId || !Number.isSafeInteger(guide.version) ||
+      guide.version < 0 || guide.version > 2147483647 ||
+      ![guide.slots, guide.reservations, guide.live].every(list => Array.isArray(list) && list.length <= 100)) return invalid();
+  const now = instant(guide.serverTime);
+  const transition = guide.nextTransitionAt === null ? null : instant(guide.nextTransitionAt);
+  if (transition !== null && transition <= now) return invalid();
+  validatePlan(guide, now);
+
+  const { kind, live, replay, offsetSeconds } = guide;
+  if (kind !== 'replay' && (replay !== null || offsetSeconds !== null)) return invalid();
+  if (kind === 'live') {
+    if (!live.length || transition !== Math.min(...live.map(stream => validateLive(stream, now))) ||
+        new Set(live.map(stream => stream.provider + ':' + stream.sessionId)).size !== live.length) return invalid();
+    return guide;
+  }
+  if (live.length) return invalid();
+  const current = (item: ReservedSlot) => Date.parse(item.startsAt) <= now && now < Date.parse(item.endsAt);
+  const reservation = guide.reservations.find(current);
+  const slot = guide.slots.find(current);
+  if (kind === 'replay') {
+    if (!slot || !replay || !replay.video || typeof replay.video !== 'object' ||
+        replay.startsAt !== slot.startsAt || replay.endsAt !== slot.endsAt ||
+        transition !== Date.parse(slot.endsAt) || offsetSeconds !== Math.floor((now - Date.parse(slot.startsAt)) / 1000) ||
+        Object.entries(slot.video).some(([key, field]) => Reflect.get(replay.video, key) !== field)) return invalid();
+  } else if (kind === 'reserved') {
+    if (!reservation || transition !== Date.parse(reservation.endsAt)) return invalid();
+  } else if (kind !== 'empty' || slot || reservation || (guide.startsAt === null) !== (transition === null)) {
+    return invalid();
+  }
+  return guide;
+}

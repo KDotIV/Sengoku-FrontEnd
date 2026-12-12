@@ -80,7 +80,7 @@
             },
             "development": {
               "buildTarget": "sengoku-frontend-web:build:development",
-              "proxyConfig": "proxy.local.json"
+              "proxyConfig": "proxy.development.cjs"
             }
           },
           "defaultConfiguration": "development"

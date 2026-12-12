@@ -1,0 +1,35 @@
+<section class="lineup" aria-labelledby="lineup-title">
+  <div class="bar">
+    <h2 id="lineup-title">CHANNEL LINEUP</h2>
+    <span class="count">{{ channels().length }} {{ channels().length === 1 ? 'GAME' : 'GAMES' }}</span>
+    <div role="group" aria-label="Highlight programs">
+      @for (category of highlights; track category) {
+        <button type="button" [attr.aria-pressed]="highlight === category" (click)="highlight = category">{{ category }}</button>
+      }
+    </div>
+  </div>
+  <div class="scrollbox" tabindex="0" aria-label="Game channels and schedules" (keydown)="navigate($event)">
+    <div class="head" aria-hidden="true"><span>CHANNEL</span><span>NOW</span><span>COMING UP · LOCAL TIME</span></div>
+    @for (item of channels(); track item.id) {
+      <div class="row" [class.quiet]="highlight !== 'All' && highlight.toLowerCase() !== item.kind">
+        <button type="button" class="channel-name" tabindex="-1" [attr.aria-pressed]="selectedId() === item.id"
+          (click)="choose.emit(item.id)"><b>{{ item.number }}</b>{{ item.name }}</button>
+        <button type="button" class="program" [attr.data-game]="item.id" [attr.data-row]="$index"
+          [attr.aria-label]="item.name + ', ' + item.label + ', ' + item.title"
+          [attr.aria-pressed]="selectedId() === item.id" (click)="choose.emit(item.id)">
+          <small [class.live]="item.kind === 'live'">{{ item.label }}</small>
+          <strong>{{ item.title }}</strong>
+        </button>
+        <button type="button" class="next" [attr.data-row]="$index" [disabled]="!item.available"
+          [attr.aria-label]="'Schedule for ' + item.name" (click)="schedule.emit(item.id)">
+          @if (item.upcoming[0]; as next) {
+            <span><small>{{ next.label }} · {{ next.when }}</small><strong>{{ next.title }}</strong></span>
+          } @else {
+            <span>{{ item.available ? 'No upcoming slots' : '—' }}</span>
+          }
+          @if (item.available) { <b aria-hidden="true">↗</b> }
+        </button>
+      </div>
+    }
+  </div>
+</section>

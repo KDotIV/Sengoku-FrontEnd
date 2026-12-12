@@ -1,0 +1,81 @@
+<section class="watch-guide" aria-labelledby="watch-title">
+  <app-watch-guide-masthead />
+  @if (state.rosterStatus() === 'unavailable') {
+    <div class="notice" role="status">
+      {{ channels().length ? 'Couldn’t refresh the channel list.' : 'The channel list is unavailable. We’ll keep trying.' }}
+      <button type="button" (click)="state.retry()">Retry channels</button>
+    </div>
+  }
+  @if (channels().length) {
+    <app-watch-viewing-layout [minStream]="310">
+      <app-watch-stream-view streamPane [number]="selected()?.number ?? '–'" [channel]="selected()?.name ?? 'Watch Guide'"
+        [title]="selected()?.title ?? 'Checking channels…'" [artwork]="artwork()" [standby]="selected()?.standby ?? null">
+        @if (state.media(); as media) {
+          <app-watch-guide-player player [media]="media" (ended)="state.ended()" />
+        } @else if (!selected()) {
+          <p player class="tuning" role="status">Checking channels…</p>
+        }
+        @if (selected(); as item) {
+          <div controls class="now-controls">
+            <strong [class.live]="item.kind === 'live'">{{ item.label }}</strong>
+            @if (item.live.length > 1) {
+              <select #choice aria-label="Choose live broadcast" (change)="state.selectLive(item.live[choice.selectedIndex])">
+                @for (stream of item.live; track stream.provider + stream.sessionId) {
+                  <option [value]="$index" [selected]="stream === item.stream">
+                    {{ providerName(stream.provider) }} · {{ liveName(stream) }} ({{ stream.key }})
+                  </option>
+                }
+              </select>
+            } @else if (item.when) { <span class="time">{{ item.when }}</span> }
+            @if (item.kind === 'unavailable') {
+              <button type="button" (click)="state.retry(item.id)">Retry guide</button>
+            } @else if (item.kind === 'replay') {
+              <button type="button" (click)="state.rejoin()">Rejoin schedule</button>
+            }
+            @if (item.available) {
+              <button type="button" (click)="showSchedule(item.id)">Schedule <span aria-hidden="true">↗</span></button>
+            }
+          </div>
+        }
+      </app-watch-stream-view>
+      <app-channel-lineup guidePane [channels]="channels()" [selectedId]="selected()?.id"
+        (choose)="state.select($event)" (schedule)="showSchedule($event)" />
+    </app-watch-viewing-layout>
+  } @else if (state.rosterStatus() !== 'unavailable') {
+    <div class="notice" role="status">
+      @if (state.rosterStatus() === 'loading') { Loading channels… }
+      @else { No game channels are available yet. <button type="button" (click)="state.retry()">Refresh channels</button> }
+    </div>
+  }
+  <footer class="guide-footer">
+    <strong>GOOD GAMES.<br>GREAT TELEVISION.</strong>
+    <p>All times are local to you. Live coverage can interrupt a scheduled replay.</p>
+    <a routerLink="/">BACK TO BATTLELEDGER <span aria-hidden="true">↗</span></a>
+  </footer>
+</section>
+<dialog #schedule class="program-dialog" aria-labelledby="schedule-title">
+  <div class="dialog-top">
+    <span>CHANNEL SCHEDULE</span>
+    <button type="button" (click)="schedule.close()" aria-label="Close schedule" autofocus>✕</button>
+  </div>
+  <div class="dialog-body">
+    <h2 id="schedule-title">{{ detail()?.name ?? 'Channel unavailable' }}</h2>
+    @if (detail(); as item) {
+      <p class="eyebrow">CURRENT STATUS · {{ item.label }}</p>
+      <strong>{{ item.title }}</strong>
+      @if (item.when) { <p class="dialog-meta">{{ item.when }}</p> }
+      @if (item.available) {
+        <h3>Coming up</h3>
+        @for (slot of item.upcoming; track slot.start) {
+          <article>
+            <p class="eyebrow">{{ slot.label }}</p>
+            <strong>{{ slot.title }}</strong>
+            <p class="dialog-meta">{{ slot.when }}</p>
+          </article>
+        } @empty { <p>No upcoming time slots have been published.</p> }
+        <div class="preview-disclosure">Times are shown in your time zone. Live coverage takes priority over replays.</div>
+      }
+    }
+    <button class="return-button" type="button" (click)="schedule.close()">Back to the guide ↵</button>
+  </div>
+</dialog>

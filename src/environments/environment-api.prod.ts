@@ -1,6 +1,6 @@
 export const environment = {
     production: true,
-    // Public Junes API origin, configured independently from the Provider/Worker.
-    junesApiUrl: '',
+    // Public QA guide and game catalogue. Never use the Worker or admin gateway.
+    junesApiUrl: 'https://sengoku-junes-api-qa.azurewebsites.net',
     apiUrl: 'https://sengoku-alexandria-qa.azurewebsites.net/api'
   };

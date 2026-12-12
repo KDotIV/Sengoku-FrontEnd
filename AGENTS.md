@@ -2,6 +2,8 @@
 
 ## Start here
 
+- For December 12 and the connected Watch Guide, start with the
+  [MVP priorities](docs/mvp-priorities.md) and [playback handoff](docs/watch-guide-integration-handoff.md).
 - Read [current integration context](docs/current-integration-context.md) for the
   December 6, 2026 revision map, accepted handoffs, verified gaps and evidence limits.
   Recheck repository revisions before carrying its deployment observations forward.
@@ -157,9 +159,9 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   controls beside each other on desktop and stacked on mobile; put upcoming events
   before delivery history. History is last and only rendered/requested when session
   `isAdmin` is true (the existing `sengoku_admin` privilege). Frontend hiding is not
-  server authorization: Backend `45034ae` still authorizes the history GET by
-  subscription ownership alone. Preserve owner scope and see the concrete
-  [backend restriction handoff](docs/feed-selected-view.md).
+  server authorization. Backend `e2036ba` requires Admin and subscription ownership.
+  Preserve owner scope and handle mid-session privilege changes. See the
+  [current history contract](../Sengoku-Backend/docs/event-feeds.md#admin-only-delivery-history).
 - Admin access comes from the session's `isAdmin`, with server authorization still
   authoritative. Preserve drafts on version conflicts, reconcile uncertain saves
   by reading, and clear protected drafts on identity changes. Never persist webhook
@@ -229,30 +231,33 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 - Keep Junes game IDs distinct from Twitch categories and YouTube channel/video
   IDs. VIP enablement does not approve every broadcast. Dated program approval and
   fresh provider/game/content evidence are separate server-owned requirements.
-- New source requires Junes schema 005/private DatabaseAssets rc.3. Junes `738b743`
-  records both QA hosts on schema 005, deployed source `873f71d`, with polling still
-  disabled and no broadcast observations. Check current rollout status in Junes
-  `docs/content-eligibility.md` and `docs/worker-azure-deployment.md`.
-  Healthy hosts do not prove provider polling or an end-to-end guide is working.
-- Guide snapshots, SignalR, program-management forms and replays remain deferred.
+- Junes `f8ef462` records QA schema 6, API `45712b0` and Worker `ae75286` with
+  polling disabled. Recheck Junes `docs/worker-azure-deployment.md` for changes.
+  Staging a source does not authorize activation. Do not repeat one-time airings.
+- SignalR and program-management forms remain deferred.
   Media ownership is still a staged shadow transfer; frontend tasks cannot remove
   legacy fields or authorize the ownership cutover.
-- The public Watch Guide is separate from VIP administration. Junes `738b743` now
-  documents `https://sengoku-junes-api-qa.azurewebsites.net` as the QA public API
-  origin; frontend `junesApiUrl` remains empty pending configuration/integration.
+- The connected public page at `/watch-guide` uses the Junes QA origin in the
+  production build. Home and navigation open this route. Channel identities come
+  from the same enabled catalogue as the VIP game picker. The only current
+  programming authority is `GET /api/tv/channels/{gameId}/guide`. Never race
+  `/live` against it or infer airtimes. Preserve every enabled row. Use the
+  returned selection, validated identities and one manual official player.
+  Respect replay offsets including zero, withdrawals at the same version, hidden
+  tabs, expiry and read failures. Keep retry and direct provider links available.
   See [Watch Guide completion handoff](docs/watch-guide-integration-handoff.md) for
   current contracts, owner requests and evidence limits. Junes architecture/foundation and the linked
   Channel Surfer assessment define behavior, not an approved visual layout. See
   [design context](docs/current-integration-context.md#watch-guide-design-review--december-6).
   The owner's latest layout puts the selected stream above a persistent lineup of
-  game-specific channels (e.g. Tekken, City of the Wolves, Smash Ultimate). The stream
+  game-specific channels (e.g. Tekken, City of the Wolves, Avatar Legends). The stream
   takes most of the viewing area by default (66%); users adjust the vertical split
   with a slider or pointer/keyboard divider. The lower guide scrolls within its
   bounds and preserves channel identity and each game's programming. This supersedes
   the earlier prohibition on a dominant player; it does not authorize substituting
-  transient broadcasters for the fixed game channels. Autoplay remains unspecified.
-  The current backend first release serves live tournaments and curated live
-  podcasts; never draw confirmed broadcast slots from tournament dates or VIP windows.
+  transient broadcasters for the fixed game channels. The December 12
+  [Junes handoff](../Sengoku-Junes/docs/watch-guide-replay-handoff.md) includes
+  live tournaments, curated live podcasts and scheduled tournament replays.
 - The first [Watch Guide design draft](docs/watch-guide-design-draft.md) lives at
   `/watch-guide/preview`. The owner selected blue cable-guide styling with arcade
   accents. Its local fixture roster, display channel numbers and sample time slots
@@ -262,7 +267,7 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   Selecting a listing changes the stream preview; program details are a separate
   action. Native fullscreen expands the preview with explicit unsupported/error
   states; no broadcast is connected. Preserve media aspect ratio with letterboxing
-  when needed at every split and in fullscreen. Future provider embeds require
+  when needed at every split and in fullscreen. Connected provider embeds require
   appropriate fullscreen iframe/Permissions Policy support and real playback
   verification; preview fullscreen tests do not establish that integration.
 
@@ -272,7 +277,12 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   Relevant frontend checks: `npm run test:unit`, `npm run test:e2e:bracket`,
   `npx tsc -p e2e/tsconfig.json`, and `npm run build`. Run checks appropriate to
   the change; documentation-only work does not establish new runtime acceptance.
-- Development uses `/api` through the HTTPS loopback proxy in `proxy.local.json`.
+- Development uses `proxy.development.cjs` with the existing `/api` loopback
+  settings from `proxy.local.json` and anonymous GET-only `/junes` reads for
+  channels and guides. Never forward local headers or cookies to Junes.
+  `npm run test:e2e:watch-guide` and `npm run test:e2e:vip` are synthetic.
+  `npm run test:e2e:watch-guide-qa` reads the public guide on port 4284.
+  Only set `WATCH_GUIDE_REPLAY_GAME` during approved YouTube replay acceptance.
   This is not a production CORS test. Production builds still target the QA Provider
   in `environment-api.prod.ts`; do not assume the filename implies production data.
 - The bracket browser suite uses synthetic responses and owns port 4275. Local

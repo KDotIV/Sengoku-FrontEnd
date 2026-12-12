@@ -1,27 +1,31 @@
-<section #streamView class="stream-view" aria-label="Selected stream preview">
+<section #streamView class="stream-view" [attr.aria-label]="preview() ? 'Selected stream preview' : 'Selected channel'">
   <header class="stream-toolbar">
-    <span class="channel-number">CH <b>{{ selection().channel.number }}</b></span>
-    <div class="stream-identity">
-      <p>{{ selection().channel.name }}</p>
-      <h2>{{ selection().program.title }}</h2>
+    <span class="channel-number">CH <b>{{ number() }}</b></span>
+    <div class="stream-identity" aria-live="polite" aria-atomic="true">
+      <p>{{ channel() }}</p>
+      <h2 [attr.title]="title()">{{ title() }}</h2>
     </div>
     <button type="button" class="fullscreen-button" [disabled]="fullscreenPending()" (click)="toggleFullscreen()">
       <span aria-hidden="true">{{ fullscreen() ? '↙' : '⛶' }}</span>{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}
     </button>
   </header>
-  <div class="standby-stage">
-    <p class="preview-label"><span aria-hidden="true">◆</span> SYNTHETIC BROADCAST PREVIEW</p>
-    <div class="standby-art">
-      @if (artwork(); as image) { <img [src]="image" alt="" /> }
-      @else { <strong>{{ selection().channel.shortName }}</strong> }
+  @if (standby(); as message) {
+    <div class="standby-stage">
+      @if (preview()) { <p class="preview-label"><span aria-hidden="true">◆</span> SYNTHETIC BROADCAST PREVIEW</p> }
+      <div class="standby-art">
+        @if (artwork() && failedArt() !== artwork()) { <img [src]="artwork()" alt="" (error)="failedArt.set(artwork()!)" /> }
+        @else { <strong>{{ channel() }}</strong> }
+      </div>
+      <div class="standby-copy"><strong>{{ message.label }}</strong><p>{{ message.description }}</p></div>
+      <div class="signal-strip" aria-hidden="true"></div>
     </div>
-    <div class="standby-copy"><strong>BROADCAST STANDBY</strong><p>No broadcast is connected. This is a fictional program preview.</p></div>
-    <div class="signal-strip" aria-hidden="true"></div>
-  </div>
+  } @else { <ng-content select="[player]" /> }
   <footer class="stream-footer">
-    <span><b>{{ selection().program.kind }}</b> · Sample program</span>
-    @if (fullscreen()) { <span class="exit-hint">Press Esc or choose Exit fullscreen</span> }
-    @else { <button type="button" class="details-button" (click)="details.emit()">Program info <span aria-hidden="true">↗</span></button> }
+    <ng-content select="[controls]" />
+    @if (preview()) {
+      @if (fullscreen()) { <span class="exit-hint">Press Esc or choose Exit fullscreen</span> }
+      @else { <button type="button" class="details-button" (click)="details.emit()">Program info <span aria-hidden="true">↗</span></button> }
+    }
   </footer>
   @if (fullscreenMessage()) { <p class="fullscreen-message" role="status">{{ fullscreenMessage() }}</p> }
 </section>
