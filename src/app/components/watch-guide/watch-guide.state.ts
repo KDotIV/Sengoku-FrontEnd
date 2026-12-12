@@ -6,6 +6,7 @@ import { ChannelGuide, GuideChannel, LiveStream } from '../../services/watch-gui
 import { WatchGuideService } from '../../services/watch-guide.service';
 import { parseUtcDate } from '../../shared/utc-date';
 import type { WatchGuideMedia } from './watch-guide-player.component';
+import { WatchGuideWindow } from './watch-guide-window';
 
 type Status = 'loading' | 'ready' | 'unavailable';
 export interface GuideRow {
@@ -20,7 +21,7 @@ const lastChannelKey = 'battleledger.watch-guide.last-game';
 const refreshMs = 30_000;
 const staleMs = 60_000;
 const instant = (date: string) => parseUtcDate(date)!.getTime(); // Validated by the guide reader.
-const session = (item: LiveStream) => item.provider + ':' + item.sessionId;
+export const liveSession = (item: LiveStream) => item.provider + ':' + item.sessionId;
 
 // A new request cancels an obsolete read but never extends an existing expiry.
 class Poll {
@@ -59,6 +60,8 @@ class ChannelPoll extends Poll {
 /** Scoped to the connected page. The preview has no subscriptions or provider traffic. */
 @Injectable()
 export class WatchGuideState {
+  private readonly viewer = inject(WatchGuideWindow);
+  readonly channelIndex = signal(0);
   private readonly api = inject(WatchGuideService);
   private readonly document = inject(DOCUMENT);
   private readonly roster = new Poll();
@@ -71,7 +74,7 @@ export class WatchGuideState {
     const guide = this.selected()?.guide;
     if (guide?.kind !== 'live') return null;
     const preferred = this.polls.get(guide.gameId)?.preference();
-    return guide.live.find(item => session(item) === preferred) ?? null;
+    return guide.live.find(item => liveSession(item) === preferred) ?? null;
   });
   readonly media = computed<WatchGuideMedia | null>(() => {
     const guide = this.selected()?.guide;
@@ -81,7 +84,7 @@ export class WatchGuideState {
     if (stream) return {
       provider: stream.provider, kind: 'live', id: stream.key, offsetSeconds: 0,
       validUntil: poll.expiresAt,
-      identity: [guide.gameId, 'live', session(stream), stream.key].join(':')
+      identity: [guide.gameId, 'live', liveSession(stream), stream.key].join(':')
     };
     if (guide.kind !== 'replay' || !guide.replay || guide.offsetSeconds === null) return null;
     const { video, startsAt } = guide.replay;
@@ -122,7 +125,17 @@ export class WatchGuideState {
   selectLive(stream: LiveStream): void {
     const guide = this.selected()?.guide;
     if (!guide || !guide.live.includes(stream)) return;
-    this.polls.get(guide.gameId)?.preference.set(session(stream));
+    this.polls.get(guide.gameId)?.preference.set(liveSession(stream));
+  }
+
+  rejoin(gameId: number, preference?: string): void {
+    const poll = this.polls.get(gameId);
+    if (!poll) return;
+    this.selectedId.set(gameId);
+    if (preference) poll.preference.set(preference);
+    poll.stop();
+    this.update(gameId, 'loading');
+    this.read(gameId);
   }
 
   rememberPlaying(): void {
@@ -159,8 +172,12 @@ export class WatchGuideState {
     if (this.document.hidden) return;
     this.roster.cancel();
     this.roster.request = this.api.channels().subscribe({
-      next: channels => {
-        this.roster.schedule(() => this.readRoster());
+      next: catalogue => {
+        // A pop-out validates one public catalogue entry and never tunes another game.
+        const single = this.viewer.compact;
+        const channels = single ? catalogue.filter(c => String(c.gameId) === this.viewer.gameId) : catalogue;
+        if (single && channels.length) this.channelIndex.set(catalogue.indexOf(channels[0]));
+        if (!single || !channels.length) this.roster.schedule(() => this.readRoster());
         const existing = new Map(this.rows().map(row => [row.channel.gameId, row]));
         const ids = new Set(channels.map(channel => channel.gameId));
         for (const [id, poll] of this.polls) {
@@ -175,7 +192,9 @@ export class WatchGuideState {
         this.rosterStatus.set('ready');
         for (const { gameId } of channels) {
           if (this.polls.has(gameId)) continue;
-          this.polls.set(gameId, new ChannelPoll());
+          const poll = new ChannelPoll();
+          if (single) poll.preference.set(this.viewer.initial.session);
+          this.polls.set(gameId, poll);
           this.read(gameId);
         }
         this.chooseInitial();
@@ -220,8 +239,8 @@ export class WatchGuideState {
         }
         // API order carries no rank. Keep the viewer's choice while eligible,
         // otherwise choose deterministically, independent of response order.
-        if (!guide.live.some(item => session(item) === poll.preference())) {
-          poll.preference.set(guide.live.map(session).sort()[0]);
+        if (!guide.live.some(item => liveSession(item) === poll.preference())) {
+          poll.preference.set(guide.live.map(liveSession).sort()[0]);
         }
         this.update(id, 'ready', guide);
         poll.schedule(() => this.read(id), false, remaining);

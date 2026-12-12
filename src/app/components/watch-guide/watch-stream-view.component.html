@@ -5,6 +5,7 @@
       <p>{{ channel() }}</p>
       <h2 [attr.title]="title()">{{ title() }}</h2>
     </div>
+    <ng-content select="[windowAction]" />
     <button type="button" class="fullscreen-button" [disabled]="fullscreenPending()" (click)="toggleFullscreen()">
       <span aria-hidden="true">{{ fullscreen() ? '↙' : '⛶' }}</span>{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}
     </button>

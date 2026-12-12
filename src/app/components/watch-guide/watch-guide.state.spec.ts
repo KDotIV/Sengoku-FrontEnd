@@ -4,6 +4,7 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { environment } from '../../../environments/environment-api';
 import { ChannelGuide, LiveStream, ReplaySlot } from '../../services/watch-guide.models';
 import { WatchGuideState } from './watch-guide.state';
+import { WatchGuideWindow } from './watch-guide-window';
 
 const lineup = [{ gameId: 18, name: 'Test One' }, { gameId: 27, name: 'Test Two' }];
 const at = (seconds: number) => new Date(Date.UTC(2026, 11, 12, 18, 0, seconds)).toISOString();
@@ -48,13 +49,14 @@ describe('Connected Watch Guide state', () => {
     document.dispatchEvent(new Event('visibilitychange'));
   };
 
-  function scenario(check: () => void) {
+  function scenario(check: () => void, gameId?: string) {
     return fakeAsync(() => {
       hidden = false;
       spyOnProperty(document, 'hidden').and.callFake(() => hidden);
       const start = Date.now();
       spyOn(performance, 'now').and.callFake(() => Date.now() - start);
-      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), WatchGuideState] });
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), WatchGuideState,
+        { provide: WatchGuideWindow, useValue: { compact: gameId !== undefined, gameId, initial: {} } }] });
       http = TestBed.inject(HttpTestingController);
       state = TestBed.inject(WatchGuideState);
       try {
@@ -65,6 +67,33 @@ describe('Connected Watch Guide state', () => {
       }
     }, { flush: false });
   }
+
+  it('refreshes only the pop-out channel and stops reads while hidden', scenario(() => {
+    catalogue().flush([lineup[1], lineup[0]]);
+    read().flush(replay());
+    expect(state.channelIndex()).toBe(1);
+    expect(state.rows().length).toBe(1);
+    for (const seconds of [30, 60, 90]) {
+      tick(30_000);
+      read().flush(replay(seconds));
+      http.expectNone(() => true);
+    }
+    visibility(true);
+    tick(90_000);
+    http.expectNone(() => true);
+    expect(state.media()).toBeNull();
+    visibility(false);
+    catalogue().flush(lineup);
+    read().flush(replay(180));
+    expect(state.media()?.offsetSeconds).toBe(180);
+  }, '18'));
+
+  it('does not substitute another channel when a pop-out game is absent', scenario(() => {
+    catalogue().flush(lineup);
+    expect(state.rows()).toEqual([]);
+    expect(state.media()).toBeNull();
+    http.expectNone(() => true);
+  }, '999'));
 
   it('initially tunes in to programming and leaves a manual selection alone on later reads', scenario(() => {
     catalogue().flush(lineup);

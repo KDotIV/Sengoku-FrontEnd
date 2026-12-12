@@ -108,6 +108,46 @@ separate #235 activation decision and possible replay overlap.
   published future recording. A reservation cannot predict a live broadcast.
   At the boundary, wait for a valid guide before playing anything.
 
+### Pop-out player
+
+**Local frontend change.** Pop out beside Fullscreen requests a resizable
+720×530 window at `/watch-guide/popout/:gameId`. The browser controls window
+placement and may open a tab. Keep the player visible. Each window independently
+stops playback and requests when hidden and refreshes on return. There is no
+audio-only mode. See [YouTube's background player policy](https://developers.google.com/youtube/terms/developer-policies)
+and [Twitch embed requirements](https://dev.twitch.tv/docs/embed/).
+
+- On a successful open, the original tab keeps the full lineup and removes
+  its player. Show player focuses the separate window. Play here, choosing a
+  channel in the lineup, Return to guide or closing the window brings playback
+  back to the guide. Leaving the original guide closes its window. A blocked
+  pop-up leaves the original player intact.
+- The compact route checks the anonymous catalogue, preserves the channel
+  number and polls only the requested game's guide. It skips account startup.
+  With the full guide hidden, this costs one routine read every 30 seconds,
+  down from nine for eight games and the catalogue. Transitions, reconnects,
+  visibility changes and retries can add reads. Both windows refresh while
+  visible. Provider video traffic continues in the visible player.
+- Both directions require fresh Junes programming. Keep a preferred broadcast
+  only while eligible. Each new embed may buffer and audible playback may
+  require Unmute. The mute choice and public broadcast preference are the
+  only player settings transferred. No new Junes or Provider endpoint is needed.
+
+**December 12 local checks.** The five pop-out cases passed in Chrome and
+Playwright Firefox with simulated SDKs. They cover one player, mute and live
+selection, rejoining a replay, a blocked window, closing, visibility changes,
+navigation, channel changes and resizing. The anonymous QA read test opened
+the compact route with one real channel guide and blocked external media.
+Unit tests observed one routine guide read in each of three 30-second cycles
+and no requests for 90 seconds hidden.
+
+During the approved Strive rehearsal, installed Firefox 162 launched directly
+in headless mode played the compact route muted from 2,502 to 2,508 seconds,
+about three seconds behind Junes. With WebDriver BiDi attached, the same
+browser reported YouTube error 5 in both the original and pop-out windows.
+Real audio continuity while switching tabs and the live Twitch handoff still
+need verification in a regular browser. No deployment is implied by these checks.
+
 ### Junes handoff for immediate live interruptions
 
 The existing contract covers all player controls and schedule calculations.
@@ -134,8 +174,8 @@ The regular development server still expects a local Provider for account checks
 
 | Command | Scope and observations |
 | --- | --- |
-| `npm run test:unit` | 320 passed, including asynchronous cue completion, slow starts, server time, persistent drift, pause recovery, muted fallback, provider errors, late callbacks and sizing |
-| `npm run test:e2e:watch-guide` | 16 Chrome tests passed with simulated data and SDKs. Coverage includes muted entry, channel changes, blocked autoplay, preference and channel memory, pause, takeover and return, schedule boundaries, standby countdown, fullscreen and mobile layout |
+| `npm run test:unit` | 322 passed, including asynchronous cue completion, slow starts, server time, persistent drift, pause recovery, muted fallback, provider errors, late callbacks, sizing and single-channel polling |
+| `npm run test:e2e:watch-guide` | 23 Chrome tests passed with simulated data and SDKs. Coverage includes muted entry, channel changes, blocked autoplay, preference and channel memory, pause, takeover and return, schedule boundaries, standby countdown, fullscreen, mobile layout and pop-out. Set `WATCH_GUIDE_BROWSER=firefox` to use Playwright Firefox. |
 | `npm run test:e2e:vip` | Six synthetic tests passed during the initial integration, including assigning a game, conflict recovery, catalogue failure, permission denials and disable |
 | `npx tsc -p e2e/tsconfig.json` and `npm run build` | Passed. Component styles include warnings above 2 kB. The enforced 4 kB maximum is unchanged |
 | `npm run test:e2e:watch-guide-qa` | Reads current public QA channels and guides through the local HTTPS dev server. Simulates an anonymous Provider session and blocks external media in the roster test. Playback test runs only with an explicit game ID |

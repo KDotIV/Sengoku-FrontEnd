@@ -5,14 +5,17 @@ test('displays the enabled QA channels and current guide states on desktop and m
   const catalogue = '/junes/api/tv/channels';
   const guides = new Map<number, ChannelGuide>();
   const unexpected: string[] = [];
-  page.on('pageerror', error => unexpected.push(error.message));
-  await page.route('**/*', async route => {
+  const context = page.context();
+  context.on('weberror', error => unexpected.push(error.error().message));
+  const popupGuides: string[] = [];
+  await context.route('**/*', async route => {
     const request = route.request();
     const { origin, pathname } = new URL(request.url());
     if (origin !== baseURL) return route.abort(); // No external players or media in this check.
     if (request.method() === 'GET') {
-      if (pathname === '/api/user/Session') return route.fulfill({ status: 401, json: {} });
+      if (pathname === '/api/user/Session' && request.frame().page() === page) return route.fulfill({ status: 401, json: {} });
       if (!pathname.startsWith('/api/') && !pathname.startsWith('/junes/')) return route.continue();
+      if (pathname.endsWith('/guide') && request.frame().page() !== page) popupGuides.push(pathname);
       if (pathname === catalogue || /^\/junes\/api\/tv\/channels\/\d+\/guide$/.test(pathname)) return route.continue();
     }
     unexpected.push(pathname);
@@ -59,5 +62,15 @@ test('displays the enabled QA channels and current guide states on desktop and m
     await lineup.screenshot({ path: `test-results/watch-guide-qa/lineup-${width}.png` });
     await page.getByRole('button', { name: 'Reset viewing layout' }).click();
   }
+  const opened = context.waitForEvent('page');
+  await page.getByRole('button', { name: 'Pop out', exact: true }).click();
+  const popup = await opened;
+  await expect(popup.locator('.stream-identity p')).toHaveText(channels[0].name);
+  await expect(popup.locator('.on-air strong')).toContainText(
+    { empty: 'Standby', live: 'Live', replay: 'Replay', reserved: 'Reserved' }[guides.get(channels[0].gameId)!.kind]);
+  expect(popupGuides).toEqual([catalogue + '/' + channels[0].gameId + '/guide']);
+  await expect(page.locator('app-watch-guide-player')).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Return to guide' }).click();
+  await expect(page.locator('.stream-identity p')).toHaveText(channels[0].name);
   expect(unexpected).toEqual([]);
 });

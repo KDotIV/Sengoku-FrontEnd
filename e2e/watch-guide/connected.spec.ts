@@ -135,14 +135,16 @@ function installPlayers() {
 async function setup(page: Page) {
   const data = {
     channels: roster, rosterError: false, guides: new Map(roster.map(({gameId}) => [gameId, empty(gameId)])),
-    reads: [] as number[], errors: [] as string[]
+    reads: [] as number[], popupReads: [] as number[], errors: [] as string[]
   };
-  page.on('pageerror', error => data.errors.push(error.message));
-  await page.addInitScript(installPlayers);
-  await page.route('**/*', route => {
+  // Cover the first pop-out navigation and its player before the new page loads.
+  const context = page.context();
+  context.on('weberror', error => data.errors.push(error.error().message));
+  await context.addInitScript(installPlayers);
+  await context.route('**/*', route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
     if (url.origin !== 'http://127.0.0.1:4282') return route.abort();
-    if (path === '/api/user/Session') return route.fulfill({ status: 401, json: {} });
+    if (path === '/api/user/Session' && request.frame().page() === page) return route.fulfill({ status: 401, json: {} });
     if (path === '/api/leagues/GetAvailableLeagues') return route.fulfill({ json: [] });
     if (!path.startsWith('/api/') && !path.startsWith('/junes/')) return route.continue();
     expect(request.method()).toBe('GET');
@@ -153,11 +155,27 @@ async function setup(page: Page) {
     const match = path.match(/^\/junes\/api\/tv\/channels\/(\d+)\/guide$/);
     if (!match) { data.errors.push(path); return route.abort(); }
     const gameId = Number(match[1]);
-    data.reads.push(gameId);
+    if (request.frame().page() === page) data.reads.push(gameId);
+    else data.popupReads.push(gameId);
     const guide = data.guides.get(gameId);
     return guide ? route.fulfill({ json: guide }) : route.fulfill({ status: 503, json: {} });
   });
   return data;
+}
+
+async function popOut(page: Page, gameId: number) {
+  const opened = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: 'Pop out', exact: true }).click();
+  const popup = await opened;
+  await expect(popup).toHaveURL(new RegExp(`/watch-guide/popout/${gameId}(?:[?#]|$)`));
+  await expect(popup.locator('app-watch-guide-player iframe')).toHaveAttribute('data-playing', 'true');
+  await expect(page.locator('app-watch-guide-player iframe')).toHaveCount(0);
+  await expect(popup.getByRole('navigation')).toHaveCount(0);
+  await expect(popup.getByRole('slider')).toBeHidden();
+  await expect(popup.locator('.lineup')).toHaveCount(0);
+  await expect(page.getByRole('slider')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Play here' })).toBeVisible();
+  return popup;
 }
 
 async function captureViewer(page: Page, scene: 'countdown' | 'player') {
@@ -232,6 +250,129 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     expect(data.errors).toEqual([]);
   });
 }
+
+test('moves only the selected channel to a pop-out and rejoins the current replay on return', async ({ page }) => {
+  const data = await setup(page);
+  const fixture = youtubeReplay(18);
+  data.guides.set(49783, live(49783));
+  data.guides.set(18, fixture);
+  await page.goto('/watch-guide');
+  const inline = page.locator('app-watch-guide-player iframe');
+  await expect(inline).toHaveAttribute('data-media', 'fixturechannel');
+  await page.locator('[data-game="18"]').click();
+  await expect(inline).toHaveAttribute('data-playing', 'true');
+  await expect(inline).toHaveAttribute('data-muted', 'false');
+
+  data.guides.set(18, { ...fixture, serverTime: '2026-12-12T18:05:30Z', offsetSeconds: 330 });
+  const popup = await popOut(page, 18);
+  const player = popup.locator('app-watch-guide-player iframe');
+  await expect(player).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(player).toHaveAttribute('data-position', /^33[0-4]$/);
+  await expect(player).toHaveAttribute('data-muted', 'false');
+  await expect(popup.locator('.channel-number b')).toHaveText('08');
+  await popup.setViewportSize({ width: 720, height: 530 });
+  expect(await popup.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+  await popup.screenshot({ path: 'test-results/watch-guide/player-popout.png' });
+  await page.locator('.watch-guide').screenshot({ path: 'test-results/watch-guide/guide-detached.png' });
+  expect(data.popupReads).toEqual([18]);
+  await popup.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect(player).toHaveAttribute('data-muted', 'true');
+
+  data.guides.set(18, { ...fixture, serverTime: '2026-12-12T18:06:30Z', offsetSeconds: 390 });
+  const closed = popup.waitForEvent('close');
+  await popup.getByRole('button', { name: 'Return to guide', exact: true }).click();
+  await closed;
+  await expect(inline).toHaveAttribute('data-playing', 'true');
+  await expect(inline).toHaveAttribute('data-muted', 'true');
+  await expect(inline).toHaveAttribute('data-position', /^39[0-4]$/);
+  await expect(page.locator('[data-game="18"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(data.errors).toEqual([]);
+});
+
+test('recovers the chosen live broadcast when the viewer closes the pop-out window', async ({ page }) => {
+  const data = await setup(page);
+  data.guides.set(49783, live(49783));
+  await page.goto('/watch-guide');
+  const inline = page.locator('app-watch-guide-player iframe');
+  await expect(inline).toHaveAttribute('data-media', 'fixturechannel');
+  await page.getByRole('combobox', { name: 'Choose live broadcast' }).selectOption('1');
+  await expect(inline).toHaveAttribute('data-media', 'abcdefghijk');
+  const popup = await popOut(page, 49783);
+  await expect(popup.locator('app-watch-guide-player iframe')).toHaveAttribute('data-media', 'abcdefghijk');
+  await popup.close();
+  await expect(inline).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(inline).toHaveAttribute('data-playing', 'true');
+  expect(data.errors).toEqual([]);
+});
+
+test('keeps the existing player and explains how to recover when pop-ups are blocked', async ({ page }) => {
+  const data = await setup(page);
+  data.guides.set(18, replay(18));
+  await page.addInitScript(() => { window.open = () => null; });
+  await page.goto('/watch-guide');
+  const frame = page.locator('app-watch-guide-player iframe');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await frame.evaluate(el => el.dataset['original'] = 'yes');
+  await page.getByRole('button', { name: 'Pop out', exact: true }).click();
+  await expect(page.getByText('Allow pop-ups for BattleLedger and try again.')).toBeVisible();
+  await expect(frame).toHaveAttribute('data-original', 'yes');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  expect(data.popupReads).toEqual([]);
+  expect(data.errors).toEqual([]);
+});
+
+test('keeps only the visible pop-out tuned, rechecks hidden playback and closes on navigation', async ({ page }) => {
+  const data = await setup(page);
+  data.guides.set(18, youtubeReplay(18));
+  await page.goto('/watch-guide');
+  await expect(page.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
+  const popup = await popOut(page, 18);
+  const frame = popup.locator('.stream-view iframe');
+  const visibility = (target: Page, hidden: boolean) => target.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await visibility(page, true);
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await visibility(popup, true);
+  await expect(frame).toHaveCount(0);
+  data.guides.set(18, { ...live(18), version: 3, serverTime: '2026-12-12T18:05:30Z' });
+  await visibility(popup, false);
+  await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await visibility(page, false);
+  await expect(page.locator('[data-game="18"]')).toContainText('Top eight');
+  await expect(page.locator('.stream-view iframe')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect.poll(() => popup.isClosed()).toBe(true);
+  expect(data.errors).toEqual([]);
+});
+
+test('keeps recovery controls reachable in the pop-out and brings playback back on channel change', async ({ page }) => {
+  const data = await setup(page);
+  data.guides.set(49783, live(49783));
+  data.guides.set(18, youtubeReplay(18));
+  await page.goto('/watch-guide');
+  await expect(page.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
+  const popup = await popOut(page, 49783);
+  await popup.setViewportSize({ width: 390, height: 450 });
+  await expect(popup.getByText('Open on Twitch')).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Return to guide' })).toBeInViewport();
+  await popup.setViewportSize({ width: 720, height: 530 });
+  await expect(popup.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
+  data.rosterError = true;
+  await popup.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(popup.getByRole('button', { name: 'Retry channels' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Schedule', exact: true })).toBeInViewport({ ratio: .99 });
+  data.rosterError = false;
+  await popup.getByRole('button', { name: 'Retry channels' }).click();
+  await expect(popup.getByRole('button', { name: 'Retry channels' })).toHaveCount(0);
+  await page.locator('[data-game="18"]').click();
+  await expect.poll(() => popup.isClosed()).toBe(true);
+  await expect(page.locator('.stream-view iframe')).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(page.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
+  expect(data.errors).toEqual([]);
+});
 
 test('autoplays a replay muted, enables sound on channel selection and stops for a reservation', async ({ page }) => {
   const data = await setup(page);

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterModule, RouterOutlet } from '@angular/router';
-import { finalize } from 'rxjs';
+import { NavigationEnd, Router, RouterModule, RouterOutlet } from '@angular/router';
+import { filter, finalize } from 'rxjs';
 import { UserService } from './services/user.service';
 import { apiErrorMessage } from './shared/api-error';
 
@@ -17,10 +17,21 @@ export class AppComponent implements OnInit {
   readonly users = inject(UserService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  playerOnly = location.pathname.startsWith('/watch-guide/popout/');
   signingOut = false;
   accountError = '';
 
   ngOnInit(): void {
+    if (!this.playerOnly) this.initializeSession();
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        const compact = this.router.routerState.snapshot.root.firstChild?.data['playerOnly'] === true;
+        if (this.playerOnly && !compact) this.initializeSession();
+        this.playerOnly = compact;
+      });
+  }
+
+  private initializeSession(): void {
     this.users.initialize().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
   }
 

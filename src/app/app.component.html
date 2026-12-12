@@ -1,3 +1,4 @@
+@if (!playerOnly) {
 <header>
   <nav aria-label="Main navigation">
     <ul class="first-of-type">
@@ -21,12 +22,13 @@
     </ul>
   </nav>
 </header>
-<main>
-  @if (users.sessionError()) {
+}
+<main [class.player-only]="playerOnly">
+  @if (!playerOnly && users.sessionError()) {
     <div role="alert" class="session-notice">
       {{ users.sessionError() }} <button type="button" (click)="retrySession()">Retry</button>
     </div>
   }
-  @if (accountError) { <p role="alert">{{ accountError }}</p> }
+  @if (!playerOnly && accountError) { <p role="alert">{{ accountError }}</p> }
   <router-outlet />
 </main>

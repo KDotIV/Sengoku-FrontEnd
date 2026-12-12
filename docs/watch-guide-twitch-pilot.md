@@ -84,6 +84,11 @@ December 12 samples cannot establish Monday's lineup.
   cannot pass this check. Verify muted entry, sound on deliberate selection,
   retained explicit mute, blocked-start recovery if encountered, resizing,
   fullscreen and exit. Never seek a live stream to a replay offset.
+- [ ] **Pop-out, if deployed.** Move the selected stream into the separate
+  player. Confirm one advancing Twitch embed with the correct parent and
+  session while browsing another tab. Verify sound, narrow-window fallback
+  and return to the current channel. Hide the pop-out itself and verify
+  playback stops until a fresh guide is available on return.
 - [ ] **Phone width.** At 390px portrait, verify the lineup and Schedule fit.
   Below 400×300 of usable Twitch player space expect the correct Open on
   Twitch link. Test a larger layout or fullscreen that meets both dimensions

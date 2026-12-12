@@ -271,6 +271,11 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   names. Keep each game's identity independent of its broadcasters. The December 12
   [Junes handoff](../Sengoku-Junes/docs/watch-guide-replay-handoff.md) includes
   live tournaments, curated live podcasts and scheduled tournament replays.
+- The [pop-out](docs/watch-guide-integration-handoff.md#pop-out-player) uses
+  the same official player and Junes contract at `/watch-guide/popout/:gameId`.
+  Allow one player per guide. Verify the game against the enabled catalogue,
+  poll only its guide in the compact window, and recheck before playing on
+  return. Both windows stop requests and playback when individually hidden.
 - The first [Watch Guide design draft](docs/watch-guide-design-draft.md) lives at
   `/watch-guide/preview`. The owner selected blue cable-guide styling with arcade
   accents. Its local fixture roster, display channel numbers and sample time slots
