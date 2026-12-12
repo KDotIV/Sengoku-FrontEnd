@@ -37,9 +37,48 @@ function replay(gameId: number): ChannelGuide {
     nextTransitionAt: endsAt, reservations: [{ startsAt: endsAt, endsAt: '2026-12-12T19:00:00Z' }] };
 }
 
+function youtubeReplay(gameId: number): ChannelGuide {
+  const guide = replay(gameId);
+  Object.assign(guide.replay!.video, {
+    provider: 'youtube', videoId: 'abcdefghijk', broadcasterId: 'UCabcdefghijklmnopqrstuv'
+  });
+  return guide;
+}
+
 // Synthetic provider controls exercise the browser lifecycle without loading third-party media.
 function installPlayers() {
-  class Twitch {
+  class Media {
+    frame = document.createElement('iframe');
+    position = 0;
+    started?: number;
+    setMuted(value: boolean) { this.frame.dataset['muted'] = String(value); }
+    getMuted() { return this.frame.dataset['muted'] === 'true'; }
+    getCurrentTime() {
+      return this.position + (this.started === undefined ? 0 : (performance.now() - this.started) / 1000);
+    }
+    seek(seconds: number) {
+      this.position = seconds;
+      if (this.started !== undefined) this.started = performance.now();
+      this.frame.dataset['position'] = String(seconds);
+    }
+    start() {
+      const mute = this.getMuted();
+      const block = document.documentElement.dataset['block'];
+      const attempts = this.frame.dataset['attempts'];
+      this.frame.dataset['attempts'] = (attempts ? attempts + ',' : '') + (mute ? 'muted' : 'audible');
+      if (block === 'all' || (block === 'sound' && !mute)) return false;
+      this.started ??= performance.now();
+      this.frame.dataset['playing'] = 'true';
+      return true;
+    }
+    stop() {
+      this.position = this.getCurrentTime();
+      this.started = undefined;
+      this.frame.dataset['playing'] = 'false';
+    }
+    destroy() { this.frame.remove(); }
+  }
+  class Twitch extends Media {
     static READY = 'ready';
     static PLAYING = 'playing';
     static PAUSE = 'pause';
@@ -47,33 +86,48 @@ function installPlayers() {
     static PLAYBACK_BLOCKED = 'blocked';
     static OFFLINE = 'offline';
     listeners = new Map<string, () => void>();
-    constructor(id: string, options: { channel?: string; video?: string; time?: string }) {
-      const frame = document.createElement('iframe');
-      frame.dataset['media'] = options.channel ?? options.video;
-      frame.dataset['time'] = options.time ?? '';
-      document.getElementById(id)!.appendChild(frame);
+    constructor(id: string, options: { channel?: string; video?: string; time?: string; muted?: boolean }) {
+      super();
+      this.setMuted(!!options.muted);
+      this.frame.dataset['media'] = options.channel ?? options.video;
+      this.frame.dataset['time'] = options.time ?? '';
+      document.getElementById(id)!.appendChild(this.frame);
       queueMicrotask(() => this.listeners.get('ready')?.());
     }
     addEventListener(key: string, fn: () => void) { this.listeners.set(key, fn); }
-    destroy() {}
-    play() { this.listeners.get('playing')?.(); }
-    pause() { this.listeners.get('pause')?.(); }
-    seek() {}
+    play() { this.listeners.get(this.start() ? 'playing' : 'blocked')?.(); }
+    pause() { this.stop(); this.listeners.get('pause')?.(); }
   }
-  class YouTube {
-    constructor(element: HTMLElement, options: { videoId: string; events: {
+  class YouTube extends Media {
+    constructor(element: HTMLElement, private options: { videoId: string; events: {
       onReady(event: {target: YouTube}): void; onError(event: {data: number}): void;
+      onAutoplayBlocked(): void; onStateChange(event: {data: number}): void;
     } }) {
-      const frame = document.createElement('iframe');
-      frame.dataset['media'] = options.videoId;
-      element.replaceWith(frame);
-      frame.addEventListener('synthetic-denial', () => options.events.onError({ data: 150 }));
+      super();
+      this.frame.dataset['media'] = options.videoId;
+      element.replaceWith(this.frame);
+      this.frame.addEventListener('synthetic-denial', () => options.events.onError({ data: 150 }));
+      this.frame.addEventListener('synthetic-pause', () => this.pauseVideo());
+      this.frame.addEventListener('synthetic-resume', () => this.playVideo());
       queueMicrotask(() => options.events.onReady({ target: this }));
     }
-    destroy() {}
-    cueVideoById() {}
-    playVideo() {}
-    pauseVideo() {}
+    mute() { this.setMuted(true); }
+    unMute() { this.setMuted(false); }
+    isMuted() { return this.getMuted(); }
+    cueVideoById(video: { startSeconds: number }) {
+      // A real cue finishes asynchronously and can undo an early playVideo().
+      queueMicrotask(() => {
+        this.stop();
+        this.seek(video.startSeconds);
+        this.options.events.onStateChange({ data: 5 });
+      });
+    }
+    seekTo(seconds: number) { this.seek(seconds); }
+    playVideo() {
+      if (this.start()) this.options.events.onStateChange({ data: 1 });
+      else this.options.events.onAutoplayBlocked();
+    }
+    pauseVideo() { this.stop(); this.options.events.onStateChange({ data: 2 }); }
   }
   Object.assign(window, { Twitch: { Player: Twitch }, YT: { Player: YouTube } });
 }
@@ -106,6 +160,19 @@ async function setup(page: Page) {
   return data;
 }
 
+async function captureViewer(page: Page, scene: 'countdown' | 'player') {
+  const view = page.locator('.stream-view');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await expect(view).toBeVisible();
+    if (scene === 'countdown') await expect(view.getByRole('timer')).toBeVisible();
+    else await expect(view.locator('iframe')).toHaveAttribute('data-playing', 'true');
+    await expect.poll(() => view.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await view.screenshot({ path: `test-results/watch-guide/connected-${scene}-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+}
+
 test('opens from Home and keeps the real channel roster visible on standby', async ({ page }) => {
   const data = await setup(page);
   await page.goto('/');
@@ -114,6 +181,7 @@ test('opens from Home and keeps the real channel roster visible on standby', asy
   await expect(page).toHaveURL(/\/watch-guide$/);
   await expect(page.locator('[data-game]')).toHaveCount(8);
   await expect(page.locator('.stream-view')).toContainText('BROADCAST STANDBY');
+  await expect(page.getByRole('timer')).toHaveCount(0);
   await expect(page.locator('.watch-guide')).not.toContainText(/Fictional|Smash Ultimate|SYNTHETIC/i);
   expect(data.reads.sort()).toEqual(roster.map(item => item.gameId).sort());
   await page.getByRole('button', { name: 'Live', exact: true }).click();
@@ -128,7 +196,7 @@ test('opens from Home and keeps the real channel roster visible on standby', asy
   expect(data.errors).toEqual([]);
 });
 
-test('tunes a replay at the returned offset, rejoins and stops for a reservation', async ({ page }) => {
+test('autoplays a replay muted, enables sound on channel selection and stops for a reservation', async ({ page }) => {
   const data = await setup(page);
   const fixture = replay(18);
   data.guides.set(18, fixture);
@@ -136,16 +204,19 @@ test('tunes a replay at the returned offset, rejoins and stops for a reservation
   const frame = page.locator('.stream-view iframe');
   await expect(frame).toHaveAttribute('data-media', 'v9000000001');
   await expect(frame).toHaveAttribute('data-time', '0h5m0s');
-  await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  const view = page.locator('.stream-view');
+  await expect(view.getByRole('button', { name: /^(Pause|Play|Rejoin schedule)$/ })).toHaveCount(0);
+  await expect(view.getByRole('link', { name: 'Open on Twitch' })).toHaveCount(0);
+  await expect(view.locator('.now-controls').getByRole('button', { name: 'Unmute' })).toBeVisible();
+  await page.locator('[data-game="18"]').click();
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame).toHaveAttribute('data-muted', 'false');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
   await page.getByRole('button', { name: 'Schedule', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Reserved window');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
-  fixture.serverTime = '2026-12-12T18:12:00Z';
-  fixture.offsetSeconds = 720;
-  await page.getByRole('button', { name: 'Rejoin schedule' }).click();
-  await expect(frame).toHaveAttribute('data-time', '0h12m0s');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
   await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
@@ -156,8 +227,9 @@ test('tunes a replay at the returned offset, rejoins and stops for a reservation
   await expect(frame).toHaveCount(1);
   data.guides.set(18, { ...fixture, serverTime: fixture.reservations[0].startsAt,
     kind: 'reserved', replay: null, offsetSeconds: null, nextTransitionAt: fixture.endsAt });
-  await page.getByRole('button', { name: 'Rejoin schedule' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(page.locator('.stream-view')).toContainText('RESERVED WINDOW');
+  await expect(page.getByRole('timer')).toHaveCount(0);
   await expect(frame).toHaveCount(0);
   expect(data.errors).toEqual([]);
 });
@@ -169,9 +241,13 @@ test('switches eligible streams, separates player denial from guide failures and
   await page.goto('/watch-guide');
   const frame = page.locator('.stream-view iframe');
   await expect(frame).toHaveCount(1);
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
   const choose = page.getByRole('combobox', { name: 'Choose live broadcast' });
   await choose.selectOption('1');
   await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(frame).toHaveAttribute('data-attempts', 'audible');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
   await frame.dispatchEvent('synthetic-denial');
   await expect(page.getByRole('button', { name: 'Retry player' })).toBeVisible();
   await expect(page.getByText('Open on YouTube')).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abcdefghijk');
@@ -182,6 +258,162 @@ test('switches eligible streams, separates player denial from guide failures and
   data.guides.set(33945, replay(33945));
   await page.getByRole('button', { name: 'Retry guide' }).click();
   await expect(frame).toHaveAttribute('data-time', '0h5m0s');
+  expect(data.errors).toEqual([]);
+});
+
+test('falls back from sound to muted playback and offers Play if the browser blocks both', async ({ page }) => {
+  const data = await setup(page);
+  data.guides.set(49783, live(49783));
+  data.guides.set(18, youtubeReplay(18));
+  data.guides.set(33945, replay(33945));
+  await page.goto('/watch-guide');
+  const frame = page.locator('.stream-view iframe');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await page.locator('html').evaluate(el => el.dataset['block'] = 'sound');
+  await page.locator('[data-game="18"]').click();
+  await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame).toHaveAttribute('data-attempts', 'audible,muted');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await page.locator('html').evaluate(el => el.dataset['block'] = 'all');
+  await page.locator('[data-game="33945"]').click();
+  await expect(frame).toHaveAttribute('data-media', 'v9000000001');
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame).toHaveAttribute('data-attempts', 'audible,muted');
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(play).toBeVisible();
+  await expect(page.locator('.stream-view').getByRole('status')).toContainText('Autoplay was blocked');
+  await expect(page.getByRole('link', { name: 'Open on Twitch' })).toBeVisible();
+  await page.locator('html').evaluate(el => delete el.dataset['block']);
+  await play.click();
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await expect(play).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open on Twitch' })).toHaveCount(0);
+  expect(data.errors).toEqual([]);
+});
+
+test('waits for player visibility and joins the moving Junes clock on autoplay and resume', async ({ page }) => {
+  await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+  const data = await setup(page);
+  data.guides.set(18, youtubeReplay(18));
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.id = 'offscreen';
+      style.textContent = 'app-watch-guide-player { transform: translateY(200vh) }';
+      document.head.appendChild(style);
+    });
+  });
+  await page.goto('/watch-guide');
+  const player = page.locator('app-watch-guide-player');
+  const frame = player.locator('iframe');
+  await expect(player).toBeAttached();
+  await expect(player).not.toBeInViewport();
+  await page.clock.fastForward(7_000);
+  await expect(player.locator('iframe[data-attempts]')).toHaveCount(0);
+  await page.locator('#offscreen').evaluate(el => el.remove());
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  const target = async () => Number(await frame.getAttribute('data-position'));
+  await expect.poll(target).toBeGreaterThanOrEqual(307);
+  expect(await target()).toBeLessThan(312);
+  await frame.dispatchEvent('synthetic-pause');
+  await page.clock.fastForward(8_000);
+  await expect(frame).toHaveAttribute('data-playing', 'false');
+  await frame.dispatchEvent('synthetic-resume');
+  await expect.poll(target).toBeGreaterThanOrEqual(315);
+  expect(await target()).toBeLessThan(320);
+  expect(data.errors).toEqual([]);
+});
+
+test('keeps the same replay mounted on refresh, follows live coverage and rejoins the channel clock', async ({ page }) => {
+  const data = await setup(page);
+  const fixture = youtubeReplay(18);
+  data.guides.set(18, fixture);
+  await page.goto('/watch-guide');
+  const frame = page.locator('.stream-view iframe');
+  await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await frame.evaluate(el => el.dataset['original'] = 'yes');
+  const refresh = async (guide: ChannelGuide) => {
+    data.guides.set(18, guide);
+    const response = page.waitForResponse('**/channels/18/guide');
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await (await response).finished();
+  };
+  const updated = structuredClone(fixture);
+  updated.serverTime = '2026-12-12T18:05:02Z';
+  updated.offsetSeconds = 302;
+  updated.replay!.video.title = 'Updated finals';
+  await refresh(updated);
+  await expect(page.locator('.stream-view')).toContainText('Updated finals');
+  await expect(frame).toHaveAttribute('data-original', 'yes');
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  await refresh({ ...live(18), version: fixture.version, serverTime: '2026-12-12T18:05:30Z' });
+  await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await refresh({ ...fixture, serverTime: '2026-12-12T18:06:30Z', offsetSeconds: 390 });
+  await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await expect(frame).toHaveAttribute('data-position', /^39[0-4]$/);
+  await expect(frame).not.toHaveAttribute('data-original', 'yes');
+  await expect(page.locator('[data-game="18"]')).toHaveAttribute('aria-pressed', 'true');
+  await captureViewer(page, 'player');
+  expect(data.errors).toEqual([]);
+});
+
+test('automatically starts the next approved program at the exclusive replay boundary', async ({ page }) => {
+  await page.clock.install();
+  const data = await setup(page);
+  const fixture = replay(18);
+  fixture.serverTime = '2026-12-12T18:29:50Z';
+  fixture.offsetSeconds = 1790;
+  data.guides.set(18, fixture);
+  await page.goto('/watch-guide');
+  const frame = page.locator('.stream-view iframe');
+  await expect(frame).toHaveAttribute('data-media', 'v9000000001');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  const next = youtubeReplay(18);
+  next.version++;
+  next.reservations = [];
+  next.serverTime = next.replay!.startsAt = fixture.replay!.endsAt;
+  next.replay!.endsAt = next.endsAt!;
+  next.nextTransitionAt = next.endsAt;
+  next.offsetSeconds = 0;
+  data.guides.set(18, next);
+  await page.clock.fastForward(10_000);
+  await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await expect(frame).toHaveAttribute('data-position', /^[0-4](\.\d+)?$/);
+  expect(data.errors).toEqual([]);
+});
+
+test('honors explicit mute across selections and restores the last playable channel muted on reload', async ({ page }) => {
+  const data = await setup(page);
+  data.guides.set(49783, live(49783));
+  data.guides.set(18, youtubeReplay(18));
+  await page.goto('/watch-guide');
+  const player = page.locator('app-watch-guide-player');
+  const frame = player.locator('iframe');
+  const controls = page.locator('.stream-view .now-controls');
+  await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await controls.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await expect(frame).toHaveAttribute('data-muted', 'false');
+  await controls.getByRole('button', { name: 'Mute', exact: true }).click();
+  await page.locator('[data-game="18"]').click();
+  await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  await controls.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await expect(frame).toHaveAttribute('data-muted', 'false');
+  await page.reload();
+  await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  data.guides.set(18, empty(18));
+  await page.reload();
+  await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
   expect(data.errors).toEqual([]);
 });
 
@@ -202,7 +434,8 @@ test('stops an expiring replay and reads the next state even without a version c
   expect(data.errors).toEqual([]);
 });
 
-test('a future recording appears in the schedule without mounting a player', async ({ page }) => {
+test('standby counts down to the next replay using Junes time without mounting a player', async ({ page }) => {
+  await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
   const data = await setup(page);
   const future = replay(18);
   data.guides.set(18, { ...future, serverTime: '2026-12-12T17:57:00Z', kind: 'empty',
@@ -210,6 +443,12 @@ test('a future recording appears in the schedule without mounting a player', asy
   await page.goto('/watch-guide');
   await page.locator('[data-game="18"]').click();
   await expect(page.locator('.stream-view')).toContainText('BROADCAST STANDBY');
+  const pattern = page.locator('.stream-view app-watch-test-pattern');
+  await expect(pattern).toContainText('Invitational finals');
+  await expect(pattern.getByRole('timer')).toHaveText(/00:0(3:00|2:59)/);
+  await page.clock.fastForward(10_000);
+  await expect(pattern.getByRole('timer')).toHaveText(/00:02:(50|49)/);
+  await captureViewer(page, 'countdown');
   await page.getByRole('button', { name: 'Schedule', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('article strong')).toHaveText(['Invitational finals', 'Reserved window']);

@@ -3,9 +3,12 @@
   @if (state() === 'small' || state() === 'invalid' || state() === 'failed') {
     <div class="notice" role="status">
       @switch (state()) {
-        @case ('small') { This player needs more space. }
+        @case ('small') { This player needs more space. Try fullscreen or a larger view. }
         @case ('invalid') { This program has no valid player link. }
-        @case ('failed') { {{ error() }} }
+        @case ('failed') {
+          {{ error() }}
+          <button type="button" (click)="retry()">Retry player</button>
+        }
       }
       @if (link(); as href) {
         <a [href]="href" target="_blank" rel="noopener" referrerpolicy="strict-origin-when-cross-origin">
@@ -15,21 +18,3 @@
     </div>
   }
 </div>
-@if (link()) {
-  <div class="controls">
-    @switch (state()) {
-      @case ('failed') { <button type="button" (click)="retry()">Retry player</button> }
-      @case ('loading') { <span role="status">Loading player…</span> }
-      @case ('small') { <span>Try fullscreen or a larger view.</span> }
-      @default {
-        <button type="button" (click)="togglePlay()">{{ state() === 'playing' ? 'Pause' : 'Play' }}</button>
-        @if (state() === 'blocked') { <span role="status">Press Play in {{ provider() }}.</span> }
-      }
-    }
-    @if (state() !== 'failed' && state() !== 'small') {
-      <a [href]="link()" target="_blank" rel="noopener" referrerpolicy="strict-origin-when-cross-origin">
-        Open on {{ provider() }} <span aria-hidden="true">↗</span>
-      </a>
-    }
-  </div>
-}

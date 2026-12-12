@@ -4,21 +4,29 @@ export interface WatchGuideMedia {
   provider: GuideProvider;
   kind: 'live' | 'replay';
   id: string;
-  /** Session or slot, including the channel and any explicit rejoin. */
+  /** Session or scheduled slot, including the game channel. */
   identity: string;
   offsetSeconds: number;
+  /** Both times use performance.now() units, anchored to the Junes response. */
+  validUntil: number;
+  startedAt?: number;
 }
 
 export interface PlayerControls {
   play(): void;
-  pause(): void;
-  destroy(): void;
+  setMuted(muted: boolean): void;
+  getMuted(): boolean;
+  getCurrentTime(): number;
+  seek(seconds: number): void;
+  destroy?(): void;
 }
 
 interface PlayerEvents {
   active(): boolean;
+  position(): number;
   ready(): void;
   playing(): void;
+  buffering(): void;
   paused(): void;
   blocked(): void;
   ended(): void;
@@ -27,7 +35,6 @@ interface PlayerEvents {
 
 interface TwitchConstructor {
   new (id: string, options: object): PlayerControls & {
-    seek?(seconds: number): void;
     addEventListener(event: string, listener: () => void): void;
   };
   READY: string;
@@ -41,7 +48,12 @@ interface TwitchConstructor {
 interface YouTubePlayer {
   cueVideoById(video: { videoId: string; startSeconds: number }): void;
   playVideo(): void;
-  pauseVideo(): void;
+  setPlaybackRate(rate: number): void;
+  mute(): void;
+  unMute(): void;
+  isMuted(): boolean;
+  getCurrentTime(): number;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
   destroy(): void;
 }
 
@@ -117,6 +129,14 @@ const youtubeErrors: Record<number, string> = {
 
 let playerNumber = 0;
 
+// Preserve provider permissions, including any explicit autoplay restriction.
+function delegateAutoplay(mount: HTMLElement): void {
+  const frame = mount.querySelector('iframe');
+  if (frame && !/(?:^|;)\s*autoplay(?:\s|;|$)/i.test(frame.allow)) {
+    frame.allow = frame.allow ? frame.allow + '; autoplay' : 'autoplay';
+  }
+}
+
 /** The provider owns the whole frame, including its native controls and fullscreen. */
 export function createPlayer(mount: HTMLElement, media: WatchGuideMedia, events: PlayerEvents): PlayerControls {
   const host = window as PlayerWindow;
@@ -126,46 +146,72 @@ export function createPlayer(mount: HTMLElement, media: WatchGuideMedia, events:
   mount.replaceChildren(element);
   const size = { width: '100%', height: '100%' };
   const { id, kind, offsetSeconds } = media;
+  const whenActive = (callback: () => void) => () => {
+    if (events.active()) callback();
+  };
   if (media.provider === 'twitch') {
     const Player = host.Twitch!.Player;
     const player = new Player(element.id, {
-      ...size, parent: [location.hostname], autoplay: false,
+      ...size, parent: [location.hostname], autoplay: false, muted: true,
       ...(kind === 'live' ? { channel: id } : { video: 'v' + id, time: twitchTime(offsetSeconds) })
     });
-    player.addEventListener(Player.READY, () => {
-      if (!events.active()) return;
-      if (kind === 'replay') player.seek?.(offsetSeconds);
-      events.ready();
-    });
-    player.addEventListener(Player.PLAYING, events.playing);
-    player.addEventListener(Player.PAUSE, events.paused);
-    player.addEventListener(Player.PLAYBACK_BLOCKED, events.blocked);
-    player.addEventListener(Player.ENDED, events.ended);
-    if (kind === 'live') player.addEventListener(Player.OFFLINE, events.ended);
+    delegateAutoplay(mount);
+    player.addEventListener(Player.READY, whenActive(events.ready));
+    player.addEventListener(Player.PLAYING, whenActive(events.playing));
+    player.addEventListener(Player.PAUSE, whenActive(events.paused));
+    player.addEventListener(Player.PLAYBACK_BLOCKED, whenActive(events.blocked));
+    player.addEventListener(Player.ENDED, whenActive(events.ended));
+    if (kind === 'live') player.addEventListener(Player.OFFLINE, whenActive(events.ended));
     return player;
   }
 
+  let waitingForCue = false;
   const player = new host.YT!.Player(element, {
     ...size, videoId: id, host: 'https://www.youtube-nocookie.com',
     playerVars: { origin: location.origin, autoplay: 0, playsinline: 1, controls: 1 },
     events: {
       onReady: ({ target }: { target: YouTubePlayer }) => {
         if (!events.active()) return;
-        if (kind === 'replay') target.cueVideoById({ videoId: id, startSeconds: offsetSeconds });
+        if (kind === 'replay') {
+          // onReady means the API accepts commands. The asynchronous cue can
+          // cancel a playVideo() issued before YouTube reaches CUED (state 5).
+          waitingForCue = true;
+          try {
+            target.cueVideoById({ videoId: id, startSeconds: events.position() });
+          } catch {
+            events.failed('YouTube could not load this replay.');
+          }
+          return;
+        }
         events.ready();
       },
       onStateChange: ({ data }: { data: number }) => {
+        if (!events.active()) return;
+        if (data === 5 && waitingForCue) {
+          waitingForCue = false;
+          events.ready();
+        }
         if (data === 0) events.ended();
         if (data === 1) events.playing();
         if (data === 2) events.paused();
+        if (data === 3) events.buffering();
       },
-      onAutoplayBlocked: events.blocked,
-      onError: ({ data }: { data: number }) => events.failed(youtubeErrors[data] ?? 'YouTube playback failed.')
+      onPlaybackRateChange: ({ data, target }: { data: number; target: YouTubePlayer }) => {
+        if (events.active() && kind === 'replay' && data !== 1) target.setPlaybackRate(1);
+      },
+      onAutoplayBlocked: whenActive(events.blocked),
+      onError: ({ data }: { data: number }) => {
+        if (events.active()) events.failed(youtubeErrors[data] ?? 'YouTube playback failed.');
+      }
     }
   });
+  delegateAutoplay(mount);
   return {
     play: () => player.playVideo(),
-    pause: () => player.pauseVideo(),
+    setMuted: muted => muted ? player.mute() : player.unMute(),
+    getMuted: () => player.isMuted(),
+    getCurrentTime: () => player.getCurrentTime(),
+    seek: seconds => player.seekTo(seconds, true),
     destroy: () => player.destroy()
   };
 }

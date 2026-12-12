@@ -1,0 +1,50 @@
+:host {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  container-type: size;
+  background:
+    repeating-linear-gradient(#08143122 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse, transparent 48%, #020a2666),
+    linear-gradient(90deg, #eee9dd 14.286%, #f5da54 0 28.571%, #53d3da 0 42.857%, #49c681 0 57.143%,
+      #d653ac 0 71.429%, #dc394c 0 85.714%, #3158b0 0) top / 100% 73% no-repeat,
+    linear-gradient(90deg, #3158b0 14.286%, #090f22 0 28.571%, #d653ac 0 42.857%, #090f22 0 57.143%,
+      #53d3da 0 71.429%, #090f22 0 85.714%, #eee9dd 0) top / 100% 81% no-repeat,
+    linear-gradient(90deg, #132758 18%, #fffaec 0 36%, #532973 0 54%, #090f22 0 72%,
+      #040812 0 79%, #121828 0 86%, #1f2539 0 93%, #090f22 0);
+}
+.slate {
+  width: min(92%, 44rem);
+  padding: clamp(10px, 4cqh, 28px) clamp(8px, 4cqw, 40px);
+  text-align: center;
+  color: var(--paper);
+  background: #071430;
+  border: 2px solid;
+  box-shadow: 0 0 0 5px #071430, 7px 8px #05091488;
+}
+strong {
+  font: 900 italic clamp(17px, min(6cqw, 10cqh), 42px)/1 Arial, sans-serif;
+  letter-spacing: -.04em;
+}
+.clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .8em;
+  margin-top: .6em;
+  font: 700 clamp(11px, 2cqmin, 16px) Consolas, monospace;
+  letter-spacing: .08em;
+  color: var(--yellow);
+}
+span { font-size: 1.65em; }
+p {
+  margin: .55em 0 0;
+  font: clamp(12px, 3cqmin, 18px)/1.25 Arial, sans-serif;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}

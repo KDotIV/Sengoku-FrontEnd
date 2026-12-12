@@ -19,7 +19,11 @@ test('displays the enabled QA channels and current guide states on desktop and m
     return route.abort();
   });
   page.on('response', async response => {
-    if (!response.url().endsWith('/guide') || !response.ok()) return;
+    if (!response.url().endsWith('/guide')) return;
+    if (!response.ok()) {
+      console.log('Guide read failed', new URL(response.url()).pathname, response.status());
+      return;
+    }
     const guide: ChannelGuide = await response.json();
     guides.set(guide.gameId, guide);
   });

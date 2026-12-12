@@ -8,29 +8,57 @@
   }
   @if (channels().length) {
     <app-watch-viewing-layout [minStream]="310">
-      <app-watch-stream-view streamPane [number]="selected()?.number ?? '–'" [channel]="selected()?.name ?? 'Watch Guide'"
+      <app-watch-stream-view #screen streamPane [number]="selected()?.number ?? '–'" [channel]="selected()?.name ?? 'Watch Guide'"
         [title]="selected()?.title ?? 'Checking channels…'" [artwork]="artwork()" [standby]="selected()?.standby ?? null">
         @if (state.media(); as media) {
-          <app-watch-guide-player player [media]="media" (ended)="state.ended()" />
+          <app-watch-guide-player player [media]="media" [(mutePreference)]="mutePreference"
+            (playing)="state.rememberPlaying()" (ended)="state.ended()" />
         } @else if (!selected()) {
           <p player class="tuning" role="status">Checking channels…</p>
         }
         @if (selected(); as item) {
           <div controls class="now-controls">
-            <strong [class.live]="item.kind === 'live'">{{ item.label }}</strong>
+            <div class="on-air">
+              <strong [class.live]="item.kind === 'live'" [class.replay]="item.kind === 'replay'">{{ item.label }}</strong>
+              @if (item.airtime) { <span class="time" [title]="item.when">{{ item.airtime }}</span> }
+            </div>
             @if (item.live.length > 1) {
-              <select #choice aria-label="Choose live broadcast" (change)="state.selectLive(item.live[choice.selectedIndex])">
+              <select #choice aria-label="Choose live broadcast" (change)="tune(item.id, item.live[choice.selectedIndex])">
                 @for (stream of item.live; track stream.provider + stream.sessionId) {
                   <option [value]="$index" [selected]="stream === item.stream">
                     {{ providerName(stream.provider) }} · {{ liveName(stream) }} ({{ stream.key }})
                   </option>
                 }
               </select>
-            } @else if (item.when) { <span class="time">{{ item.when }}</span> }
+            }
             @if (item.kind === 'unavailable') {
               <button type="button" (click)="state.retry(item.id)">Retry guide</button>
-            } @else if (item.kind === 'replay') {
-              <button type="button" (click)="state.rejoin()">Rejoin schedule</button>
+            }
+            @if (player(); as active) {
+              @switch (active.state()) {
+                @case ('loading') { <span role="status">Tuning in…</span> }
+                @case ('delayed')
+                @case ('blocked') {
+                  <button type="button" class="play" (click)="active.tune(mutePreference() ?? false)">Play</button>
+                  <span class="assist" role="status">
+                    @if (active.state() === 'blocked') { Autoplay was blocked. Press Play to start {{ active.provider() }}. }
+                    @else { {{ active.provider() }} is taking longer to start. Press Play to try again. }
+                  </span>
+                  <a [href]="active.link()" target="_blank" rel="noopener" referrerpolicy="strict-origin-when-cross-origin">
+                    Open on {{ active.provider() }} <span aria-hidden="true">↗</span>
+                  </a>
+                }
+              }
+              @if (active.canAdjustSound()) {
+                <button type="button" class="sound" (click)="active.toggleMute()"
+                  [attr.aria-label]="active.muted() ? 'Unmute' : 'Mute'" [title]="active.muted() ? 'Unmute' : 'Mute'">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <path fill="currentColor" stroke="none" d="M2 9h4l6-5v16l-6-5H2z"/>
+                    @if (active.muted()) { <path d="m16 9 6 6m0-6-6 6"/> }
+                    @else { <path d="M15 9q3 3 0 6m3-9q6 6 0 12"/> }
+                  </svg>
+                </button>
+              }
             }
             @if (item.available) {
               <button type="button" (click)="showSchedule(item.id)">Schedule <span aria-hidden="true">↗</span></button>
@@ -39,7 +67,7 @@
         }
       </app-watch-stream-view>
       <app-channel-lineup guidePane [channels]="channels()" [selectedId]="selected()?.id"
-        (choose)="state.select($event)" (schedule)="showSchedule($event)" />
+        (choose)="tune($event)" (schedule)="showSchedule($event)" />
     </app-watch-viewing-layout>
   } @else if (state.rosterStatus() !== 'unavailable') {
     <div class="notice" role="status">

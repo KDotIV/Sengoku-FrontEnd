@@ -12,8 +12,11 @@ export interface GuideRow {
   channel: GuideChannel;
   status: Status;
   guide: ChannelGuide | null;
+  /** Monotonic timestamp corresponding to this guide's serverTime. */
+  observedAt?: number;
 }
 
+const lastChannelKey = 'battleledger.watch-guide.last-game';
 const refreshMs = 30_000;
 const staleMs = 60_000;
 const instant = (date: string) => parseUtcDate(date)!.getTime(); // Validated by the guide reader.
@@ -42,9 +45,10 @@ class ChannelPoll extends Poll {
   expiry?: number;
   version = -1;
   serverTime = -1;
+  requestedAt = -1;
   observedAt = -1;
+  expiresAt = -1;
   readonly preference = signal<string | undefined>(undefined);
-  revision = 0;
 
   stop(): void {
     this.cancel();
@@ -72,16 +76,20 @@ export class WatchGuideState {
   readonly media = computed<WatchGuideMedia | null>(() => {
     const guide = this.selected()?.guide;
     if (!guide) return null;
+    const poll = this.polls.get(guide.gameId)!;
     const stream = this.live();
     if (stream) return {
       provider: stream.provider, kind: 'live', id: stream.key, offsetSeconds: 0,
+      validUntil: poll.expiresAt,
       identity: [guide.gameId, 'live', session(stream), stream.key].join(':')
     };
     if (guide.kind !== 'replay' || !guide.replay || guide.offsetSeconds === null) return null;
     const { video, startsAt } = guide.replay;
     return {
       provider: video.provider, kind: 'replay', id: video.videoId, offsetSeconds: guide.offsetSeconds,
-      identity: [guide.gameId, 'replay', video.provider, video.videoId, instant(startsAt), this.polls.get(guide.gameId)?.revision].join(':')
+      validUntil: poll.expiresAt,
+      startedAt: poll.observedAt - (poll.serverTime - instant(startsAt)),
+      identity: [guide.gameId, 'replay', video.provider, video.videoId, instant(startsAt)].join(':')
     };
   });
 
@@ -117,14 +125,16 @@ export class WatchGuideState {
     this.polls.get(guide.gameId)?.preference.set(session(stream));
   }
 
+  rememberPlaying(): void {
+    const guide = this.selected()?.guide;
+    if (!guide || !this.media()) return;
+    try { localStorage.setItem(lastChannelKey, String(guide.gameId)); }
+    catch { /* Storage is optional in private or restricted browsers. */ }
+  }
+
   retry(gameId?: number): void {
     if (gameId === undefined) this.readRoster();
     else this.read(gameId);
-  }
-
-  rejoin(): void {
-    const guide = this.selected()?.guide;
-    if (guide?.kind === 'replay') this.read(guide.gameId, true);
   }
 
   ended(): void {
@@ -177,7 +187,7 @@ export class WatchGuideState {
     });
   }
 
-  private read(id: number, rejoin = false): void {
+  private read(id: number): void {
     const poll = this.polls.get(id);
     if (!poll || this.document.hidden) return;
     poll.cancel();
@@ -192,18 +202,22 @@ export class WatchGuideState {
           return;
         }
         poll.version = guide.version;
-        // An identical timestamp cannot renew the original freshness lease.
-        if (time > poll.serverTime) poll.observedAt = start;
+        // Estimate network transit for the player clock, but expire conservatively
+        // from request start. Repeated server times cannot extend either clock.
+        if (time > poll.serverTime) {
+          poll.requestedAt = start;
+          poll.observedAt = (start + performance.now()) / 2;
+        }
         poll.serverTime = time;
         const until = guide.nextTransitionAt ? Math.min(staleMs, instant(guide.nextTransitionAt) - time) : staleMs;
-        const remaining = until - (performance.now() - poll.observedAt);
+        poll.expiresAt = poll.requestedAt + until;
+        const remaining = poll.expiresAt - performance.now();
         clearTimeout(poll.expiry);
         if (remaining <= 0) {
           this.update(id, 'unavailable');
           poll.schedule(() => this.read(id), true);
           return;
         }
-        if (rejoin) poll.revision++;
         // API order carries no rank. Keep the viewer's choice while eligible,
         // otherwise choose deterministically, independent of response order.
         if (!guide.live.some(item => session(item) === poll.preference())) {
@@ -229,14 +243,19 @@ export class WatchGuideState {
   }
 
   private update(id: number, status: Status, guide: ChannelGuide | null = null): void {
-    this.rows.update(rows => rows.map(row => row.channel.gameId === id ? { ...row, status, guide } : row));
+    const observedAt = guide ? this.polls.get(id)?.observedAt : undefined;
+    this.rows.update(rows => rows.map(row => row.channel.gameId === id ? { ...row, status, guide, observedAt } : row));
     this.chooseInitial();
   }
 
   private chooseInitial(): void {
     const rows = this.rows();
     if (this.selectedId() !== null || rows.some(row => row.status === 'loading')) return;
-    const initial = rows.find(row => row.guide?.kind === 'live') ??
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(lastChannelKey); } catch { /* Use normal tuning order. */ }
+    const initial = rows.find(row => String(row.channel.gameId) === saved &&
+      (row.guide?.kind === 'live' || row.guide?.kind === 'replay')) ??
+      rows.find(row => row.guide?.kind === 'live') ??
       rows.find(row => row.guide?.kind === 'replay') ?? rows.find(row => row.guide) ?? rows[0];
     if (initial) this.selectedId.set(initial.channel.gameId);
   }

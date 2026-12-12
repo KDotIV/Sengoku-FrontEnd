@@ -1,22 +1,26 @@
 # BattleLedger MVP priorities
 
 Updated December 12, 2026 after frontend Watch Guide implementation.
-Reviewed frontend base `0b68e1f`, Backend through `8f20f83` and Junes `f8ef462`.
-The connected viewer is implemented locally. Frontend deployment and successful
-provider playback are still open. No account, deployment or worker changes are
-authorized by this list.
+Reviewed frontend through `e198a52`, Backend through `8f20f83` and Junes `f8ef462`.
+The connected viewer now has local autoplay and schedule synchronization changes.
+Local YouTube playback advanced in installed Firefox and regular Chrome.
+Deployed playback checks remain open. No account, deployment or worker
+changes are authorized by this list.
 
 ## P0 — release gates for Watch Guide
 
 | Order | Owner | Acceptance |
 | --- | --- | --- |
-| 1 | Frontend and Junes | Resolve YouTube error 5 during an approved replay. Check actual progress at the scheduled position, pause, rejoin and slot expiry. Confirm YouTube per-video status handling. The [QA handback](watch-guide-integration-handoff.md) records the time, revisions, real data and failed player check. |
+| 1 | Frontend and Junes | Installed Firefox and Chrome confirmed local muted autoplay and sustained rejoin after pause. Verify sound on selection and real slot expiry in an approved window. Track error 5 in test browsers separately. Confirm per-video status handling. See the [browser comparison](watch-guide-integration-handoff.md#youtube-startup-investigation-december-12). |
 | 2 | Frontend and deployment owner | After an authorized deployment, verify anonymous reads, native playback and fullscreen on BattleLedger and Azure. Check desktop and phone layouts, including external playback when too small. |
 | 3 | Junes operator and frontend | Confirm monitoring coverage and approval before the [Strive pilot](../../Sengoku-Junes/docs/tournament-pilot.md) planned for December 14, 7:30–11:59 PM Eastern. Staging is complete. Verify a qualified live tournament through discovery, both public reads and real playback. Check live interruption and return to the current program. Verify a separately approved curated podcast when available. |
 
 The time-sensitive pilot needs coordination in parallel with the replay check.
 Junes owns all publication and activation. Preserve disabled polling until separately
 authorized. A catalogue entry alone cannot supply programming.
+The viewer switches as soon as it receives an eligible live selection. Detecting
+unscheduled changes between 30-second reads needs a
+[Junes notification contract](watch-guide-integration-handoff.md#junes-handoff-for-immediate-live-interruptions).
 
 ## P1 — frontend work that can proceed in parallel
 

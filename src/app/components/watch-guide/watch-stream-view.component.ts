@@ -1,8 +1,11 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, ElementRef, HostListener, inject, input, output, signal, ViewChild } from '@angular/core';
+import type { StandbyMessage } from './channel-listing';
+import { WatchTestPatternComponent } from './watch-test-pattern.component';
 
 @Component({
   selector: 'app-watch-stream-view',
+  imports: [WatchTestPatternComponent],
   templateUrl: './watch-stream-view.component.html',
   styleUrl: './watch-stream-view.component.css'
 })
@@ -10,7 +13,7 @@ export class WatchStreamViewComponent {
   readonly number = input.required<string>();
   readonly channel = input.required<string>();
   readonly title = input.required<string>();
-  readonly standby = input<{label: string; description: string} | null>(null);
+  readonly standby = input<StandbyMessage | null>(null);
   readonly artwork = input<string | undefined>();
   readonly preview = input(false);
   readonly failedArt = signal('');

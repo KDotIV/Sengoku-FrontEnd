@@ -3,7 +3,8 @@
 ## Connected frontend and QA handback — December 12, 2026
 
 This section supersedes the December 6 proposals below for the current release.
-Frontend started from `0b68e1f`. Backend advanced from `e2036ba` to `8f20f83`. Junes advanced to
+The initial integration started from `0b68e1f`. The playback changes below build on
+frontend `e198a52`. Backend advanced from `e2036ba` to `8f20f83`. Junes advanced to
 `f8ef462` during implementation. The [Junes rollout record](../../Sengoku-Junes/docs/worker-azure-deployment.md)
 identifies QA API `45712b0`, Worker `ae75286`, schema 6 and disabled discovery.
 The [MVP priorities](mvp-priorities.md) separate implementation from release acceptance.
@@ -20,24 +21,63 @@ The [MVP priorities](mvp-priorities.md) separate implementation from release acc
   is no extra live query. The lineup shows current and upcoming programming.
   Schedule opens the full upcoming list in local time without tuning away.
   Reservations have no playable source. Failed reads remove playable media.
-- Initial selection prefers an eligible live channel, then a replay, then an
-  available channel. Multiple streams have no server ranking. The initial
-  selection uses a deterministic provider and session ordering. A viewer can
+- Remember the last game ID in local storage only after a provider confirms
+  playback. If that enabled channel has programming, restore it on return.
+  Otherwise prefer an eligible live channel, then a replay, then an available
+  channel. Storage failures have no effect on playback. Multiple streams have
+  no server ranking. The initial selection uses a deterministic provider and
+  session ordering. A viewer can
   change streams. A manual channel choice survives background refreshes.
 - Poll the visible page every 30 seconds, with a hard deadline of 60 seconds
   or the next transition measured conservatively from request start. Refresh
   immediately at transitions, reconnect, visibility restoration and player end.
   Stop playback in hidden tabs. Respect equal-version withdrawals. A disabled
   channel triggers a catalogue refresh. Read failures back off from 5 to 60 seconds.
-- Playback is manual. The selected player receives the Twitch login or
-  YouTube video key for live sessions and the recording ID for a replay.
-  Start at the returned offset, including zero. Normal reads preserve a paused
-  or independently positioned player. Rejoin schedule requests a fresh offset.
-  Watch Guide uses the official [Twitch player](https://dev.twitch.tv/docs/embed/video-and-clips/)
+- Start muted when the player is ready and more than half visible. Selecting a
+  channel or another eligible stream requests sound unless the viewer muted it
+  during this visit. Keep the mute choice in memory only. If the browser blocks
+  audible playback, retry muted once. If playback is still blocked, offer Play.
+  Keep the provider's pause, captions, volume and settings available. The footer
+  shows the source, local airtime, sound toggle and Schedule. Show direct links
+  only for blocked, failed or undersized players. Watch Guide uses the official
+  [Twitch player](https://dev.twitch.tv/docs/embed/video-and-clips/)
   and the [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference)
   with [privacy-enhanced embeds](https://support.google.com/youtube/answer/171780).
   Below the actual player minima of 400×300 for Twitch or 200×200 for YouTube,
   offer a direct provider link. No video goes through the development proxy.
+- Junes time drives tuning, pause recovery and standby. Estimate the local
+  monotonic timestamp of each new server sample at the request midpoint.
+  Include elapsed time while the lineup and player load. Junes validates the
+  full replay slot and our reader checks its offset. At 14:31:00, a replay
+  starting at 14:00:00 should play at 1,860 seconds. On resume, seek to the
+  current position. Once the first frame plays, correct a startup delay over
+  five seconds if the provider reports a positive position. During continuous
+  playback, correct drift over five seconds on two consecutive ten-second
+  checks. Preserve pauses during polls. Keep YouTube
+  replays at normal speed via its playback rate API. Never seek live streams.
+  Native controls, ads, keyframes and browser policy can affect actual timing.
+  The owner's automatic rejoin decision supersedes the earlier suggestion to
+  preserve manual seeks and show a separate Rejoin schedule button. Leave the
+  [provider controls unobscured](https://developers.google.com/youtube/terms/required-minimum-functionality).
+- Empty and reserved channels show a test pattern. Count down only to a
+  published future recording. A reservation cannot predict a live broadcast.
+  At the boundary, wait for a valid guide before playing anything.
+
+### Junes handoff for immediate live interruptions
+
+The existing contract covers all player controls and schedule calculations.
+No Provider change is needed. The frontend switches as soon as an accepted
+guide names eligible live coverage and follows the current guide when it ends.
+Scheduled boundaries trigger reads, but an unscheduled live arrival or early
+withdrawal can remain unknown until the next 30-second poll plus request time.
+
+If immediate detection between polls is required, Junes should publish an
+approved notification mechanism and reconnect behavior. No notification
+endpoint is assumed here. A channel change notification should trigger a fresh
+anonymous guide read, including at the same version, without supplying playable
+media itself. Verify an interruption just after a poll, withdrawal during a
+replay, missed changes during disconnect, and a live ending after the original
+slot expires. Never restart the interrupted slot or move the later schedule.
 
 ### Local verification
 
@@ -49,9 +89,9 @@ The regular development server still expects a local Provider for account checks
 
 | Command | Scope and observations |
 | --- | --- |
-| `npm run test:unit` | 310 passed, including contract validation, refresh timing, withdrawals, live takeover, replay recovery, provider errors and sizing |
-| `npm run test:e2e:watch-guide` | 11 Chrome tests passed using intercepted data and SDKs, including native fullscreen, keyboard navigation, mobile layout, a future replay and automatic end of slot |
-| `npm run test:e2e:vip` | Six synthetic tests passed, including assigning a game, conflict recovery, catalogue failure, permission denials and disable |
+| `npm run test:unit` | 320 passed, including asynchronous cue completion, slow starts, server time, persistent drift, pause recovery, muted fallback, provider errors, late callbacks and sizing |
+| `npm run test:e2e:watch-guide` | 16 Chrome tests passed with simulated data and SDKs. Coverage includes muted entry, channel changes, blocked autoplay, preference and channel memory, pause, takeover and return, schedule boundaries, standby countdown, fullscreen and mobile layout |
+| `npm run test:e2e:vip` | Six synthetic tests passed during the initial integration, including assigning a game, conflict recovery, catalogue failure, permission denials and disable |
 | `npx tsc -p e2e/tsconfig.json` and `npm run build` | Passed. Component styles include warnings above 2 kB. The enforced 4 kB maximum is unchanged |
 | `npm run test:e2e:watch-guide-qa` | Reads current public QA channels and guides through the local HTTPS dev server. Simulates an anonymous Provider session and blocks external media in the roster test. Playback test runs only with an explicit game ID |
 
@@ -63,8 +103,8 @@ empty at version 0. UMvC3 (game 18) returned the version 1 replay
 **TNS UMvC3 Season 8 Championship - Top 16**. Its single approved window was
 19:00:00–20:44:56 UTC. Do not reuse this schedule or hardcode its video ID.
 
-The official YouTube frame loaded the selected video. In the final Chrome
-check the server returned 825 seconds at 19:13:45 UTC. The embed fit a 390px
+In the earlier manual-player check the official YouTube frame loaded the
+selected video. Junes returned 825 seconds at 19:13:45 UTC. The embed fit a 390px
 viewport and the selected view entered and exited native fullscreen. Rejoin
 schedule refreshed the frame and direct link to 827 seconds at 19:13:47 UTC.
 **Playback failed with YouTube error 5** in headless Chrome and Edge. The app
@@ -72,14 +112,78 @@ offered Retry player and Open on YouTube. A separate unmodified YouTube iframe
 without Angular also stayed at zero with no playable data during the check.
 The cause remains unresolved. Requested offsets do not prove observed playback.
 
+The owner subsequently saw the recording play in a mock test. The screenshot
+shows 28:52 elapsed, without a simultaneous Junes clock sample. With the new
+autoplay changes, Chrome again displayed all eight QA channels at both widths.
+The separate opt-in playback check allowed only game 18's current YouTube slot.
+Both headless and headed Chrome and headed Edge reported error 5. At
+20:03:32 UTC, Edge received version 1 at 3,812 seconds. Ten media responses
+returned HTTP 200, but the player failed to advance. Retry player and Open on
+YouTube appeared. These checks did not establish the cause or verify real
+autoplay, pause recovery or synchronization. Log only aggregate media status
+counts. Keep media URLs, headers and browser state out of reports.
+
+#### YouTube startup investigation, December 12
+
+Two independent issues surfaced. The frontend called `playVideo()` immediately
+after `cueVideoById()`. The player briefly reported buffering and then settled
+on CUED. On the same local HTTPS build, both Chrome and Playwright Firefox
+made zero media requests over 41 seconds without a click. The frontend now
+waits for CUED before starting a YouTube replay. Live streams still use READY.
+The [IFrame API](https://developers.google.com/youtube/iframe_api_reference)
+uses separate callbacks for state 5 (cued), error 5 (HTML5 playback failure)
+and autoplay denial. The simulated player now finishes its cue asynchronously.
+
+For the browser comparison, a one-off development build on
+`http://localhost:4287` used disposable profiles, anonymous public reads
+restricted to the catalogue and this game 18 slot, and one official player.
+No request interception or manual Play click was needed. Media stayed on
+YouTube. The comparison measured provider events and elapsed video time.
+
+| Browser and launch | Result with the cue fix |
+| --- | --- |
+| Installed Firefox 162, directly launched headless | At 20:20:53–20:21:05 UTC playback advanced from 4,850 to 4,862 seconds. |
+| Installed Chrome 159, directly launched in a regular window | At 20:22:14–20:22:26 UTC playback advanced from 4,931 to 4,943 seconds. |
+| Installed Chrome 159, headless | Error 5, even outside Playwright. |
+| Chrome 159 with Playwright, regular window | Error 5 with both isolated and persistent temporary contexts, even with routing disabled. |
+| Playwright Firefox 159, headless | Error 5 both through Playwright and with the same test executable launched directly. [Playwright uses its own patched Firefox build](https://playwright.dev/docs/browsers#firefox). |
+
+Installed Firefox also confirmed muted entry through the official API at
+20:29:05 UTC. Pause held at 5,347 seconds through a successful guide refresh
+for 10.5 seconds. Resume rejoined at 5,360 seconds, then reached 5,368 at
+20:29:29 UTC, about one second behind the schedule. The check used the
+player API for pause and resume. Chrome also started muted but showed
+variable buffering. One first reading lagged eight seconds, motivating the
+initial position correction above. An earlier Chrome check stalled after a
+seek. Both final single-browser checks on the updated local build confirmed
+muted entry, a 10.5-second pause through a refreshed guide and sustained
+playback after automatic rejoin. Times below are UTC, positions in seconds.
+
+| December 12 check | Paused | Refreshed Junes offset | Rejoined | Last observation |
+| --- | ---: | --- | --- | --- |
+| Installed Firefox | 5,553 | 5,558 at 20:32:38 | 5,567 at 20:32:47 | 5,580 at 20:33:00 |
+| Installed Chrome, regular window | 5,612 | 5,617 at 20:33:37 | 5,626 at 20:33:46 | 5,639 at 20:33:59 |
+
+The remaining error is environment-dependent. Neither Playwright routing
+nor a retry click is necessary to reproduce it. The exact cause remains
+unknown. The opt-in test now measures muted entry without clicking Play,
+separates a slow start from an explicit denial and still fails on provider
+errors. Playwright Firefox reported error 5 with media readiness at zero
+despite ten HTTP 200 POST responses. Its independent catalogue check saw
+five of eight guides on the first run, then passed with all eight on desktop
+and mobile. A successful guide read alone cannot verify playback.
+
 ### Release checks still open
 
 1. During an approved current airing, set `WATCH_GUIDE_REPLAY_GAME` to its
-   numeric ID for the QA command. Optionally set `WATCH_GUIDE_BROWSER=msedge`.
+   numeric ID for the QA command. Chrome is the default. Other options are
+   `WATCH_GUIDE_BROWSER=msedge` or `WATCH_GUIDE_BROWSER=firefox` with the
+   matching Playwright Firefox build installed.
    Use an isolated test session. This opt-in test contacts YouTube and requires
    playback progress. Verify in a regular browser on both deployed origins,
    `https://battleledger.io` and `https://wonderful-rock-033284310.4.azurestaticapps.net`.
-   Record revision, time, game, provider, actual play position, rejoin, mobile
+   Record revision, time, game, provider, actual play position, muted entry,
+   sound on selection, pause and automatic rejoin, mobile
    fallback, fullscreen and end-of-slot result. Local proxy checks cannot prove
    deployed CORS or playback. Keep the end-of-slot check open for a real airing.
 2. Junes should confirm an upstream check for each video's

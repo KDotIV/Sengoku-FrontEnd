@@ -242,7 +242,20 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   from the same enabled catalogue as the VIP game picker. The only current
   programming authority is `GET /api/tv/channels/{gameId}/guide`. Never race
   `/live` against it or infer airtimes. Preserve every enabled row. Use the
-  returned selection, validated identities and one manual official player.
+  returned selection, validated identities and one visible official player.
+  Start muted. An explicit channel choice requests sound unless the viewer
+  muted it during this visit. Retry a blocked audible start muted once, then
+  offer Play. Keep native pause, captions, quality and volume available. Keep
+  the cable footer compact and show provider links only for recovery.
+  Wait for YouTube's CUED state before starting a replay. Keep state 5 (cued),
+  error 5 (HTML5 playback failure) and autoplay denial distinct. The opt-in QA
+  playback check must measure progress without clicking Play. Compare failures
+  with a regular browser during an approved slot before diagnosing the provider.
+  Use Junes server time plus monotonic elapsed time for replay tune-in, resume
+  and persistent drift correction. Never seek live. Switch on confirmed live
+  coverage and rejoin the current program when it ends. Restore only the last
+  successfully played game ID if it still has programming. Standby uses the
+  test pattern and counts down only to a published recording.
   Respect replay offsets including zero, withdrawals at the same version, hidden
   tabs, expiry and read failures. Keep retry and direct provider links available.
   See [Watch Guide completion handoff](docs/watch-guide-integration-handoff.md) for

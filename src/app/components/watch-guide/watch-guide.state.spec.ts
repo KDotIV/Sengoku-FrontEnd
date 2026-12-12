@@ -108,7 +108,7 @@ describe('Connected Watch Guide state', () => {
     expect(state.media()?.kind).toBe('live');
   }));
 
-  it('keeps a replay mounted until explicit rejoin and drops withdrawals at the same version', scenario(() => {
+  it('refreshes the clock without replacing the player and drops withdrawals at the same version', scenario(() => {
     catalogue().flush(lineup.slice(0, 1));
     read().flush(replay());
     const identity = state.media()?.identity;
@@ -117,10 +117,10 @@ describe('Connected Watch Guide state', () => {
     read().flush(replay(30));
     expect(state.media()?.identity).toBe(identity);
     expect(state.media()?.offsetSeconds).toBe(30);
-    state.rejoin();
-    expect(state.media()?.identity).toBe(identity);
+    state.retry(18);
     read().flush(replay(40));
-    expect(state.media()?.identity).not.toBe(identity);
+    expect(state.media()?.identity).toBe(identity);
+    expect(state.media()?.startedAt).toBe(-10_000);
     expect(state.media()?.offsetSeconds).toBe(40);
     state.retry(18);
     read().flush(empty(41));
@@ -147,6 +147,9 @@ describe('Connected Watch Guide state', () => {
     catalogue().flush(lineup.slice(0, 1));
     tick(2000);
     read().flush(replay(1795));
+    expect(state.selected()?.observedAt).toBe(1000);
+    expect(state.media()?.startedAt).toBe(1000 - 1795000);
+    expect(state.media()?.validUntil).toBe(5000);
     tick(2999);
     expect(state.media()?.offsetSeconds).toBe(1795);
     tick(1);

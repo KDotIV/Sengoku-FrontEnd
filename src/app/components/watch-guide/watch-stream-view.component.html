@@ -10,15 +10,19 @@
     </button>
   </header>
   @if (standby(); as message) {
-    <div class="standby-stage">
-      @if (preview()) { <p class="preview-label"><span aria-hidden="true">◆</span> SYNTHETIC BROADCAST PREVIEW</p> }
-      <div class="standby-art">
-        @if (artwork() && failedArt() !== artwork()) { <img [src]="artwork()" alt="" (error)="failedArt.set(artwork()!)" /> }
-        @else { <strong>{{ channel() }}</strong> }
+    @if (message.testPattern) {
+      <app-watch-test-pattern [message]="message" />
+    } @else {
+      <div class="standby-stage">
+        @if (preview()) { <p class="preview-label"><span aria-hidden="true">◆</span> SYNTHETIC BROADCAST PREVIEW</p> }
+        <div class="standby-art">
+          @if (artwork() && failedArt() !== artwork()) { <img [src]="artwork()" alt="" (error)="failedArt.set(artwork()!)" /> }
+          @else { <strong>{{ channel() }}</strong> }
+        </div>
+        <div class="standby-copy"><strong>{{ message.label }}</strong><p>{{ message.description }}</p></div>
+        <div class="signal-strip" aria-hidden="true"></div>
       </div>
-      <div class="standby-copy"><strong>{{ message.label }}</strong><p>{{ message.description }}</p></div>
-      <div class="signal-strip" aria-hidden="true"></div>
-    </div>
+    }
   } @else { <ng-content select="[player]" /> }
   <footer class="stream-footer">
     <ng-content select="[controls]" />
