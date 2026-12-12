@@ -1,25 +1,39 @@
 # BattleLedger MVP priorities
 
-Updated December 12, 2026 after frontend Watch Guide implementation.
-Reviewed frontend through `e198a52`, Backend through `8f20f83` and Junes `f8ef462`.
-The connected viewer now has local autoplay and schedule synchronization changes.
-Local YouTube playback advanced in installed Firefox and regular Chrome.
-Deployed playback checks remain open. No account, deployment or worker
-changes are authorized by this list.
+Updated December 12, 2026. Reviewed frontend `eb63728`, Backend `8f20f83`
+and Junes `f8ef462`, plus the [Junes rehearsal and demo update](watch-guide-integration-handoff.md#rehearsal-and-demo-coverage).
+The next decision is whether to activate discovery for
+**TNS Strive #235 on Monday, December 14, 7:30–11:59 PM EST**. The owner
+confirmed monitoring coverage. The #235 runbook requires separate approval
+before activating discovery.
+
+## Completed — Watch Guide deployment
+
+- [Azure deployed both Watch Guide commits](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49023754495).
+  BattleLedger and the Azure default hostname served the expected bundles.
+  Both passed anonymous reads for all eight games, channel switching, standby
+  and Schedule at 1440px and 390px, plus desktop navigation and standby fullscreen.
+- BattleLedger played the UMvC3 YouTube replay muted, resumed after pause
+  and returned to standby at the end of its first airing. The game
+  stayed selected and the player was removed. Installed Firefox and Chrome
+  also passed timed rejoin checks locally. See the
+  [deployment results and limits](watch-guide-integration-handoff.md#december-12-deployment-results).
 
 ## P0 — release gates for Watch Guide
 
 | Order | Owner | Acceptance |
 | --- | --- | --- |
-| 1 | Frontend and Junes | Installed Firefox and Chrome confirmed local muted autoplay and sustained rejoin after pause. Verify sound on selection and real slot expiry in an approved window. Track error 5 in test browsers separately. Confirm per-video status handling. See the [browser comparison](watch-guide-integration-handoff.md#youtube-startup-investigation-december-12). |
-| 2 | Frontend and deployment owner | After an authorized deployment, verify anonymous reads, native playback and fullscreen on BattleLedger and Azure. Check desktop and phone layouts, including external playback when too small. |
-| 3 | Junes operator and frontend | Confirm monitoring coverage and approval before the [Strive pilot](../../Sengoku-Junes/docs/tournament-pilot.md) planned for December 14, 7:30–11:59 PM Eastern. Staging is complete. Verify a qualified live tournament through discovery, both public reads and real playback. Check live interruption and return to the current program. Verify a separately approved curated podcast when available. |
+| 1 | Owner and Junes operator | [Before #235](watch-guide-twitch-pilot.md#before-the-window), reconfirm coverage, edition, single expected Twitch feed, monitoring and stop readiness. Record the activation decision. |
+| 2 | Junes operator and frontend | [During the approved window](watch-guide-twitch-pilot.md#during-separately-approved-monitoring), correlate fresh Twitch liveness, game 33945 and an active streamed set. Match the same session in public live and guide reads. Keep acceptance open if nothing qualifies. |
+| 3 | Frontend | [Check both deployed hosts](watch-guide-twitch-pilot.md#viewer-checks-on-both-origins) for advancing Strive video, sound on selection, explicit mute, fullscreen, phone fallback and removal of expired media. |
+| 4 | Owner, operator and frontend | [Close the pilot](watch-guide-twitch-pilot.md#closeout-and-handback) at the cutoff or earlier stop. Confirm shutdown, public disappearance and the selected channel's return to current programming. |
+| 5 | Frontend and Junes | Verify replay interruption and timed return only during an approved overlap on the same channel. Verify a curated live podcast separately. Confirm YouTube per-video status handling and outstanding [provider checks](watch-guide-integration-handoff.md#release-checks-still-open) during future approved programming. |
 
-The time-sensitive pilot needs coordination in parallel with the replay check.
-Junes owns all publication and activation. Preserve disabled polling until separately
-authorized. A catalogue entry alone cannot supply programming.
-The viewer switches as soon as it receives an eligible live selection. Detecting
-unscheduled changes between 30-second reads needs a
+The approved December 14–19 demo window is 2–7 PM EST daily. The last recording may
+finish later and overlap #235. Verify the actual guide at entry and exit.
+Record live takeover and timed return separately. Standby is valid when
+no program remains. Detecting unscheduled
+changes between the viewer's 30-second reads needs a
 [Junes notification contract](watch-guide-integration-handoff.md#junes-handoff-for-immediate-live-interruptions).
 
 ## P1 — frontend work that can proceed in parallel
@@ -30,6 +44,7 @@ unscheduled changes between 30-second reads needs a
 | 2 | Tournament Finder and Home | Match [Provider search](../../Sengoku-Backend/SengokuProvider.API/Controllers/EventController.cs) with one supported priority, remove inactive National, handle no results and missing regions, parse UTC dates safely and use the returned event link. Verify game IDs independently of the Junes roster. Online-only browsing needs an approved public search contract if requested. |
 | 3 | VIP administration | Shared catalogue and synthetic save, conflict and disable tests are complete. Verify the deployed picker, role restrictions, CSRF, version conflicts and disable with an authorized test source. |
 | 4 | Accounts and BracketRunner | Recheck registration with and without linking, real OAuth callback, session persistence, league registration, snapshot generation and anonymous sharing on the deployed build. Record public evidence only. |
+| 5 | Watch Guide automation | Investigate [YouTube error 5 in test browsers](watch-guide-integration-handoff.md#youtube-startup-investigation-december-12) separately. Keep real media progress assertions and synthetic regression checks. Never replay the expired UMvC3 slot. |
 
 ## P1 — waiting for Backend
 

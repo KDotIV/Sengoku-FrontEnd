@@ -79,8 +79,11 @@ public QA HTTPS origin above. Development uses `/junes` through the GET-only
 [dev proxy](../proxy.development.cjs) which discards local headers and response
 cookies. Provider still uses its existing local proxy. Rebuild after changing
 the origin. The synthetic browser suite exercises game selection, preserving a
-saved ID on catalogue failure, conflict recovery and disable. Authenticated
-deployed browser acceptance is still open.
+saved ID on catalogue failure, conflict recovery and disable. The
+[December 12 deployment](watch-guide-integration-handoff.md#december-12-deployment-results)
+verified public catalogue reads on both origins. Authenticated editor
+acceptance remains open. The [Strive pilot](watch-guide-twitch-pilot.md)
+uses a tournament source and requires no VIP edit.
 
 With no origin, failed CORS/network access, or invalid catalogue response, the editor
 shows game options unavailable and offers an explicit reload. It preserves existing
@@ -90,21 +93,18 @@ server remains authoritative for validating membership, including saved stale ID
 
 ## Backend/Junes handoff and acceptance prerequisites
 
-No new browser DTO or endpoint is needed for the existing VIP editor. User requests
-and a timed Watch Guide have separate gaps in the
-[Watch Guide completion handoff](watch-guide-integration-handoff.md).
+No new browser DTO or endpoint is needed for the existing VIP editor. Member
+submissions still need the separate [channel request contract](vip-source-request-handoff.md).
 Owners should verify the following in an authorized environment before deployed acceptance:
 
-1. Configure the frontend for the intended public API deployment and verify actual
-   browser catalogue reads. The QA origin and allowed-origin checks are documented;
-   localhost testing still needs an owner-approved exact HTTPS origin or local
-   proxy arrangement. Do not use the Worker address or send account credentials.
+1. Verify the deployed Admin picker loads the same public catalogue as Watch
+   Guide. Keep the request anonymous. Development already uses the GET-only proxy.
 2. Junes `738b743` records authenticated Provider-to-Junes registry GET and revoked
    session denials. This is non-browser read evidence; complete browser session,
    write/CSRF and persisted-version acceptance separately with server-only credentials.
-3. The committed Junes deployment record now reports schema 005/rc.3 and compatible
-   API/Worker hosts. Verify the target still matches that evidence before acceptance.
-   Polling remains disabled; deployment does not approve sources or program airings.
+3. The [Junes deployment record](../../Sengoku-Junes/docs/worker-azure-deployment.md)
+   reports schema 6 with discovery disabled. Verify the target before acceptance.
+   Any source change or broadcast activation needs its own authorization.
 4. Verify an authorized Admin can list/create/edit/disable, sees effective versions
    after reload, and can reconcile stale/uncertain saves. Verify ordinary, expired
    and revoked sessions remain denied, and missing/invalid CSRF cannot save.

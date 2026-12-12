@@ -1,9 +1,14 @@
 # Current integration context — December 6, 2026
 
-**December 12 update.** The [current MVP priorities](mvp-priorities.md) and
-[connected Watch Guide handoff](watch-guide-integration-handoff.md) supersede
-the historical preview, deferred replay, empty Junes configuration and feed
-authorization observations below. Recheck deployments before live acceptance.
+**December 12 update.** Azure deployed frontend `eb63728`. Both public
+origins loaded all eight QA game guides. BattleLedger played the UMvC3
+YouTube replay and returned to standby. See the [deployment evidence](watch-guide-integration-handoff.md#december-12-deployment-results)
+and [current MVP priorities](mvp-priorities.md). Junes subsequently published
+the [eight-channel rehearsal](watch-guide-integration-handoff.md#rehearsal-and-demo-coverage).
+The [December 14 Twitch pilot](watch-guide-twitch-pilot.md)
+has staging approval and confirmed monitoring coverage. Activation needs a
+separate owner decision. These records supersede the older preview, replay,
+Junes configuration and feed authorization observations below.
 
 The original source/handoff assessment below is historical, not a deployment or
 runtime certification. Read alongside [AGENTS.md](../AGENTS.md). Subsequent frontend

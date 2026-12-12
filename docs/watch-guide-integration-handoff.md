@@ -2,12 +2,53 @@
 
 ## Connected frontend and QA handback — December 12, 2026
 
-This section supersedes the December 6 proposals below for the current release.
-The initial integration started from `0b68e1f`. The playback changes below build on
-frontend `e198a52`. Backend advanced from `e2036ba` to `8f20f83`. Junes advanced to
-`f8ef462` during implementation. The [Junes rollout record](../../Sengoku-Junes/docs/worker-azure-deployment.md)
-identifies QA API `45712b0`, Worker `ae75286`, schema 6 and disabled discovery.
-The [MVP priorities](mvp-priorities.md) separate implementation from release acceptance.
+**Deployed.** The next P0 check is the [Twitch pilot for Strive #235](watch-guide-twitch-pilot.md).
+The owner confirmed monitoring coverage. The #235 discovery runbook still
+requires a separate activation decision. This section supersedes the December 6
+proposals and the earlier local-only playback observations.
+
+### December 12 deployment results
+
+The [Azure build and deploy job](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49023754495)
+succeeded on `main` for [`eb63728`](https://github.com/KDotIV/Sengoku-FrontEnd/commit/eb63728402ebcf5cc336230fbc673dd4139325af),
+including the connected guide from `e198a52`. Both public origins returned HTTP 200
+and served `main-2ZHWMBKQ.js` and `chunk-BevxSmK9.js`, matching the local production
+build. The channel memory and playback recovery messages were present in the deployed code.
+
+| Where | Verified on December 12 |
+| --- | --- |
+| [BattleLedger](https://battleledger.io/watch-guide) and [Azure default hostname](https://wonderful-rock-033284310.4.azurestaticapps.net/watch-guide) | In fresh Chrome sessions at 1440px and 390px, the catalogue and all eight guides loaded from Junes without credentials. Channel switching, standby, opening and dismissing Schedule, and page width passed. No uncaught page errors were observed. |
+| Both hosts, desktop | Home card and navigation targeted the connected guide. The Home card opened it. The standby screen entered and exited fullscreen. |
+| BattleLedger, in-app browser | Game 18 played the approved UMvC3 YouTube recording muted. The player advanced from 1:44:20 to 1:44:34, paused, then showed 1:44:47 playing after resume. The selected channel returned to Broadcast Standby automatically. |
+| BattleLedger, independent end check | At 20:44:55.999 UTC Junes still reported `replay` at offset 6,295. The first observed `empty` response was at 20:45:01.048 UTC. Version stayed 1. UMvC3 remained selected, with zero players and no upcoming recording. These samples bound the observed change without proving frame-exact cutoff. |
+
+**Scope for Junes and Backend.** This closes the BattleLedger replay and
+end-of-slot checks in the [Junes P0 handoff](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md#broadcast-activation-p0).
+That UMvC3 slot ended at 20:44:56 UTC. Playback on
+the Azure default hostname, a physical phone, sound on selection and provider
+fullscreen remain unverified. The [error 5 investigation](#youtube-startup-investigation-december-12)
+remains a separate automated-browser issue.
+
+The deployed frontend uses the public **QA** Junes API. Reviewed Backend
+`8f20f83` and Junes `f8ef462`. The [Junes rollout record](../../Sengoku-Junes/docs/worker-azure-deployment.md)
+identifies API `45712b0`, Worker `ae75286`, schema 6 and disabled discovery.
+The frontend deployment changed neither service. See the [MVP priorities](mvp-priorities.md)
+for remaining acceptance work.
+
+### Rehearsal and demo coverage
+
+Junes confirmed the December 12 rehearsal began at 4 PM EST. Anonymous QA
+reads at 21:00:35–36 UTC returned `replay` on eight channels, 15 published
+slots in total and zero live items. Strive returned version 1 with two slots.
+UMvC3 returned version 2 with a new slot. These reads verify publication only.
+
+Junes also confirmed owner approval to reuse the 15 TNS recordings after
+fresh checks daily from December 14 through 19, 2–7 PM EST. The last recording
+may finish after 7 PM. Verified live coverage from linked tournament streams
+across the eight games takes priority. Junes owns publication and discovery.
+Check each day's actual guide before testing. The public contract is unchanged.
+The [Strive pilot](watch-guide-twitch-pilot.md#before-the-window) tracks the
+separate #235 activation decision and possible replay overlap.
 
 ### Viewer behavior
 
@@ -26,8 +67,8 @@ The [MVP priorities](mvp-priorities.md) separate implementation from release acc
   Otherwise prefer an eligible live channel, then a replay, then an available
   channel. Storage failures have no effect on playback. Multiple streams have
   no server ranking. The initial selection uses a deterministic provider and
-  session ordering. A viewer can
-  change streams. A manual channel choice survives background refreshes.
+  session ordering. A viewer can change streams. A manual channel choice
+  survives background refreshes.
 - Poll the visible page every 30 seconds, with a hard deadline of 60 seconds
   or the next transition measured conservatively from request start. Refresh
   immediately at transitions, reconnect, visibility restoration and player end.
@@ -53,8 +94,8 @@ The [MVP priorities](mvp-priorities.md) separate implementation from release acc
   current position. Once the first frame plays, correct a startup delay over
   five seconds if the provider reports a positive position. During continuous
   playback, correct drift over five seconds on two consecutive ten-second
-  checks. Preserve pauses during polls. Keep YouTube
-  replays at normal speed via its playback rate API. Never seek live streams.
+  checks. Preserve pauses during polls. Keep YouTube replays at normal speed
+  via its playback rate API. Never seek live streams.
   Native controls, ads, keyframes and browser policy can affect actual timing.
   The owner's automatic rejoin decision supersedes the earlier suggestion to
   preserve manual seeks and show a separate Rejoin schedule button. Leave the
@@ -175,29 +216,21 @@ and mobile. A successful guide read alone cannot verify playback.
 
 ### Release checks still open
 
-1. During an approved current airing, set `WATCH_GUIDE_REPLAY_GAME` to its
-   numeric ID for the QA command. Chrome is the default. Other options are
-   `WATCH_GUIDE_BROWSER=msedge` or `WATCH_GUIDE_BROWSER=firefox` with the
-   matching Playwright Firefox build installed.
-   Use an isolated test session. This opt-in test contacts YouTube and requires
-   playback progress. Verify in a regular browser on both deployed origins,
-   `https://battleledger.io` and `https://wonderful-rock-033284310.4.azurestaticapps.net`.
-   Record revision, time, game, provider, actual play position, muted entry,
-   sound on selection, pause and automatic rejoin, mobile
-   fallback, fullscreen and end-of-slot result. Local proxy checks cannot prove
-   deployed CORS or playback. Keep the end-of-slot check open for a real airing.
+1. **Twitch tournament.** Follow the [Strive #235 checklist](watch-guide-twitch-pilot.md)
+   for approval, operator checks, both public reads, actual playback and exit.
+   Verify interruption and timed return only if that channel also has an
+   approved replay. A curated live podcast needs separate dated approval.
 2. Junes should confirm an upstream check for each video's
    [Made for Kids designation](https://developers.google.com/youtube/data/guides/made_for_kids_status)
    and required handling before rollout. The public guide carries no such field.
    Confirm eligibility upstream or publish an additive contract if the viewer
    must handle different playback policies. Keep API secrets out of the browser.
-3. Junes owns source activation and monitoring. Strive #235 was staged only
-   for December 14, 7:30–11:59 PM Eastern. Follow the
-   [pilot runbook](../../Sengoku-Junes/docs/tournament-pilot.md) with separate
-   owner approval. Verify fresh game and streamed-set evidence, matching public
-   live and guide reads, actual Twitch playback and the transition back to the
-   current program. A curated podcast needs its own approved dated program.
-   This frontend change did not enable polling, deploy hosts or write QA data.
+3. **Further YouTube checks.** During a future approved replay, check playback
+   on the Azure default hostname, audio preference, fullscreen and narrow-screen
+   recovery. The opt-in local QA test uses `WATCH_GUIDE_REPLAY_GAME` only for
+   an approved current YouTube game. Chrome is the default. Optional
+   `WATCH_GUIDE_BROWSER` values include `msedge` and `firefox` with the matching
+   Playwright build. Keep the variable unset for the Twitch pilot.
 
 ---
 
@@ -363,7 +396,7 @@ and `https://wonderful-rock-033284310.4.azurestaticapps.net`, without credential
 Unapproved origins received no CORS permission; localhost was not added. These probes
 do not establish deployed browser playback or cookie behavior.
 
-The [rollout record](../../Sengoku-Junes/docs/worker-azure-deployment.md#current-schema-5-rollout--december-6-2026)
+The [rollout record](../../Sengoku-Junes/docs/worker-azure-deployment.md#schema-5-application-rollout--december-6-2026)
 records healthy API/Worker source `873f71d`, schema 005/private DatabaseAssets rc.3.
 Polling stays disabled; source/VIP/observation counts are zero. Catalog sync/maintenance
 run independently. Old schema-4/API-unavailable notes are historical; health is not playback.
