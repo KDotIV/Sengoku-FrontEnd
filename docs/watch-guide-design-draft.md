@@ -18,13 +18,12 @@ retain their own game's programming and identity. This latest owner direction
 supersedes the first draft's prohibition on a dominant player. It retains the fixed
 game lineup rather than substituting a transient list of broadcasters.
 
-`WatchViewingLayoutComponent` gives the stream 66% of the available pane space by
-default. Use the Stream size slider or drag the horizontal divider to change the
-vertical split. The focused divider also accepts Up/Down, Shift+Up/Down for larger
-steps, and Home/End. Reset restores the default split. Minimum heights preserve both
-panes; the lower guide scrolls internally instead of extending the whole lineup
-below the viewing area. At compact guide heights, secondary category/footer controls
-are hidden to leave room for listings; every channel and program remains available.
+**December 12 layout update.** Both the preview and the connected guide give
+the stream 66% of the available viewing height by default. Use the Stream size
+slider or drag the horizontal divider to resize it. The focused divider also
+accepts Up/Down, Shift+Up/Down for larger steps, and Home/End. Reset restores
+the default. The lineup always expands to show every row. Scroll the page
+to see lower channels, even when the player is at its largest.
 
 ## Visual direction
 
@@ -37,9 +36,8 @@ are hidden to leave room for listings; every channel and program remains availab
   fighting-game character. Existing local game artwork appears in the selected
   program summary, reused through the shared catalogue.
 - CRT texture is subtle, static and optional. Nothing flashes or auto-scrolls.
-- On phones, the grid scrolls horizontally and vertically inside its bounded pane
-  while game labels stay pinned horizontally. The full eight-channel lineup remains
-  available below the selected stream.
+- On phones, swipe horizontally through the schedule while game labels stay
+  pinned. Vertical swipes scroll the page.
 
 Select a program with a click or Enter to change the selected stream preview.
 Program info opens its separate information dialog; Escape closes the dialog and
@@ -112,8 +110,8 @@ remains 2 kB. The preview is lazy-loaded, and no dependency or global style was 
 
 All five dedicated browser checks passed for the revised layout: persistent
 channels/category highlighting; stream selection, optional details/focus restoration
-and arrow navigation; 390px internal scrolling with pinned labels, bounded panes
-and no document overflow; slider/keyboard/pointer split adjustment; and native
+and arrow navigation; 390px horizontal scrolling with pinned labels and no
+document width overflow; slider/keyboard/pointer adjustment; and native
 preview fullscreen entry/exit with simulated rejection recovery. The successful
 fullscreen transition uses Chrome's native API; the later denial is simulated.
 Unsupported-browser handling is implemented, but is not separately established by

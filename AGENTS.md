@@ -264,11 +264,11 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   [design context](docs/current-integration-context.md#watch-guide-design-review--december-6).
   The owner's latest layout puts the selected stream above a persistent lineup of
   game-specific channels (e.g. Tekken, City of the Wolves, Avatar Legends). The stream
-  takes most of the viewing area by default (66%); users adjust the vertical split
-  with a slider or pointer/keyboard divider. The lower guide scrolls within its
-  bounds and preserves channel identity and each game's programming. This supersedes
-  the earlier prohibition on a dominant player; it does not authorize substituting
-  transient broadcasters for the fixed game channels. The December 12
+  defaults to 66% of the available viewing height. Users adjust it with the
+  slider or pointer/keyboard divider. Keep the full lineup in page flow at
+  every stream size, including the maximum. The page scrolls vertically.
+  Narrow screens retain horizontal schedule scrolling with pinned channel
+  names. Keep each game's identity independent of its broadcasters. The December 12
   [Junes handoff](../Sengoku-Junes/docs/watch-guide-replay-handoff.md) includes
   live tournaments, curated live podcasts and scheduled tournament replays.
 - The first [Watch Guide design draft](docs/watch-guide-design-draft.md) lives at

@@ -1,4 +1,4 @@
-import { afterRenderEffect, Component, ElementRef, inject, input, output } from '@angular/core';
+import { Component, ElementRef, inject, input, output } from '@angular/core';
 import type { ChannelListing } from './channel-listing';
 
 @Component({
@@ -14,23 +14,6 @@ export class ChannelLineupComponent {
   readonly highlights = ['All', 'Live', 'Replay'] as const;
   highlight: typeof this.highlights[number] = 'All';
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  constructor() {
-    afterRenderEffect(() => {
-      const id = this.selectedId();
-      if (id === undefined) return;
-      const host = this.element.nativeElement;
-      const box = host.querySelector<HTMLElement>('.scrollbox');
-      const row = host.querySelector<HTMLElement>('[data-game="' + id + '"]');
-      const header = host.querySelector<HTMLElement>('.head');
-      if (!box || !row || !header) return;
-      // Reveal an initially tuned channel inside the lineup, without scrolling the page past the player.
-      const bounds = box.getBoundingClientRect(), cell = row.getBoundingClientRect();
-      const top = bounds.top + header.offsetHeight, bottom = bounds.top + box.clientHeight;
-      if (cell.top < top) box.scrollTop += cell.top - top;
-      else if (cell.bottom > bottom) box.scrollTop += cell.bottom - bottom;
-    });
-  }
 
   navigate(event: KeyboardEvent): void {
     const current = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-row]');

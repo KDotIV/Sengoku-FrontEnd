@@ -62,6 +62,10 @@ separate #235 activation decision and possible replay overlap.
   is no extra live query. The lineup shows current and upcoming programming.
   Schedule opens the full upcoming list in local time without tuning away.
   Reservations have no playable source. Failed reads remove playable media.
+- Resizing the viewer changes only its height. The full lineup stays below
+  the divider and the page scrolls vertically. On narrow screens the schedule
+  scrolls horizontally with pinned game names. Choosing a channel brings the
+  viewer back into view.
 - Remember the last game ID in local storage only after a provider confirms
   playback. If that enabled channel has programming, restore it on return.
   Otherwise prefer an eligible live channel, then a replay, then an available

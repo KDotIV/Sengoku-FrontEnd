@@ -93,7 +93,7 @@ test('selects a stream, opens optional program details and browses neighboring p
   await expect(info).toBeFocused();
 });
 
-test('at 390px scrolls the schedule internally while game labels stay visible', async ({ page }) => {
+test('at 390px scrolls the schedule horizontally while game labels stay visible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/watch-guide/preview');
   const guide = page.locator('.watch-guide');
@@ -135,6 +135,7 @@ test('at 390px scrolls the schedule internally while game labels stay visible', 
     expect(schedule!.height).toBeGreaterThan(100);
     expect(stream!.y).toBeGreaterThanOrEqual(bounds!.y - 1);
     expect(schedule!.y + schedule!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height + 1);
+    expect(await scrollbox.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
     widths = await bodyWidth();
     expect(widths.body).toBeLessThanOrEqual(widths.viewport);
     expect(widths.document).toBeLessThanOrEqual(widths.viewport);
@@ -175,6 +176,7 @@ test('resizes the stream with the native slider, separator keys and dragging wit
   await expect(range).toHaveValue(String(min));
   await divider.press('End');
   await expect(range).toHaveValue(String(max));
+  expect(await page.locator('.scrollbox').evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
   await page.locator('.watch-deck').screenshot({ path: 'test-results/watch-guide/guide-stream-focus.png', animations: 'disabled' });
 
   await divider.press('Home');

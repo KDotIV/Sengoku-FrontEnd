@@ -196,6 +196,43 @@ test('opens from Home and keeps the real channel roster visible on standby', asy
   expect(data.errors).toEqual([]);
 });
 
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`keeps the full lineup in page flow when resizing the viewer at ${viewport.width}px`, async ({ page }) => {
+    const data = await setup(page);
+    data.guides.set(roster[0].gameId, youtubeReplay(roster[0].gameId));
+    data.guides.set(18, youtubeReplay(18));
+    await page.setViewportSize(viewport);
+    await page.goto('/watch-guide');
+    const rows = page.locator('.lineup .row');
+    const last = rows.last().locator('.program');
+    await expect(rows).toHaveCount(roster.length);
+    await expect(last).toContainText('Invitational finals');
+    await expect(rows.first().locator('.program')).toHaveAttribute('aria-pressed', 'true');
+    const slider = page.getByRole('slider', { name: 'Stream size' });
+    const divider = page.getByRole('separator', { name: 'Resize stream and guide' });
+    const max = await slider.getAttribute('max');
+    for (const key of ['Home', 'End']) {
+      await divider.press(key);
+      const height = await slider.getAttribute(key === 'Home' ? 'min' : 'max');
+      await expect(page.locator('.stream-pane')).toHaveCSS('height', height + 'px');
+      await expect(slider).toHaveAttribute('max', max!);
+      const box = page.locator('.lineup .scrollbox');
+      expect(await box.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+      const bottom = await last.evaluate(el => el.getBoundingClientRect().bottom);
+      expect(await page.locator('.guide-footer').evaluate(el => el.getBoundingClientRect().top))
+        .toBeGreaterThanOrEqual(bottom);
+    }
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(last).toBeInViewport({ ratio: .99 });
+    await last.click();
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.stream-view')).toBeInViewport({ ratio: .99 });
+    await expect(page.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
+    expect(data.errors).toEqual([]);
+  });
+}
+
 test('autoplays a replay muted, enables sound on channel selection and stops for a reservation', async ({ page }) => {
   const data = await setup(page);
   const fixture = replay(18);

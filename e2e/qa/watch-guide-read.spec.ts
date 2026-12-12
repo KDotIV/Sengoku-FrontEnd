@@ -51,6 +51,13 @@ test('displays the enabled QA channels and current guide states on desktop and m
     await expect(page.locator('.stream-identity p')).toHaveText(channels[0].name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator('.watch-guide').screenshot({ path: `test-results/watch-guide-qa/connected-${width}.png` });
+    const size = page.getByRole('slider', { name: 'Stream size' });
+    await size.press('End');
+    await expect(size).toHaveValue((await size.getAttribute('max'))!);
+    const lineup = page.locator('.lineup');
+    expect(await lineup.locator('.scrollbox').evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+    await lineup.screenshot({ path: `test-results/watch-guide-qa/lineup-${width}.png` });
+    await page.getByRole('button', { name: 'Reset viewing layout' }).click();
   }
   expect(unexpected).toEqual([]);
 });
