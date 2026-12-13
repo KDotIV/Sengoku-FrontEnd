@@ -5,6 +5,8 @@ with request deduplication and cooldowns. [Junes' local measurements](junes-requ
 show shared-IP crossings. Junes confirmed `Enforce` on QA API `3b63bea`.
 The [frontend QA preview](watch-guide-integration-handoff.md#qa-preview-and-api-access)
 served the same bundles but could not read either API through CORS.
+Keep BattleLedger as the [single standing frontend](mvp-priorities.md#single-frontend-and-production-release)
+and defer production origin and cookie verification to release.
 Worker `f9599ae` is armed for [continuous QA](../../Sengoku-Junes/docs/continuous-programming.md),
 including the [December 14 Twitch pilot](watch-guide-twitch-pilot.md).
 See [MVP priorities](mvp-priorities.md) for outstanding checks. These records

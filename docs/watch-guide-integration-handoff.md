@@ -30,7 +30,10 @@ build by SHA-256. Application code and the public release were unchanged.
 Session responses were simulated anonymously and provider media was blocked.
 Both failure cases used synthetic recovery data. Verify actual rejections
 from an approved origin under [controlled conditions](#rate-limit-browser-checks).
-Do not widen CORS for a temporary preview. PR previews exist while the PR is open.
+Keep PR previews outside both allowlists. The owner chose
+[one standing frontend](mvp-priorities.md#single-frontend-and-production-release).
+The [workflow](../.github/workflows/azure-static-web-apps-wonderful-rock-033284310.yml)
+updates a temporary preview on PR changes and requests cleanup on closure.
 
 #### Public release
 
@@ -187,7 +190,8 @@ are separate.
 ### Rate limit browser checks
 
 For [release sign-off](junes-request-limits-handoff.md#remaining-verification),
-use a separately authorized, controlled deployment with real Junes responses.
+use the existing approved frontend origin and real Junes responses during
+an authorized check. Exercise deliberate failures in isolation.
 Record the frontend and API revisions, effective origin, browser, viewport,
 UTC times, status, readable delay and recovery outcome. Keep malformed-header
 and other injected cases labeled synthetic. Do not load test QA.

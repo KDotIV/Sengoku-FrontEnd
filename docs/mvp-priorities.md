@@ -1,11 +1,45 @@
 # BattleLedger MVP priorities
 
 Updated December 12, 2026. Frontend `0f20cf2` is deployed. Reviewed Backend
-`717060e` and the Junes handoff at `3b63bea`.
+`717060e` and the [Junes rollout report](../../Sengoku-Junes/docs/watch-guide-request-limits.md#qa-evidence-and-outstanding-acceptance)
+at `fc31060` for API `3b63bea`.
 **Junes QA enforcement is active.** Check shared-network impact, monitoring,
 database capacity and browser recovery before closing P0.
 The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
 is armed separately. Actual live takeover and timed return remain open.
+
+## Single frontend and production release
+
+**December 12 owner decision.** Keep [BattleLedger](https://battleledger.io)
+as the only standing frontend to control costs. Use local tests and approved
+checks on the existing site. Keep temporary PR previews outside both API
+allowlists. A separate QA frontend, QA subdomain and preview access to
+authenticated accounts are outside the current plan.
+
+**Deferred until production release**
+
+- [ ] **Frontend and API owners** confirm the production Provider and Junes
+  URLs, TLS and rollback targets. The [current build](../src/environments/environment-api.prod.ts)
+  points to both QA APIs. Verify the actual browser destinations after release.
+- [ ] **API owners** review each exact HTTPS frontend origin. Keep CORS in
+  the applications and exclude wildcards, paths, trailing slashes and temporary
+  preview hosts. Review every entry before replacing a list. Explicit Junes
+  settings replace its fallback origins. An Azure hostname that redirects to
+  BattleLedger does not establish a second browser origin for testing.
+- [ ] **Provider** verify `Authentication__AllowedOrigins__<index>`, sign-in,
+  session persistence, sign-out, CSRF preflight and rejection of invalid tokens.
+  Check Secure, HttpOnly and SameSite cookie behavior in supported browsers.
+  Prefer same-site API hosting if available. See the
+  [account contract](../../Sengoku-Backend/docs/account-authentication.md).
+- [ ] **Junes** verify `Frontend__AllowedOrigins__<index>` and anonymous,
+  credential-free catalogue and guide GETs. Preserve the
+  [read policy](../../Sengoku-Junes/src/Junes.Api/ApiHost.cs) and keep admin
+  keys out of the browser.
+- [ ] **Frontend and operations** verify public leagues and guides from the
+  approved origin, denial from an unrelated origin and a temporary preview,
+  and [browser recovery](watch-guide-integration-handoff.md#rate-limit-browser-checks)
+  from controlled 429 and 503 responses. Confirm readable `Retry-After` on
+  rate limits, monitoring, capacity, alert delivery and rollback readiness.
 
 ## Completed — Watch Guide deployment
 
@@ -37,8 +71,8 @@ Four staggered viewers exceeded 60 catalogue/guide reads per minute on
 12 of 72. Four synchronized viewers crossed at least one threshold on
 32 of 72. A single viewer, including pop-out and return, stayed within limits.
 Junes [verified `3b63bea` on QA](junes-request-limits-handoff.md#qa-rollout).
-After restart errors, 42 reads over 79 seconds under enforcement produced
-no 429s, 5xx responses or counter failures.
+The extended sample of 153 admitted reads included two guide 500s after
+startup, with no 429s or counter failures. Database reliability remains open.
 
 The [QA rollout decision](junes-request-limits-handoff.md) retains 100/minute,
 20/second and 60 catalogue/guide reads per minute per IP. Track results in

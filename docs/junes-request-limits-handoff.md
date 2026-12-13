@@ -83,7 +83,8 @@ quota test or rollback rehearsal.
 | --- | --- |
 | Observe | 13 planned checks passed. Insights recorded 84 reads with no threshold crossings and two distinct counters during timed checks. |
 | Restart | Four 5xx responses occurred in other traffic during the initial startup window. Two admitted requests encountered PostgreSQL errors during the switch to `Enforce`. The catalogue recovered. |
-| Enforce | Both hosts passed readiness and all eight guides passed with unchanged versions. Over 79 seconds, 42 reads produced no 429s, counter failures or 5xx responses. The intentional unknown-channel check was the only non-200 response. The 95th percentile latency was 81.8 ms. |
+| Enforce, first 79 seconds of monitoring | Both hosts passed readiness and all eight guides passed with unchanged versions. Of 42 reads, 41 succeeded and the intentional unknown-channel check returned 404. The 95th percentile latency was 81.8 ms. |
+| [Extended sample through 10:39:50 PM EST](../../Sengoku-Junes/docs/watch-guide-request-limits.md#qa-evidence-and-outstanding-acceptance) | The same window grew to 153 admitted reads, including 149 successes, one intentional 404, one 499 and two guide 500s with PostgreSQL exceptions after startup. There were no 429s or counter failures. The 95th percentile latency was 85.8 ms. |
 
 This sample covers ordinary reads. It cannot establish venue capacity or
 actual browser behavior after a denied request. See the
@@ -108,7 +109,9 @@ and distinguish operator reports, isolated tests and actual browser results.
   the read. `Enforce` returns an uncached `503` before storage.
 - [ ] **Junes and operations — verify capacity and alerts.** Confirm export
   of `Junes.Api.PublicReads` and delivery of alerts. PostgreSQL reached 39
-  active connections. Reconcile startup errors and measure remaining capacity.
+  active connections. Investigate startup and later guide failures. The
+  cause is unconfirmed. Junes found no enabled directly scoped metric alerts
+  on the three checked resources. Broader coverage remains unknown.
   Track crossings by policy and route, unavailable decisions, actual 429s and
   5xx separately. Correlate latency and in-flight reads with database pool
   usage, waits and timeouts. The [Worker rollout](../../Sengoku-Junes/docs/worker-azure-deployment.md#vip-discovery-rollout)
