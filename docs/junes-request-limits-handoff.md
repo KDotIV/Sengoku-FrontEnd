@@ -1,10 +1,9 @@
 # Sengoku-Junes handoff for Watch Guide request limits
 
-**December 12, 2026 · P0 · QA verification in progress.** The owner approved
-an API-only QA rollout using the original thresholds. Junes starts in `Observe`,
-verifies the active package and monitoring, then evaluates the switch to
-`Enforce`. The decision applies to Junes QA only. Shared-network risk and
-release verification remain open.
+**December 12, 2026 · P0 · Enforced on Junes QA.** The owner approved
+an API-only QA rollout using the original thresholds. Junes verified
+`Observe` and switched to `Enforce`. Shared-network risk, database capacity
+and production readiness remain open.
 
 - **Frontend** [deployed `0f20cf2`](watch-guide-integration-handoff.md#december-12-deployment-results).
   It shares overlapping public reads, limits repeated interactions to a
@@ -12,10 +11,8 @@ release verification remain open.
   The browser cannot enforce an IP quota.
 - **Junes** committed the [limiter and handoff](../../Sengoku-Junes/docs/watch-guide-request-limits.md)
   in `3b63bea`. [CI passed](https://github.com/KDotIV/Sengoku-Junes/actions/runs/49061537591).
-  The operator reported the QA API active on that revision and all 13 planned
-  observation checks passing. This checkpoint supersedes the previous API
-  baseline `45712b0`. Check the [QA record](../../Sengoku-Junes/infrastructure/api-qa.json)
-  and operator handback for subsequent mode changes.
+  The operator confirmed that revision replaced QA API `45712b0`. Check the
+  [QA record](../../Sengoku-Junes/infrastructure/api-qa.json) for subsequent changes.
 - **Separate scopes.** The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
   concerns the Worker. Its discovery budget and the
   [Provider proposal](backend-request-limits-handoff.md) are independent.
@@ -75,7 +72,24 @@ catalogue growth. Production thresholds remain undecided.
   and six 429s. Two live reads filled the shared public allowance of ten.
   Azure counter sharing remains unverified.
 
-## Before enabling enforcement
+## QA rollout
+
+The [QA record](../../Sengoku-Junes/infrastructure/api-qa.json) confirms the
+switch to `Enforce` at 10:32 PM EST on December 12. One API instance uses
+`Local` counters. The Worker stayed unchanged. The operator recorded no live
+quota test or rollback rehearsal.
+
+| Phase | QA evidence |
+| --- | --- |
+| Observe | 13 planned checks passed. Insights recorded 84 reads with no threshold crossings and two distinct counters during timed checks. |
+| Restart | Four 5xx responses occurred in other traffic during the initial startup window. Two admitted requests encountered PostgreSQL errors during the switch to `Enforce`. The catalogue recovered. |
+| Enforce | Both hosts passed readiness and all eight guides passed with unchanged versions. Over 79 seconds, 42 reads produced no 429s, counter failures or 5xx responses. The intentional unknown-channel check was the only non-200 response. The 95th percentile latency was 81.8 ms. |
+
+This sample covers ordinary reads. It cannot establish venue capacity or
+actual browser behavior after a denied request. See the
+[preview and BattleLedger comparison](watch-guide-integration-handoff.md#qa-preview-and-api-access).
+
+## Remaining verification
 
 The QA rollout decision is recorded above. Track each check independently
 and distinguish operator reports, isolated tests and actual browser results.
@@ -86,17 +100,15 @@ and distinguish operator reports, isolated tests and actual browser results.
   clients behind one public IP share one. Ignore arbitrary forwarded addresses. The QA
   inventory showed a single instance and an allow-all main-site rule. No shared
   Redis, Front Door or API Management was visible in the inspected subscription.
-- [ ] **Junes — verify counter behavior.** Confirm the instance count, bounded
-  local capacity and reset on restart. Before scale-out verify a shared store
+- [ ] **Junes — verify counter behavior.** Monitor bounded local capacity
+  and the reset on restart. Before scale-out verify a shared store
   with consistent limits, mode and key material across replicas, expiry and
   no silent eviction. Rehearse missing peer, exhausted capacity and store
   outage in isolation. `Observe` records an unavailable decision and permits
   the read. `Enforce` returns an uncached `503` before storage.
-- [ ] **Junes and operations — verify observation.** Confirm the active mode,
-  QA export of `Junes.Api.PublicReads` and delivery of alerts. Application
-  Insights recorded four 5xx responses in other traffic during the first
-  checks. PostgreSQL reached 39 active connections. Reconcile the errors and
-  capacity before treating the successful probes as evidence of headroom.
+- [ ] **Junes and operations — verify capacity and alerts.** Confirm export
+  of `Junes.Api.PublicReads` and delivery of alerts. PostgreSQL reached 39
+  active connections. Reconcile startup errors and measure remaining capacity.
   Track crossings by policy and route, unavailable decisions, actual 429s and
   5xx separately. Correlate latency and in-flight reads with database pool
   usage, waits and timeouts. The [Worker rollout](../../Sengoku-Junes/docs/worker-azure-deployment.md#vip-discovery-rollout)

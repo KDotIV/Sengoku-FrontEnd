@@ -2,13 +2,17 @@
 
 Updated December 12, 2026. Frontend `0f20cf2` is deployed. Reviewed Backend
 `717060e` and the Junes handoff at `3b63bea`.
-**Junes QA verification is in progress.** The owner approved an API-only
-rollout starting with observation. Check shared-network impact, monitoring
-and browser recovery before closing P0.
+**Junes QA enforcement is active.** Check shared-network impact, monitoring,
+database capacity and browser recovery before closing P0.
 The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
 is armed separately. Actual live takeover and timed return remain open.
 
 ## Completed — Watch Guide deployment
+
+- [QA preview #4](watch-guide-integration-handoff.md#qa-preview-and-api-access)
+  passed CI and synthetic 429 and 503 recovery checks. Both APIs denied the
+  preview origin through CORS. BattleLedger loaded all eight channel rows and
+  public leagues with the same frontend build.
 
 - [Azure deployed the browser request controls](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49059524186).
   BattleLedger loaded all eight QA guides at desktop and phone widths and
@@ -32,19 +36,21 @@ never reached. Three simultaneous starts exceeded 20/s on 7 of 27 reads.
 Four staggered viewers exceeded 60 catalogue/guide reads per minute on
 12 of 72. Four synchronized viewers crossed at least one threshold on
 32 of 72. A single viewer, including pop-out and return, stayed within limits.
-Junes reported `3b63bea` active on QA and 13 successful observation checks.
+Junes [verified `3b63bea` on QA](junes-request-limits-handoff.md#qa-rollout).
+After restart errors, 42 reads over 79 seconds under enforcement produced
+no 429s, 5xx responses or counter failures.
 
 The [QA rollout decision](junes-request-limits-handoff.md) retains 100/minute,
 20/second and 60 catalogue/guide reads per minute per IP. Track results in
-the [enforcement checklist](junes-request-limits-handoff.md#before-enabling-enforcement).
+the [remaining verification checklist](junes-request-limits-handoff.md#remaining-verification).
 Production thresholds remain open.
 
 | Priority | Owner | Acceptance |
 | --- | --- | --- |
-| P0 | Junes and Azure operations | Verify trusted client IPs on direct and edge paths, distinct and shared clients, counter failure behavior and shared counters before scale-out. Record the effective mode. |
+| P0 | Junes and Azure operations | Verify trusted client IPs on direct and edge paths, distinct and shared clients, counter failure behavior and shared counters before scale-out. |
 | P0 | Junes and owner | Verify exported metrics and alerts. Measure venue starts, transitions, reconnects and database headroom. Agree on thresholds with room for normal traffic. |
 | P0 | Frontend and Junes | [Verify real browser responses](watch-guide-integration-handoff.md#rate-limit-browser-checks) in a controlled environment, including CORS, `Retry-After`, 429 and 503 recovery, pop-out and same-version withdrawal. |
-| P0 | Owner and operations | Rehearse rollback to `Observe` or `Disabled` across instances. Record the enforcement decision, owner and rollback triggers. |
+| P0 | Owner and operations | Rehearse rollback to `Observe` or `Disabled` across instances. Record the production decision, owner and rollback triggers. |
 | P0 | [Provider](backend-request-limits-handoff.md) | Independently measure the proposed 100/minute and 20/second per IP, preserve existing policies and verify readable 429s. |
 | P1 | Provider and Azure operations | Evaluate 30 expensive searches per IP per minute. Review WAF coverage, response behavior and cost against measured traffic. |
 

@@ -2,13 +2,37 @@
 
 ## Connected frontend and QA handback — December 12, 2026
 
-**Frontend `0f20cf2` deployed.** Junes reported the
-[QA limiter](junes-request-limits-handoff.md) active on API `3b63bea` for
-observation. The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
+**Frontend `0f20cf2` deployed.** Junes reports
+[QA enforcement](junes-request-limits-handoff.md#qa-rollout) active on API
+`3b63bea`. The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
 is armed for live and replay checks, including the [Strive #235 window](watch-guide-twitch-pilot.md).
 Programming approval is separate from any rate limit rollout.
 
 ### December 12 deployment results
+
+#### QA preview and API access
+
+[Draft PR #4](https://github.com/KDotIV/Sengoku-FrontEnd/pull/4) deployed
+documentation revision `7f3627b` through the [Azure preview workflow](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49062012652).
+The production build and 346 unit tests passed locally. CI installed dependencies,
+built the site and uploaded it. Azure reported environment `4` ready. The
+[preview](https://wonderful-rock-033284310-4.centralus.4.azurestaticapps.net/watch-guide)
+returned HTTP 200. The main and connected guide bundles matched the local
+build by SHA-256. Application code and the public release were unchanged.
+
+| Chrome check | Result |
+| --- | --- |
+| Preview with real public QA reads | Both Junes catalogue and Provider league reads failed CORS. The viewer displayed Retry channels. This preview origin is outside the documented allowlists. |
+| BattleLedger comparison | The same main bundle loaded eight channel rows and the public league request returned 200. No CORS or uncaught page errors were observed. |
+| Preview at 1440px with an intercepted 429 | Ten reconnect events during a three-second `Retry-After` produced one catalogue retry after 3.01 seconds. |
+| Preview at 390px with an intercepted 503 | One catalogue retry after 5.02 seconds recovered to the synthetic standby channel. Both viewport checks passed without horizontal overflow or uncaught errors. |
+
+Session responses were simulated anonymously and provider media was blocked.
+Both failure cases used synthetic recovery data. Verify actual rejections
+from an approved origin under [controlled conditions](#rate-limit-browser-checks).
+Do not widen CORS for a temporary preview. PR previews exist while the PR is open.
+
+#### Public release
 
 **Request controls.** [Azure deployed `0f20cf2`](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49059524186).
 The BattleLedger bundles `main-G4MB4SND.js` and `chunk-CmyoveiL.js` matched the
@@ -162,7 +186,7 @@ are separate.
 
 ### Rate limit browser checks
 
-Before [enforcement sign-off](junes-request-limits-handoff.md#before-enabling-enforcement),
+For [release sign-off](junes-request-limits-handoff.md#remaining-verification),
 use a separately authorized, controlled deployment with real Junes responses.
 Record the frontend and API revisions, effective origin, browser, viewport,
 UTC times, status, readable delay and recovery outcome. Keep malformed-header

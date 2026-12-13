@@ -2,7 +2,9 @@
 
 **December 12 update.** [Azure deployed frontend `0f20cf2`](watch-guide-integration-handoff.md#december-12-deployment-results)
 with request deduplication and cooldowns. [Junes' local measurements](junes-request-limits-handoff.md)
-show shared-IP crossings. Junes reported API `3b63bea` on QA for observation.
+show shared-IP crossings. Junes confirmed `Enforce` on QA API `3b63bea`.
+The [frontend QA preview](watch-guide-integration-handoff.md#qa-preview-and-api-access)
+served the same bundles but could not read either API through CORS.
 Worker `f9599ae` is armed for [continuous QA](../../Sengoku-Junes/docs/continuous-programming.md),
 including the [December 14 Twitch pilot](watch-guide-twitch-pilot.md).
 See [MVP priorities](mvp-priorities.md) for outstanding checks. These records

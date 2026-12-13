@@ -14,6 +14,14 @@ outbound Start.gg calls out of the Provider inbound counts.
 
 ## Current behavior
 
+**December 12 handback.** Backend confirmed the scope below at `717060e`.
+Inbound global and burst limits, venue testing, Azure client attribution,
+shared counters, database headroom, alerts, browser recovery, rollback and
+approval remain open for Provider. [Junes QA enforcement](junes-request-limits-handoff.md#qa-rollout)
+applies only to public TV reads. [Frontend QA](watch-guide-integration-handoff.md#qa-preview-and-api-access)
+confirmed that public leagues were readable from BattleLedger. The temporary
+preview origin received no usable CORS grant.
+
 Reviewed frontend `0f20cf2` and Backend `717060e`. The
 [deployed browser controls](watch-guide-integration-handoff.md#frontend-request-controls)
 cover repeated searches. Provider rejection and recovery remain unverified
