@@ -135,7 +135,7 @@ function installPlayers() {
 async function setup(page: Page) {
   const data = {
     channels: roster, rosterError: false, guides: new Map(roster.map(({gameId}) => [gameId, empty(gameId)])),
-    reads: [] as number[], popupReads: [] as number[], errors: [] as string[]
+    catalogueReads: 0, reads: [] as number[], popupReads: [] as number[], errors: [] as string[]
   };
   // Cover the first pop-out navigation and its player before the new page loads.
   const context = page.context();
@@ -150,6 +150,7 @@ async function setup(page: Page) {
     expect(request.method()).toBe('GET');
     for (const key of ['authorization', 'x-csrf-token', 'x-junes-admin-key']) expect(request.headers()[key]).toBeUndefined();
     if (path === '/junes/api/tv/channels') {
+      if (request.frame().page() === page) data.catalogueReads++;
       return route.fulfill({ status: data.rosterError ? 503 : 200, json: data.channels });
     }
     const match = path.match(/^\/junes\/api\/tv\/channels\/(\d+)\/guide$/);
@@ -202,7 +203,8 @@ test('opens from Home and keeps the real channel roster visible on standby', asy
   await expect(page.locator('.stream-view')).toContainText('BROADCAST STANDBY');
   await expect(page.getByRole('timer')).toHaveCount(0);
   await expect(page.locator('.watch-guide')).not.toContainText(/Fictional|Smash Ultimate|SYNTHETIC/i);
-  expect(data.reads.sort()).toEqual(roster.map(item => item.gameId).sort());
+  expect(data.catalogueReads).toBe(1);
+  expect(data.reads).toEqual(roster.map(item => item.gameId));
   await page.getByRole('button', { name: 'Live', exact: true }).click();
   await expect(page.locator('[data-game]')).toHaveCount(8);
   const first = page.locator('[data-game="114292"]');
@@ -252,13 +254,18 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   });
 }
 
-test('waits out a guide 429 despite repeated actions, then joins the newest programming', async ({ page }) => {
+test('waits out a guide 429 and recovers only the selected and newly visible channels', async ({ page }) => {
   await page.clock.install();
+  await page.setViewportSize({ width: 1440, height: 760 });
   const data = await setup(page);
   data.guides.set(18, youtubeReplay(18));
   await page.goto('/watch-guide');
   const frame = page.locator('.stream-view iframe');
   await expect(frame).toHaveAttribute('data-playing', 'true');
+  const first = page.locator('[data-game="114292"]');
+  await expect(first).not.toBeInViewport();
+  const initial = roster.map(item => item.gameId);
+  expect(data.reads).toEqual(initial);
   let rejected = 0;
   await page.route('**/channels/18/guide', route => {
     rejected++;
@@ -271,17 +278,23 @@ test('waits out a guide 429 despite repeated actions, then joins the newest prog
   await expect(page.getByRole('status').filter({ hasText: 'Too many requests' })).toBeVisible();
   await expect(frame).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retry guide' })).toHaveCount(0);
-  await expect.poll(() => data.reads.length).toBe(15);
+  await expect.poll(() => data.catalogueReads).toBe(2);
   await reconnect();
   await page.clock.fastForward(7000);
   expect(rejected).toBe(1);
-  expect(data.reads).toHaveLength(15);
+  expect(data.reads).toEqual(initial);
   await page.unroute('**/channels/18/guide');
   data.guides.set(18, { ...live(18), version: 3, serverTime: '2026-12-12T18:05:30Z' });
   await page.clock.fastForward(3000);
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
   await expect(page.getByText(/Too many requests/)).toHaveCount(0);
-  await expect.poll(() => data.reads.length).toBe(23);
+  expect(data.reads).toEqual([...initial, 18]);
+  expect(data.catalogueReads).toBe(2);
+  await first.scrollIntoViewIfNeeded();
+  await expect.poll(() => data.reads.filter(id => id === 114292).length).toBe(2);
+  const resumed = data.reads.slice(initial.length);
+  expect(new Set(resumed).size).toBe(resumed.length);
+  expect(data.catalogueReads).toBe(2);
   expect(data.errors).toEqual([]);
 });
 
@@ -538,13 +551,10 @@ test('waits for player visibility and joins the moving Junes clock on autoplay a
 });
 
 test('keeps one player through same-version commentary, a live break and timed replay rejoin', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 760 });
   const data = await setup(page);
   const fixture = youtubeReplay(18);
   data.guides.set(18, fixture);
-  let catalogueReads = 0;
-  page.on('request', request => {
-    if (new URL(request.url()).pathname === '/junes/api/tv/channels') catalogueReads++;
-  });
   await page.goto('/watch-guide');
   const frame = page.locator('.stream-view iframe');
   await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
@@ -593,10 +603,12 @@ test('keeps one player through same-version commentary, a live break and timed r
   await expect(frame).toHaveAttribute('data-position', /^39[0-4]$/);
   await expect(frame).not.toHaveAttribute('data-original', 'yes');
   await expect(page.locator('[data-game="18"]')).toHaveAttribute('aria-pressed', 'true');
+  // The selected game stays current while all other rows are below the fold.
+  await expect(page.locator('[data-game]').first()).not.toBeInViewport();
+  expect(data.reads).toEqual([...roster.map(item => item.gameId), 18, 18, 18, 18]);
   await captureViewer(page, 'player');
-  // Initial tune plus four explicit refreshes, with no extra media-driven reads.
-  expect(catalogueReads).toBe(5);
-  for (const { gameId } of roster) expect(data.reads.filter(id => id === gameId)).toHaveLength(5);
+  expect(data.catalogueReads).toBe(5);
+  expect(data.reads.filter(id => id === 18)).toHaveLength(5);
   expect(data.errors).toEqual([]);
 });
 
@@ -645,10 +657,12 @@ test('honors explicit mute across selections and restores the last playable chan
   await expect(frame).toHaveAttribute('data-attempts', 'muted');
   await controls.getByRole('button', { name: 'Unmute', exact: true }).click();
   await expect(frame).toHaveAttribute('data-muted', 'false');
+  const beforeReload = data.reads.length;
   await page.reload();
   await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
   await expect(frame).toHaveAttribute('data-attempts', 'muted');
   await expect(frame).toHaveAttribute('data-playing', 'true');
+  expect(data.reads[beforeReload]).toBe(18);
   data.guides.set(18, empty(18));
   await page.reload();
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');

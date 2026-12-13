@@ -4,8 +4,10 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { Subscription } from 'rxjs';
 import { WatchGuideService } from '../../services/watch-guide.service';
 import type { ChannelWeek } from '../../services/watch-week-contract';
-import { repeatGuardMs, retryDeadline } from '../../shared/public-reads';
+import { retryDeadline } from '../../shared/public-reads';
 import { weekListings } from './channel-listing';
+
+const scheduleSpacingMs = 1000;
 
 export interface WeeklyListing {
   status: 'loading' | 'unavailable' | 'missing' | 'ready';
@@ -30,6 +32,7 @@ export class ChannelWeekState {
   readonly listings = signal<ReadonlyMap<number, WeeklyListing>>(new Map());
   private readonly refresh = new Map<number, Refresh>();
   private preferred?: number;
+  private visible = new Set<number>();
   private refreshRoster?: () => void;
   private active?: number;
   private nextRosterRefresh = 0;
@@ -41,10 +44,7 @@ export class ChannelWeekState {
     if (!this.enabled) return;
     const visibility = () => {
       this.stop();
-      this.listings.set(new Map());
-      for (const entry of this.refresh.values()) {
-        if (!entry.failures) entry.due = 0;
-      }
+      // A brief tab switch does not invalidate a display-only snapshot.
       this.schedule();
     };
     this.document.addEventListener('visibilitychange', visibility);
@@ -54,9 +54,10 @@ export class ChannelWeekState {
     });
   }
 
-  show(ids: number[], preferred?: number, refreshRoster?: () => void): void {
+  show(ids: number[], preferred?: number, refreshRoster?: () => void, visible?: readonly number[]): void {
     if (!this.enabled) return;
     this.preferred = preferred;
+    this.visible = new Set(visible ?? ids);
     this.refreshRoster = refreshRoster;
     for (const id of this.refresh.keys()) {
       if (ids.includes(id)) continue;
@@ -80,26 +81,49 @@ export class ChannelWeekState {
     this.active = undefined;
   }
 
+  private wanted(id: number): boolean {
+    return id === this.preferred || this.visible.has(id);
+  }
+
   private schedule(): void {
     clearTimeout(this.timer);
-    if (this.document.hidden || this.active !== undefined || !this.refresh.size) return;
+    if (this.document.hidden || !this.refresh.size) return;
     const now = performance.now();
-    const due = Math.min(...Array.from(this.refresh.values(), entry => entry.due));
-    const delay = Math.max(this.api.retryInMs(), Math.max(this.nextRead, due) - now);
-    this.timer = window.setTimeout(() => this.read(), Math.min(2_147_483_647, Math.ceil(delay)));
+    const allowedAt = Math.max(this.nextRead, now + this.api.retryInMs());
+    const cached = this.listings();
+    let valid: Map<number, WeeklyListing> | undefined;
+    let wake = Infinity;
+    for (const [id, entry] of this.refresh) {
+      // Expiry is independent of visibility, in-flight requests and cooldowns.
+      // Junes bounds nextRefreshAt by the next Eastern midnight.
+      if (cached.get(id)?.week) {
+        if (entry.due <= now) {
+          valid ??= new Map(cached);
+          valid.delete(id);
+        } else wake = Math.min(wake, entry.due);
+      }
+      if (this.active === undefined && this.wanted(id)) {
+        wake = Math.min(wake, Math.max(allowedAt, entry.due));
+      }
+    }
+    if (valid) this.listings.set(valid);
+    if (wake !== Infinity) {
+      this.timer = window.setTimeout(() => this.read(), Math.min(2_147_483_647, Math.ceil(wake - now)));
+    }
   }
 
   private read(): void {
     const now = performance.now();
-    const due = [...this.refresh].filter(([, entry]) => entry.due <= now);
+    const due = [...this.refresh].filter(([id, entry]) => this.wanted(id) && entry.due <= now);
     const target = due.find(([id]) => id === this.preferred) ?? due[0];
-    if (!target || this.document.hidden || this.api.retryInMs() || now < this.nextRead) {
+    if (!target || this.active !== undefined || this.document.hidden || this.api.retryInMs() || now < this.nextRead) {
       this.schedule();
       return;
     }
     const [id, entry] = target;
     this.active = id;
-    this.nextRead = now + repeatGuardMs;
+    this.nextRead = now + scheduleSpacingMs;
+    this.schedule();
     const finish = (item: WeeklyListing) => {
       this.listings.update(items => new Map(items).set(id, item));
       this.active = undefined;

@@ -1,5 +1,37 @@
 # Sengoku-Junes handoff for Watch Guide request limits
 
+## December 13 P0 mitigation for 600 expected viewers
+
+During the QA opening Junes recorded nine 429s through 21:00:34 UTC.
+At 20:59:36 UTC the deployed browser received a 429 on the first weekly
+schedule after nine successful reads, with a readable 18-second `Retry-After`.
+Junes separately reported three guide 503s during database connection
+acquisition at 21:02:31 UTC. A fresh visit at 21:02:45 UTC passed 17/17
+reads. Recovery within the original session remains unverified.
+
+The frontend candidate staggers the initial eight guides, then refreshes
+only the selected game and visible rows. It reuses valid weekly schedules
+on resume and rechecks playback from a fresh guide. With only the selected
+row active, a local production build with intercepted responses made **10
+reads on entry** (catalogue, eight guides, one week) and **two on resume**
+(catalogue and selected guide). The previous cold start made 17 reads.
+
+With all eight rows active, allow 17 startup reads and 25 total in the first
+minute, assuming no interactions, failures, transitions or rollover. At
+600 continuously visible viewers, 30-second guide polls, a 120-second
+catalogue and five-minute weekly validity imply about **181 requests/s**
+with all rows active, or **27 requests/s** with only one active row per
+viewer. These steady averages exclude synchronized starts and retries.
+Neither shared-IP behavior nor capacity for 600 viewers has been proven.
+
+Junes should correlate quota reasons and aggregate bucket creation with
+trusted ingress checks for separate public IPs and shared networks. Check
+database acquisition waits and execution time with Backend independently.
+The default 10,000-client counter cap returns 503 on exhaustion. Increasing
+it alone cannot resolve a per-IP 429.
+
+## December 12 rollout baseline
+
 **December 12, 2026 · P0 · Enforced on Junes QA.** The owner approved
 an API-only QA rollout using the original thresholds. Junes verified
 `Observe` and switched to `Enforce`. Shared-network risk, database capacity
@@ -25,13 +57,13 @@ and users. Each matching GET counts once in every applicable window.
 
 | Scope | Measurement threshold | Junes setting |
 | --- | ---: | --- |
-| Public TV catalogue, guide, live and editions | 100/minute | `RequestLimits__PublicPerMinute` |
-| Same four public GETs | 20/second | `RequestLimits__BurstPerSecond` |
-| Catalogue including the VIP game picker, plus all guides | 60/minute | `RequestLimits__GuidePerMinute` |
+| Public TV catalogue, guide, schedule, live and editions | 100/minute | `RequestLimits__PublicPerMinute` |
+| Same five public GETs | 20/second | `RequestLimits__BurstPerSecond` |
+| Catalogue including the VIP game picker, guides and schedules | 60/minute | `RequestLimits__GuidePerMinute` |
 
 Preflight, health, private VIP operations and unmatched routes are outside
-these policies. With eight games the [visible guide](../src/app/components/watch-guide/watch-guide.state.ts)
-normally reads one catalogue and eight guides every 30 seconds. The
+these policies. The December 12 [visible guide](../src/app/components/watch-guide/watch-guide.state.ts)
+read one catalogue and eight guides every 30 seconds. The
 [pop-out](watch-guide-integration-handoff.md#pop-out-player) reads the catalogue
 and one guide at startup, then only that guide. Hidden windows stop polling.
 

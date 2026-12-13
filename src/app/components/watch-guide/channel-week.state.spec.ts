@@ -8,12 +8,16 @@ import { ChannelWeekState } from './channel-week.state';
 import { ChannelLineupComponent } from './channel-lineup.component';
 import { channelListing } from './channel-listing';
 
-describe('Weekly schedule with the opt-in Junes contract', () => {
+describe('Weekly Watch Guide schedule reads', () => {
   let state: ChannelWeekState;
   let http: HttpTestingController;
   let hidden = false;
   const endpoint = (id = 18) => environment.junesApiUrl + '/api/tv/channels/' + id + '/schedule';
   const read = (id = 18) => http.expectOne(endpoint(id));
+  const visibility = (hide: boolean) => {
+    hidden = hide;
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
   function scenario(check: () => void) {
     return fakeAsync(() => {
       const start = Date.now();
@@ -64,9 +68,13 @@ describe('Weekly schedule with the opt-in Junes contract', () => {
     http.expectNone(() => true);
     tick(1);
     read().flush(weekFixture);
-    tick(400);
+    tick(999);
+    http.expectNone(() => true);
+    tick(1);
     read(27).flush(null, { status: 503, statusText: 'Unavailable', headers: { 'Retry-After': '50' } });
     expect(state.listings().get(27)?.status).toBe('unavailable');
+    visibility(true);
+    visibility(false);
     tick(49_999);
     http.expectNone(() => true);
     tick(1);
@@ -75,17 +83,91 @@ describe('Weekly schedule with the opt-in Junes contract', () => {
     expect(roster).toHaveBeenCalledTimes(1);
   }));
 
+  it('paces only visible games and the preferred game, reusing fresh listings during rapid switches', scenario(() => {
+    const show = (preferred: number, visible: number[]) => state.show([18, 27, 33, 42], preferred, undefined, visible);
+    show(27, [18]);
+    tick();
+    read(27).flush({ ...weekFixture, gameId: 27 });
+    show(33, [18, 27]);
+    show(42, [18]);
+    tick(999);
+    http.expectNone(() => true);
+    tick(1);
+    read(42).flush({ ...weekFixture, gameId: 42 });
+    tick(1000);
+    read().flush(weekFixture);
+    show(18, []);
+    tick(5000);
+    show(27, [18, 42]);
+    tick();
+    expect(state.listings().size).toBe(3);
+    http.expectNone(() => true);
+  }));
+
+  it('expires inactive listings without polling and revalidates only when visible again', scenario(() => {
+    state.show([18, 27], undefined, undefined, [18]);
+    tick();
+    read().flush(weekFixture);
+    state.show([18, 27], undefined, undefined, []);
+    tick(299_999);
+    expect(state.listings().get(18)?.week).toBeDefined();
+    tick(1);
+    expect(state.listings().has(18)).toBeFalse();
+    http.expectNone(() => true);
+    state.show([18, 27], undefined, undefined, [18]);
+    tick();
+    read().flush({ ...weekFixture, serverTime: weekFixture.nextRefreshAt, nextRefreshAt: '2026-11-01T05:25:00Z' });
+    expect(state.listings().get(18)?.status).toBe('ready');
+  }));
+
+  it('retains a valid snapshot across a brief hide but removes it on a late resume', scenario(() => {
+    state.show([18]);
+    tick();
+    read().flush(weekFixture);
+    const original = state.listings().get(18);
+    visibility(true);
+    tick(1000);
+    visibility(false);
+    tick();
+    expect(state.listings().get(18)).toBe(original);
+    visibility(true);
+    tick(300_000);
+    http.expectNone(() => true);
+    visibility(false);
+    expect(state.listings().has(18)).toBeFalse();
+    tick();
+    read().flush({ ...weekFixture, serverTime: '2026-11-01T05:20:01Z', nextRefreshAt: '2026-11-01T05:25:00Z' });
+    expect(state.listings().get(18)?.status).toBe('ready');
+  }));
+
+  it('expires a cached plan even while another game is loading or quota is exhausted', scenario(() => {
+    state.show([18, 27], 18);
+    tick();
+    read().flush({ ...weekFixture, nextRefreshAt: '2026-11-01T05:15:02Z' });
+    tick(1000);
+    const pending = read(27);
+    tick(1000);
+    expect(state.listings().has(18)).toBeFalse();
+    expect(pending.cancelled).toBeFalse();
+    pending.flush(null, { status: 429, statusText: 'Limited', headers: { 'Retry-After': '20' } });
+    visibility(true);
+    tick(1000);
+    visibility(false);
+    tick(18_999);
+    http.expectNone(() => true);
+    tick(1);
+    read().flush({ ...weekFixture, serverTime: '2026-11-01T05:15:22Z' });
+  }));
+
   it('cancels reads while hidden, refreshing once on resume and removing disabled rows', scenario(() => {
     state.show([18]);
     tick();
     const first = read();
-    hidden = true;
-    document.dispatchEvent(new Event('visibilitychange'));
+    visibility(true);
     expect(first.cancelled).toBeTrue();
     tick(300_000);
     http.expectNone(() => true);
-    hidden = false;
-    document.dispatchEvent(new Event('visibilitychange'));
+    visibility(false);
     tick();
     read().flush(weekFixture);
     expect(state.listings().get(18)?.status).toBe('ready');

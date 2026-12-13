@@ -50,17 +50,30 @@ export class ChannelGuideComponent {
     const image = gameById(channel.id)?.image;
     return image?.startsWith('/TournamentCards/') ? image : undefined;
   });
-  private readonly detailId = signal<number | null>(null);
+  readonly visibleGames = signal<number[]>([]);
+  readonly detailId = signal<number | null>(null);
   readonly detailKey = signal<string | undefined>(undefined);
   readonly detail = computed(() => this.channels().find(item => item.id === this.detailId()));
 
   constructor() {
     if (this.viewer.compact) effect(() => this.viewer.sync(this.preferences()));
-    else if (this.weeks.enabled) effect(() => {
-      const ids = this.state.rows().map(row => row.channel.gameId);
-      const selected = this.state.selected()?.channel.gameId;
-      untracked(() => this.weeks.show(ids, selected, () => this.state.retry()));
-    });
+    else {
+      const visible = computed(() => {
+        const details = this.detailId();
+        return details === null ? this.visibleGames() : [details, ...this.visibleGames()];
+      });
+      effect(() => {
+        const ids = visible();
+        untracked(() => this.state.setVisible(ids));
+      });
+      if (this.weeks.enabled) effect(() => {
+        const ids = this.state.rows().map(row => row.channel.gameId);
+        const selected = this.state.selected();
+        const preferred = this.detailId() ?? selected?.channel.gameId;
+        const wanted = selected ? [selected.channel.gameId, ...visible()] : [];
+        untracked(() => this.weeks.show(ids, preferred, () => this.state.retry(), wanted));
+      });
+    }
   }
 
   private preferences(): ViewerPreferences {

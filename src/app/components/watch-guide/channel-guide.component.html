@@ -98,7 +98,7 @@
       </ng-container>
       @if (!viewer.compact) {
         <app-channel-lineup guidePane [channels]="channels()" [selectedId]="selected()?.id"
-          (choose)="tune($event)" (schedule)="showSchedule($event.id, $event.key)" />
+          (visibleGames)="visibleGames.set($event)" (choose)="tune($event)" (schedule)="showSchedule($event.id, $event.key)" />
       }
     </app-watch-viewing-layout>
   } @else if (!state.limited() && state.rosterStatus() !== 'unavailable') {
@@ -119,7 +119,7 @@
     </footer>
   }
 </section>
-<dialog #schedule class="program-dialog" aria-labelledby="schedule-title">
+<dialog #schedule class="program-dialog" aria-labelledby="schedule-title" (close)="detailId.set(null)">
   <div class="dialog-top">
     <span>CHANNEL SCHEDULE</span>
     <button type="button" (click)="schedule.close()" aria-label="Close schedule" autofocus>✕</button>

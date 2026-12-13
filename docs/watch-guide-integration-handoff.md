@@ -169,7 +169,8 @@ still require actual playback evidence.
   no server ranking. The initial selection uses a deterministic provider and
   session ordering. A viewer can change streams. A manual channel choice
   survives background refreshes.
-- Poll the visible page every 30 seconds, with a hard deadline of 60 seconds
+- Poll the selected channel, visible rows and open details every 30 seconds,
+  with a hard deadline of 60 seconds
   or the next transition measured conservatively from request start. Refresh
   at transitions, reconnect, visibility restoration and player end, subject to
   the [request controls](#frontend-request-controls) below.
@@ -207,7 +208,7 @@ still require actual playback evidence.
 
 ### Frontend request controls
 
-**Deployed in `0f20cf2`.** Each window, including the pop-out, keeps its own
+**Updated December 13 for pilot traffic.** Each window, including the pop-out, keeps its own
 request state. [Junes](junes-request-limits-handoff.md#what-junes-measures)
 measures all windows on one IP together in local tests. The public GET
 contract is unchanged. [Provider limits](backend-request-limits-handoff.md)
@@ -217,17 +218,20 @@ are separate.
   request. The last unsubscribe cancels it. The [helper](../src/app/shared/public-reads.ts)
   discards completed results, errors and cancellations. It never shares session,
   protected or mutation requests. The existing snapshot cache remains separate.
-- Watch Guide keeps its normal 30-second cadence. First replay selection is
+- Refresh the catalogue every two minutes. Try the last played game first.
+  Discover initial programming at 400 ms intervals until selected. Then defer
+  offscreen channels until visible or requested. First replay selection is
   immediate. During rapid channel changes, the last choice in the next 400 ms
   gets the fresh read. No old replay starts while waiting. Concurrent retries
   share pending work, repeated retry clicks are limited per resource and
   reconnect events settle for 400 ms. Visibility restoration, return from a
   pop-out and program expiry still require a valid clock sample. Hiding or
   leaving cancels queued work. Expiry always removes stale media.
-- A Junes HTTP 429 pauses new catalogue and guide reads in that window. The
+- A Junes HTTP 429 pauses new catalogue, guide and schedule reads in that window. The
   longest outstanding `Retry-After` wins. For a missing, unreadable or invalid
-  header, wait 60 seconds. The visible guide refreshes automatically when the
-  wait expires. A failed read never becomes an empty channel. The VIP game
+  header, wait 60 seconds. Only rejected and due reads resume automatically.
+  A 503 with retry advice delays the affected resource.
+  A failed read never becomes an empty channel. The VIP game
   picker uses the same catalogue and retains explicit retry.
 - Tournament Finder and Home ignore repeat submissions for 400 ms. Finder
   cancels superseded searches. A search 429 pauses further searches across

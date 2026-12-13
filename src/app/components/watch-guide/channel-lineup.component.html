@@ -52,7 +52,7 @@
         <div class="row" [class.selected]="selectedId() === item.id"
           [class.quiet]="highlight !== 'All' && highlight.toLowerCase() !== item.kind">
           <div class="pinned">
-            <button type="button" class="channel-name program" [attr.data-game]="item.id" [attr.data-row]="index"
+            <button #channelButton type="button" class="channel-name program" [attr.data-game]="item.id" [attr.data-row]="index"
               [attr.aria-label]="item.name + ', ' + item.label + ', ' + item.title"
               [attr.aria-pressed]="selectedId() === item.id" (click)="choose.emit(item.id)">
               <b>{{ item.number }}</b>

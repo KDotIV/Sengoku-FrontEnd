@@ -50,12 +50,13 @@ describe('Connected Watch Guide state', () => {
     document.dispatchEvent(new Event('visibilitychange'));
   };
 
-  function scenario(check: () => void, gameId?: string) {
+  function scenario(check: () => void, gameId?: string, savedId: string | null = null) {
     return fakeAsync(() => {
       hidden = false;
       spyOnProperty(document, 'hidden').and.callFake(() => hidden);
       const start = Date.now();
       spyOn(performance, 'now').and.callFake(() => Date.now() - start);
+      spyOn(Storage.prototype, 'getItem').and.returnValue(savedId);
       TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), WatchGuideState,
         { provide: WatchGuideWindow, useValue: { compact: gameId !== undefined, gameId, initial: {} } }] });
       http = TestBed.inject(HttpTestingController);
@@ -75,6 +76,7 @@ describe('Connected Watch Guide state', () => {
     expect(initial.cancelled).toBeFalse();
     initial.flush(lineup);
     read().flush(null, offline);
+    tick(400);
     read(27).flush(null, offline);
     state.retry(18);
     const pending = read();
@@ -104,7 +106,10 @@ describe('Connected Watch Guide state', () => {
       return guide;
     };
     catalogue().flush(games);
-    for (const item of games) read(item.gameId).flush(recording(item.gameId));
+    for (const item of games) {
+      if (item !== games[0]) tick(400);
+      read(item.gameId).flush(recording(item.gameId));
+    }
     state.select(27);
     read(27).flush(recording(27, 1));
     state.select(18);
@@ -127,13 +132,13 @@ describe('Connected Watch Guide state', () => {
     read().flush(replay());
     const second = replay();
     second.gameId = second.replay!.video.gameId = 27;
+    tick(400);
     read(27).flush(second);
-    tick(29_800);
+    tick(29_400);
     state.select(27);
     read(27).flush(second);
     state.select(18);
     tick(200);
-    catalogue().flush(lineup);
     const fresh = read();
     tick(300);
     expect(state.media()).toBeNull();
@@ -164,19 +169,21 @@ describe('Connected Watch Guide state', () => {
 
   it('issues one fresh read when a cooldown and a program end together', scenario(() => {
     catalogue().flush(lineup);
+    tick(400);
     read(27).flush(null, { ...limited, headers: { 'Retry-After': '3' } });
     read().flush(replay(1797));
     tick(3000);
     expect(state.media()).toBeNull();
-    catalogue().flush(lineup);
-    read(27).flush(empty(3, 27));
     read().flush(empty(1800));
+    tick(400);
+    read(27).flush(empty(3, 27));
     expect(state.selected()?.guide?.kind).toBe('empty');
   }));
 
   it('honors the longest Junes 429 across reads, retries and reconnects, then recovers once', scenario(() => {
     catalogue().flush(lineup);
     read().flush(replay());
+    tick(400);
     read(27).flush(empty(0, 27));
     state.retry(18);
     state.retry(27);
@@ -191,8 +198,8 @@ describe('Connected Watch Guide state', () => {
     tick(6999);
     http.expectNone(() => true);
     tick(1);
-    catalogue().flush(lineup);
     read().flush(live(12));
+    tick(400);
     read(27).flush(empty(12, 27));
     expect(state.limited()).toBeFalse();
     expect(state.media()?.kind).toBe('live');
@@ -201,6 +208,7 @@ describe('Connected Watch Guide state', () => {
   it('expires programming during a missing-header cooldown and does not wake a hidden viewer', scenario(() => {
     catalogue().flush(lineup);
     read().flush(replay(1797));
+    tick(400);
     read(27).flush(null, limited);
     expect(state.media()?.kind).toBe('replay');
     tick(3000);
@@ -216,6 +224,7 @@ describe('Connected Watch Guide state', () => {
     visibility(false);
     catalogue().flush(lineup);
     read().flush(empty(1870));
+    tick(400);
     read(27).flush(empty(1870, 27));
     expect(state.selected()?.guide?.kind).toBe('empty');
     expect(state.limited()).toBeFalse();
@@ -261,6 +270,7 @@ describe('Connected Watch Guide state', () => {
 
   it('initially tunes in to programming and leaves a manual selection alone on later reads', scenario(() => {
     catalogue().flush(lineup);
+    tick(400);
     read(27).flush(empty(0, 27));
     expect(state.selected()).toBeNull();
     read().flush(replay());
@@ -297,6 +307,7 @@ describe('Connected Watch Guide state', () => {
     expect(state.selected()?.channel.gameId).toBe(27);
     state.select(18);
     expect(state.media()).toBeNull();
+    tick(400);
     read().flush(live(10));
     expect(state.media()?.kind).toBe('live');
   }));
@@ -306,7 +317,6 @@ describe('Connected Watch Guide state', () => {
     read().flush(replay());
     const identity = state.media()?.identity;
     tick(30_000);
-    catalogue().flush(lineup.slice(0, 1));
     read().flush(replay(30));
     expect(state.media()?.identity).toBe(identity);
     expect(state.media()?.offsetSeconds).toBe(30);
@@ -372,7 +382,6 @@ describe('Connected Watch Guide state', () => {
     expect(state.media()?.offsetSeconds).toBe(60);
     tick(59_599);
     const slow = read();
-    catalogue().flush(lineup.slice(0, 1));
     expect(state.media()).not.toBeNull();
     tick(1);
     expect(slow.cancelled).toBeTrue();
@@ -385,10 +394,8 @@ describe('Connected Watch Guide state', () => {
     catalogue().flush(lineup.slice(0, 1));
     read().flush(live(0));
     tick(30_000);
-    catalogue().flush(lineup.slice(0, 1));
     read().flush(live(0));
     tick(30_000);
-    catalogue().flush(lineup.slice(0, 1));
     expect(state.media()).toBeNull();
     read().flush(live(0));
     expect(state.media()).toBeNull();
@@ -417,6 +424,7 @@ describe('Connected Watch Guide state', () => {
   it('removes disabled channels and cancels their timers', scenario(() => {
     catalogue().flush(lineup);
     read().flush(replay());
+    tick(400);
     read(27).flush(empty(0, 27));
     state.retry(18);
     read().flush(null, { status: 404, statusText: 'Not Found' });
@@ -447,5 +455,87 @@ describe('Connected Watch Guide state', () => {
     catalogue().flush(lineup.slice(0, 1));
     read().flush(empty(95));
     expect(state.media()).toBeNull();
+  }));
+
+  it('paces eight initial guides, keeps the tuned game fresh, and defers offscreen polls', scenario(() => {
+    const games = Array.from({ length: 8 }, (_, i) => ({ gameId: 18 + i, name: 'Test ' + i }));
+    state.setVisible([]);
+    catalogue().flush(games);
+    read().flush(replay());
+    for (const { gameId } of games.slice(1)) {
+      tick(399);
+      http.expectNone(() => true);
+      tick(1);
+      read(gameId).flush(empty(3, gameId));
+    }
+    expect(state.media()?.kind).toBe('replay');
+    for (const seconds of [30, 60, 90, 120]) {
+      tick(seconds === 30 ? 27_200 : 30_000);
+      read().flush(replay(seconds));
+      if (seconds === 120) catalogue().flush(games);
+      http.expectNone(() => true);
+    }
+    state.setVisible([24, 25]);
+    tick(400);
+    read(24).flush(empty(121, 24));
+    tick(400);
+    read(25).flush(empty(121, 25));
+    state.setVisible([]);
+    visibility(true);
+    tick(7000);
+    http.expectNone(() => true);
+    visibility(false);
+    read().flush(replay(128));
+    catalogue().flush(games);
+    tick(5000);
+    http.expectNone(() => true);
+  }));
+
+  it('reads a returning viewer’s active game first and avoids unrelated offscreen reads', scenario(() => {
+    state.setVisible([]);
+    catalogue().flush(lineup);
+    const second = replay();
+    second.gameId = second.replay!.video.gameId = 27;
+    read(27).flush(second);
+    expect(state.selected()?.channel.gameId).toBe(27);
+    tick(1000);
+    http.expectNone(() => true);
+    state.select(18);
+    read().flush(live(1));
+    expect(state.media()?.kind).toBe('live');
+  }, undefined, '27'));
+
+  it('does not refresh successful rows or the catalogue when only one guide hit its quota', scenario(() => {
+    catalogue().flush(lineup);
+    read().flush(replay());
+    tick(400);
+    read(27).flush(null, { ...limited, headers: { 'Retry-After': '18' } });
+    const identity = state.media()?.identity;
+    tick(17_999);
+    http.expectNone(() => true);
+    tick(1);
+    read(27).flush(empty(19, 27));
+    expect(state.media()?.identity).toBe(identity);
+    expect(state.limited()).toBeFalse();
+    http.expectNone(() => true);
+  }));
+
+  it('honors readable 503 delays for the catalogue and guide across manual retries', scenario(() => {
+    const busy = { ...offline, headers: { 'Retry-After': '20' } };
+    catalogue().flush(null, busy);
+    tick(5000);
+    state.retry();
+    tick(14_999);
+    http.expectNone(() => true);
+    tick(1);
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(null, busy);
+    tick(6000);
+    state.retry(18);
+    tick(13_999);
+    http.expectNone(() => true);
+    tick(1);
+    read().flush(replay(40));
+    expect(state.media()?.offsetSeconds).toBe(40);
   }));
 });

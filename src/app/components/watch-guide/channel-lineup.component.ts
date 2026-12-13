@@ -1,4 +1,4 @@
-import { Component, computed, effect, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, input, output, signal, viewChild, viewChildren } from '@angular/core';
 import type { ChannelListing } from './channel-listing';
 import { firstWindow, guideTime, timelineBlocks, timelineWindow } from './channel-timeline';
 
@@ -12,6 +12,8 @@ export class ChannelLineupComponent {
   readonly selectedId = input<number>();
   readonly choose = output<number>();
   readonly schedule = output<{ id: number; key?: string }>();
+  readonly visibleGames = output<number[]>();
+  private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('channelButton');
   readonly highlights = ['All', 'Live', 'Replay'] as const;
   highlight: typeof this.highlights[number] = 'All';
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
@@ -51,6 +53,24 @@ export class ChannelLineupComponent {
   });
 
   constructor() {
+    effect(onCleanup => {
+      const buttons = this.buttons();
+      if (typeof IntersectionObserver === 'undefined') {
+        this.visibleGames.emit(buttons.map(b => Number(b.nativeElement.dataset['game'])));
+        return;
+      }
+      const visible = new Set<number>();
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          const id = Number((entry.target as HTMLElement).dataset['game']);
+          if (entry.isIntersecting) visible.add(id);
+          else visible.delete(id);
+        }
+        this.visibleGames.emit([...visible]);
+      });
+      buttons.forEach(b => observer.observe(b.nativeElement));
+      onCleanup(() => observer.disconnect());
+    });
     effect(onCleanup => {
       this.minute();
       const now = guideTime(this.channels(), performance.now());

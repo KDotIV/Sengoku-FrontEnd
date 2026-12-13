@@ -4,7 +4,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { Subscription } from 'rxjs';
 import { ChannelGuide, GuideChannel, LiveStream } from '../../services/watch-guide.models';
 import { WatchGuideService } from '../../services/watch-guide.service';
-import { repeatGuardMs } from '../../shared/public-reads';
+import { repeatGuardMs, retryDeadline } from '../../shared/public-reads';
 import { parseUtcDate } from '../../shared/utc-date';
 import type { WatchGuideMedia } from './watch-guide-player.component';
 import { WatchGuideWindow } from './watch-guide-window';
@@ -20,6 +20,7 @@ export interface GuideRow {
 
 const lastChannelKey = 'battleledger.watch-guide.last-game';
 const refreshMs = 30_000;
+const rosterRefreshMs = 120_000;
 const staleMs = 60_000;
 const instant = (date: string) => parseUtcDate(date)!.getTime(); // Validated by the guide reader.
 export const liveSession = (item: LiveStream) => item.provider + ':' + item.sessionId;
@@ -30,6 +31,22 @@ class Poll {
   private refresh?: number;
   private failures = 0;
   private nextRetry = 0;
+  private unavailableUntil = 0;
+
+  deferUnavailable(error: unknown): void {
+    if (error instanceof HttpErrorResponse && error.status === 503) {
+      const now = Date.now();
+      this.unavailableUntil = performance.now() + Math.max(0, (retryDeadline(error.headers, now) ?? now) - now);
+    }
+  }
+
+  wait(read: () => void): boolean {
+    const delay = this.unavailableUntil - performance.now();
+    if (delay <= 0) return false;
+    clearTimeout(this.refresh);
+    this.refresh = window.setTimeout(read, Math.min(Math.ceil(delay), 2_147_483_647));
+    return true;
+  }
 
   get busy(): boolean { return !!this.request && !this.request.closed; }
 
@@ -45,10 +62,10 @@ class Poll {
     clearTimeout(this.refresh);
   }
 
-  schedule(read: () => void, failed = false, remaining = Infinity): void {
+  schedule(read: () => void, failed = false, remaining = Infinity, cadence = refreshMs): void {
     clearTimeout(this.refresh);
     this.failures = failed ? this.failures + 1 : 0;
-    const delay = failed ? Math.min(60_000, 5000 * 2 ** (this.failures - 1)) : refreshMs;
+    const delay = failed ? Math.min(60_000, 5000 * 2 ** (this.failures - 1)) : cadence;
     if (delay < remaining) this.refresh = window.setTimeout(read, delay);
   }
 }
@@ -78,6 +95,12 @@ export class WatchGuideState {
   private readonly document = inject(DOCUMENT);
   private readonly roster = new Poll();
   private readonly polls = new Map<number, ChannelPoll>();
+  private visible?: Set<number>;
+  private readonly due = new Set<number>();
+  private savedId?: number;
+  private queueTimer?: number;
+  private nextRead = 0;
+  private rosterDue = false;
   private readonly selectedId = signal<number | null>(null);
   private readonly pendingTune = signal<number | null>(null);
   private tuneTimer?: number;
@@ -120,11 +143,14 @@ export class WatchGuideState {
   });
 
   constructor() {
+    if (!this.viewer.compact) {
+      try { this.savedId = Number(localStorage.getItem(lastChannelKey)) || undefined; }
+      catch { /* Storage is optional in private or restricted browsers. */ }
+    }
     const visibility = () => this.document.hidden ? this.pause() : this.requestResume();
     const reconnect = () => {
       if (this.document.hidden || this.limited()) return;
-      // Connectivity events can arrive in bursts. A visibility restore or
-      // quota recovery already refreshes the whole lineup and cancels this.
+      // Connectivity events can arrive in bursts.
       clearTimeout(this.resumeTimer);
       this.resumeTimer = window.setTimeout(() => this.requestResume(), repeatGuardMs);
     };
@@ -138,6 +164,39 @@ export class WatchGuideState {
     this.resume();
   }
 
+  setVisible(ids: number[]): void {
+    this.visible = new Set(ids);
+    this.drain();
+  }
+
+  // Discover initial programming for every game. After tuning in, only poll
+  // the selected game and visible rows. Keep offscreen deadlines in the set.
+  private wanted(id: number): boolean {
+    return this.selectedId() === null || id === this.selectedId() || !this.visible || this.visible.has(id);
+  }
+
+  private enqueue(id: number): void {
+    this.due.add(id);
+    this.drain();
+  }
+
+  private drain(): void {
+    clearTimeout(this.queueTimer);
+    if (this.document.hidden || !this.due.size || this.waitingForQuota()) return;
+    const selected = this.selectedId();
+    if (selected !== null && this.due.has(selected)) this.read(selected);
+    const next = selected === null && this.savedId && this.due.has(this.savedId)
+      ? this.savedId : [...this.due].find(id => this.wanted(id));
+    if (next === undefined) return;
+    const delay = this.nextRead - performance.now();
+    if (delay > 0) {
+      this.queueTimer = window.setTimeout(() => this.drain(), Math.ceil(delay));
+      return;
+    }
+    this.read(next);
+    if (this.due.size) this.queueTimer = window.setTimeout(() => this.drain(), repeatGuardMs);
+  }
+
   select(gameId: number): void {
     const poll = this.polls.get(gameId);
     if (!poll || this.selectedId() === gameId) return;
@@ -145,7 +204,7 @@ export class WatchGuideState {
     this.selectedId.set(gameId);
     // A replay on a different row may be almost a full poll interval behind.
     // Join it at a fresh offset, after checking for a withdrawal or live takeover.
-    if (this.selected()?.guide?.kind === 'replay') {
+    if (this.selected()?.guide?.kind === 'replay' || this.due.has(gameId) || this.selected()?.status === 'loading') {
       // Keep the lineup intact while surfing. Only the final rapid choice
       // needs another read, and it must not play from an old clock sample.
       const wait = this.nextTune - performance.now();
@@ -209,6 +268,8 @@ export class WatchGuideState {
     this.cancelTune();
     clearTimeout(this.resumeTimer);
     clearTimeout(this.limitTimer);
+    clearTimeout(this.queueTimer);
+    this.due.clear();
     this.roster.cancel();
     this.polls.forEach(poll => poll.stop());
     this.rows.update(rows => rows.map(({ channel }) => ({ channel, status: 'loading', guide: null })));
@@ -226,28 +287,38 @@ export class WatchGuideState {
     this.resume();
   }
 
-  // The catalogue and all games share one server cooldown. Keep independent
-  // media expiries running while waiting and recover with one visible refresh.
+  // Only retry work that was rejected or came due during the shared cooldown.
   private waitingForQuota(): boolean {
     const wait = this.api.retryInMs();
     if (!wait) return false;
     this.limited.set(true);
     clearTimeout(this.limitTimer);
-    this.limitTimer = window.setTimeout(() => this.resume(), Math.min(wait, 2_147_483_647));
+    this.limitTimer = window.setTimeout(() => {
+      if (this.document.hidden || this.waitingForQuota()) return;
+      this.limited.set(false);
+      this.drain();
+      if (this.rosterDue) this.readRoster();
+    }, Math.min(wait, 2_147_483_647));
     return true;
   }
 
   private resume(): void {
-    if (this.document.hidden || this.waitingForQuota()) return;
+    if (this.document.hidden) return;
     clearTimeout(this.limitTimer);
     clearTimeout(this.resumeTimer);
+    this.polls.forEach((_, id) => this.due.add(id));
+    this.rosterDue = true;
+    if (this.waitingForQuota()) return;
     this.limited.set(false);
-    this.polls.forEach((_, id) => this.read(id));
+    this.drain();
     this.readRoster();
   }
 
   private readRoster(): void {
-    if (this.document.hidden || this.roster.busy || this.waitingForQuota()) return;
+    if (this.document.hidden || this.roster.busy) return;
+    this.rosterDue = true;
+    if (this.waitingForQuota() || this.roster.wait(() => this.readRoster())) return;
+    this.rosterDue = false;
     this.roster.cancel();
     this.roster.request = this.api.channels().subscribe({
       next: catalogue => {
@@ -255,13 +326,14 @@ export class WatchGuideState {
         const single = this.viewer.compact;
         const channels = single ? catalogue.filter(c => String(c.gameId) === this.viewer.gameId) : catalogue;
         if (single && channels.length) this.channelIndex.set(catalogue.indexOf(channels[0]));
-        if (!single || !channels.length) this.roster.schedule(() => this.readRoster());
+        if (!single || !channels.length) this.roster.schedule(() => this.readRoster(), false, Infinity, rosterRefreshMs);
         const existing = new Map(this.rows().map(row => [row.channel.gameId, row]));
         const ids = new Set(channels.map(channel => channel.gameId));
         for (const [id, poll] of this.polls) {
           if (ids.has(id)) continue;
           if (this.pendingTune() === id) this.cancelTune();
           poll.stop();
+          this.due.delete(id);
           this.polls.delete(id);
           if (id === this.selectedId()) this.selectedId.set(null);
         }
@@ -274,26 +346,36 @@ export class WatchGuideState {
           const poll = new ChannelPoll();
           if (single) poll.preference.set(this.viewer.initial.session);
           this.polls.set(gameId, poll);
-          this.read(gameId);
+          this.due.add(gameId);
         }
+        this.drain();
         this.chooseInitial();
       },
-      error: () => {
+      error: error => {
+        this.roster.deferUnavailable(error);
         this.rosterStatus.set('unavailable');
-        if (!this.waitingForQuota()) this.roster.schedule(() => this.readRoster(), true);
+        if (this.waitingForQuota()) this.rosterDue = true;
+        else this.roster.schedule(() => this.readRoster(), true);
       }
     });
   }
 
   private read(id: number): void {
     const poll = this.polls.get(id);
-    if (!poll || this.document.hidden || poll.busy || this.waitingForQuota()) return;
+    this.due.delete(id);
+    if (!poll || this.document.hidden || poll.busy) return;
+    if (this.waitingForQuota()) {
+      this.due.add(id);
+      return;
+    }
+    if (poll.wait(() => this.enqueue(id))) return;
     if (this.pendingTune() === id) {
       this.update(id, 'loading');
       this.cancelTune();
     }
     poll.cancel();
     const start = performance.now();
+    this.nextRead = start + repeatGuardMs;
     poll.startedAt = start;
     poll.request = this.api.guide(id).subscribe({
       next: guide => {
@@ -301,7 +383,7 @@ export class WatchGuideState {
         if (guide.version < poll.version || time < poll.serverTime) {
           // Never replace a newer selection or prolong its life with a late read.
           if (!this.rows().find(row => row.channel.gameId === id)?.guide) this.update(id, 'unavailable');
-          poll.schedule(() => this.read(id), true);
+          poll.schedule(() => this.enqueue(id), true);
           return;
         }
         poll.version = guide.version;
@@ -318,7 +400,7 @@ export class WatchGuideState {
         clearTimeout(poll.expiry);
         if (remaining <= 0) {
           this.update(id, 'unavailable');
-          poll.schedule(() => this.read(id), true);
+          poll.schedule(() => this.enqueue(id), true);
           return;
         }
         // API order carries no rank. Keep the viewer's choice while eligible,
@@ -327,18 +409,20 @@ export class WatchGuideState {
           poll.preference.set(guide.live.map(liveSession).sort()[0]);
         }
         this.update(id, 'ready', guide);
-        poll.schedule(() => this.read(id), false, remaining);
+        poll.schedule(() => this.enqueue(id), false, remaining);
         poll.expiry = window.setTimeout(() => {
           // A read begun before the boundary cannot confirm the next program.
           if (poll.startedAt < poll.expiresAt) poll.cancel();
           this.update(id, 'loading');
-          this.read(id);
+          this.enqueue(id);
         }, remaining);
       },
       error: error => {
         clearTimeout(poll.expiry);
+        poll.deferUnavailable(error);
         this.update(id, 'unavailable');
-        if (!this.waitingForQuota()) poll.schedule(() => this.read(id), true);
+        if (this.waitingForQuota()) this.due.add(id);
+        else poll.schedule(() => this.enqueue(id), true);
         if (error instanceof HttpErrorResponse && error.status === 404) {
           if (this.selectedId() === id) this.selectedId.set(null);
           this.readRoster();
@@ -355,12 +439,14 @@ export class WatchGuideState {
 
   private chooseInitial(): void {
     const rows = this.rows();
-    if (this.selectedId() !== null || rows.some(row => row.status === 'loading')) return;
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(lastChannelKey); } catch { /* Use normal tuning order. */ }
-    const initial = rows.find(row => String(row.channel.gameId) === saved &&
-      (row.guide?.kind === 'live' || row.guide?.kind === 'replay')) ??
-      rows.find(row => row.guide?.kind === 'live') ??
+    if (this.selectedId() !== null) return;
+    const saved = rows.find(row => row.channel.gameId === this.savedId);
+    if (saved?.guide?.kind === 'live' || saved?.guide?.kind === 'replay') {
+      this.selectedId.set(saved.channel.gameId);
+      return;
+    }
+    if (rows.some(row => row.status === 'loading')) return;
+    const initial = rows.find(row => row.guide?.kind === 'live') ??
       rows.find(row => row.guide?.kind === 'replay') ?? rows.find(row => row.guide) ?? rows[0];
     if (initial) this.selectedId.set(initial.channel.gameId);
   }

@@ -70,8 +70,9 @@ on a fresh visit. The development build already uses this setting.
 
 When enabled, `GET /api/tv/channels/{gameId}/schedule` supplies one snapshot
 per listed game. The [queue](../src/app/components/watch-guide/channel-week.state.ts)
-staggers reads and prioritizes the selected channel. Tab and time changes reuse
-that snapshot. Refresh at `nextRefreshAt` and after visibility returns.
+spaces starts at least a second apart for the selected channel, open details
+and visible rows. Tab and time changes reuse a valid snapshot. Expire it at
+`nextRefreshAt` and read again when due and visible.
 Stop weekly work while hidden. The pop-out only needs the guide.
 Use the shared cooldown on 429, bounded backoff and readable retry advice on
 503, and a catalogue refresh on 404. Failed reads show unavailable. Never
