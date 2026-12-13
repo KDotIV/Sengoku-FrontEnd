@@ -89,7 +89,7 @@
                   }
                 }
                 @if (item.available) {
-                  <button type="button" (click)="showSchedule(item.id)">Schedule <span aria-hidden="true">↗</span></button>
+                  <button type="button" aria-haspopup="dialog" (click)="showSchedule(item.id)">Schedule <span aria-hidden="true">↗</span></button>
                 }
               </div>
             }
@@ -98,7 +98,7 @@
       </ng-container>
       @if (!viewer.compact) {
         <app-channel-lineup guidePane [channels]="channels()" [selectedId]="selected()?.id"
-          (visibleGames)="visibleGames.set($event)" (choose)="tune($event)" (schedule)="showSchedule($event.id, $event.key)" />
+          (visibleGames)="visibleGames.set($event)" (choose)="tune($event)" (schedule)="showSchedule($event)" />
       }
     </app-watch-viewing-layout>
   } @else if (!state.limited() && state.rosterStatus() !== 'unavailable') {
@@ -136,7 +136,7 @@
       @if (item.available || item.weekly?.week) {
         <h3>{{ item.weekly?.week ? 'Broadcast schedule' : 'Coming up' }}</h3>
         @for (slot of item.upcoming; track slot.key) {
-          <article [class.chosen]="slot.key === detailKey()" [class.planned]="slot.planned">
+          <article [class.planned]="slot.planned">
             <p class="eyebrow">{{ slot.label }}
               @if (item.weekly?.week) {
                 · {{ slot.start < item.todayEnds ? 'Locked day' : 'Draft · subject to change' }}

@@ -1,0 +1,36 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { AppComponent } from './app.component';
+import { AccountIdentity, UserService } from './services/user.service';
+
+describe('Support banners in the main navigation', () => {
+  it('keeps Patreon and the direct donation notice before the guest and account controls', () => {
+    const account = signal<AccountIdentity | null>(null);
+    const users = { account, initialize: () => of(null), ready: () => true, sessionError: () => '' };
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: UserService, useValue: users }] });
+    const fixture = TestBed.createComponent(AppComponent);
+    const root: HTMLElement = fixture.nativeElement;
+    for (const signedIn of [false, true]) {
+      account.set(signedIn ? { userId: 1, playerId: 2, userName: 'Test viewer', isAdmin: false } : null);
+      fixture.detectChanges();
+      const nav = root.querySelector('nav')!;
+      const patreon = nav.querySelector<HTMLAnchorElement>('a.patreon')!;
+      expect(patreon.href).toBe('https://www.patreon.com/17308860/join');
+      expect(patreon.target).toBe('_blank');
+      expect(patreon.relList.contains('noopener')).toBeTrue();
+      expect(patreon.getAttribute('aria-label')).toContain('opens in a new tab');
+      expect(patreon.parentElement?.previousElementSibling?.lastElementChild?.textContent).toContain('Co-Ops');
+      const notice = patreon.nextElementSibling as HTMLElement;
+      expect(notice.textContent).toContain('Direct donations');
+      expect(notice.textContent).toContain('Coming soon');
+      expect(notice.tabIndex).toBe(-1);
+      expect(notice.querySelector('a,button')).toBeNull();
+      expect(patreon.parentElement?.nextElementSibling?.textContent).toContain(signedIn ? 'Test viewer' : 'Register');
+    }
+    fixture.componentInstance.playerOnly = true;
+    fixture.detectChanges();
+    expect(root.querySelector('nav')).toBeNull();
+  });
+});

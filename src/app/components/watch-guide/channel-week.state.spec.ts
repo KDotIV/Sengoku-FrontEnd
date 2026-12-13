@@ -175,7 +175,7 @@ describe('Weekly Watch Guide schedule reads', () => {
     expect(state.listings().size).toBe(0);
   }));
 
-  it('splits a replay around expected live and opens each segment without tuning a player', scenario(() => {
+  it('tunes the channel from any timeline segment and reserves details for Schedule', scenario(() => {
     state.show([18]);
     tick();
     read().flush(weekFixture);
@@ -208,7 +208,13 @@ describe('Weekly Watch Guide schedule reads', () => {
     fixture.componentInstance.schedule.subscribe(details);
     slots.slice(0, 3).forEach(button => button.click());
     const shown = listing.upcoming.slice(0, 3);
-    expect(details.calls.allArgs()).toEqual(shown.map(slot => [{ id: 18, key: slot.key }]));
+    expect(tune.calls.allArgs()).toEqual([[18], [18], [18]]);
+    expect(details).not.toHaveBeenCalled();
+    const schedule = root.querySelector<HTMLButtonElement>('.details')!;
+    expect(schedule.textContent).toContain('Schedule');
+    schedule.click();
+    expect(details).toHaveBeenCalledOnceWith(18);
+    expect(tune).toHaveBeenCalledTimes(3);
     expect(new Set(shown.map(slot => slot.key)).size).toBe(3);
     days[1].click();
     fixture.detectChanges();
@@ -220,7 +226,10 @@ describe('Weekly Watch Guide schedule reads', () => {
     days[4].click();
     fixture.detectChanges();
     expect(root.textContent).toContain('No programs in this window');
-    expect(tune).not.toHaveBeenCalled();
+    expect(tune).toHaveBeenCalledTimes(3);
+    root.querySelector<HTMLButtonElement>('.tune-track')!.click();
+    expect(tune).toHaveBeenCalledTimes(4);
+    expect(details).toHaveBeenCalledTimes(1);
     http.expectNone(() => true);
     fixture.destroy();
   }));

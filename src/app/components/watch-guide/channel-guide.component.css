@@ -17,7 +17,6 @@
 .dialog-body{overflow-wrap:anywhere}
 .dialog-body h2{font-size:30px}
 .dialog-body article{border-top:1px solid #14234a55;padding:12px 0 4px}
-.dialog-body .chosen{border-left:4px solid var(--red);background:#f8e4a3;padding-left:12px}
 .planned .eyebrow{font-weight:700}
 .live-note{margin:8px 0;font:13px/1.4 Arial}
 @media(max-width:760px){

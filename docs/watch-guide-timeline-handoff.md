@@ -101,7 +101,9 @@ merge withdrawn or stale records into a new revision.
 The [reader](../src/app/services/watch-week-contract.ts) checks the seven
 Eastern intervals, lock states, coverage, gaps and crossing identities.
 Deduplicate each `airingId` before splitting the display. Use the coverage
-and gaps from Junes. Clicking a segment opens details without retuning.
+and gaps from Junes. Selecting a segment or gap tunes that channel to its
+current broadcast, even while browsing a future day. The labeled Schedule
+buttons in the lineup and player open details without changing channels.
 The pinned channel and player follow the fresh guide even when its version
 is unchanged. The [exclusive rule](#exclusive-programming) supersedes the
 earlier fallback behavior in the examples below.

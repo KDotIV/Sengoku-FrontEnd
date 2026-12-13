@@ -14,11 +14,14 @@ button{box-shadow:none;border:0;padding:0;transform:none;transition:none;text-al
 .pinned{position:sticky;left:0;z-index:2;gap:0;align-items:stretch;background:#142d59;color:white;border-right:1px solid #829bcc}
 .channel-name,.details{background:none;color:inherit}
 .channel-name{font:900 italic 15px/1.14 Arial;padding:9px 0 9px 10px;flex:1;overflow-wrap:anywhere;gap:9px}
+.channel-name>span{min-width:0}
 .channel-name b{font:900 italic 21px Arial;color:var(--gold);white-space:nowrap}
 .channel-name small{display:block;text-transform:uppercase;margin-top:4px}
 .channel-name .coverage{text-transform:none;font-weight:400}
 .selected .pinned :is(b,small:not(.live)){color:var(--ink)}
-.details{font:700 15px Arial;min-width:32px;text-align:center;align-self:stretch}
+.details{font:700 11px/1 Arial;white-space:nowrap;align-self:center;flex:none;margin:5px 7px;padding:0 7px;min-height:32px;background:#0b2048;border:1px solid #809bcc;color:#fff}
+.details span{color:var(--gold)}
+.selected .details{border-color:#0b2048}
 .channel-name .live{background:var(--red);color:white;width:fit-content;padding:2px 4px}
 .channel-name .live::before{content:'● '}
 .title{display:block;font:700 12px/1.25 Arial;margin-top:3px}
@@ -27,7 +30,12 @@ button{box-shadow:none;border:0;padding:0;transform:none;transition:none;text-al
 .quiet .track{opacity:.55}
 button:disabled{cursor:default;opacity:.55}
 button:hover:enabled,button:focus-visible,.scrollbox:focus-visible{outline:3px solid #fff;outline-offset:-3px}
-.selected button:focus-visible,.days button[aria-pressed=true]:focus-visible{outline-color:#0a347a}
+.selected .channel-name:focus-visible,.days button[aria-pressed=true]:focus-visible{outline-color:#0a347a}
+@media(max-width:1180px){
+  .row .pinned{flex-direction:column}
+  .channel-name{padding-right:6px}
+  .details{align-self:stretch;margin:0 7px 6px;text-align:center}
+}
 @media(max-width:760px){
   :host{--channel:152px}
   .bar{gap:4px;padding:5px 7px}
@@ -36,6 +44,5 @@ button:hover:enabled,button:focus-visible,.scrollbox:focus-visible{outline:3px s
   .bar button{font-size:11px;padding:9px 7px}
   .channel-name{display:block;font-size:12px;padding:8px 0 8px 7px}
   .channel-name b{font-size:14px;margin-right:5px}
-  .details{min-width:25px}
   .channel-name small{font-size:9px}
 }

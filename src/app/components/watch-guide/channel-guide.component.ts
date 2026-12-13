@@ -53,7 +53,6 @@ export class ChannelGuideComponent {
   });
   readonly visibleGames = signal<number[]>([]);
   readonly detailId = signal<number | null>(null);
-  readonly detailKey = signal<string | undefined>(undefined);
   readonly detail = computed(() => this.channels().find(item => item.id === this.detailId()));
 
   constructor() {
@@ -112,15 +111,10 @@ export class ChannelGuideComponent {
     this.screen()?.nativeElement.scrollIntoView({ block: 'nearest' });
   }
 
-  showSchedule(id: number, key?: string): void {
+  showSchedule(id: number): void {
     this.detailId.set(id);
-    this.detailKey.set(key);
     const dialog = this.schedule().nativeElement;
     dialog.showModal();
-    requestAnimationFrame(() => {
-      if (!dialog.open) return;
-      dialog.scrollTop = 0;
-      dialog.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
-    });
+    dialog.scrollTop = 0;
   }
 }

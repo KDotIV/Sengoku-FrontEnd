@@ -836,11 +836,21 @@ test('recovers an unavailable roster and keeps the 390px player and lineup withi
   expect(await scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(300);
   await page.getByRole('button', { name: 'Return to now' }).click();
   expect(await scroller.evaluate(element => element.scrollLeft)).toBe(0);
-  await page.getByRole('button', { name: 'Schedule for Ultimate Marvel vs Capcom 3' }).click();
+  const schedule = page.getByRole('button', { name: 'Schedule for Ultimate Marvel vs Capcom 3', exact: true });
+  await expect(schedule).toContainText(/Schedule/i);
+  await schedule.click();
   await expect(page.getByRole('dialog')).toContainText('Invitational finals');
   await page.keyboard.press('Escape');
+  await expect(schedule).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('.watch-guide').screenshot({ path: 'test-results/watch-guide/connected-mobile.png' });
+  const first = page.locator('.lineup .row').first();
+  await expect(first.locator('.empty')).toBeVisible();
+  // Tap the visible left edge of the empty timeline beside the pinned channel.
+  await first.locator('button.tune-track').click({ position: { x: 24, y: 24 } });
+  await expect(first.locator('[data-game]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.stream-view')).toContainText('BROADCAST STANDBY');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(data.errors).toEqual([]);
 });
 
@@ -865,6 +875,38 @@ for (const [timezoneId, localDay] of [['America/Los_Angeles', 'Sun, Dec 13'], ['
     });
   });
 }
+
+test('clicking a future slot tunes the channel to its fresh current replay without opening a dialog', async ({ page }) => {
+  const data = await setup(page);
+  const gameId = roster[0].gameId;
+  const guide = youtubeReplay(gameId);
+  const current = guide.replay!;
+  const future = {
+    startsAt: current.endsAt, endsAt: guide.endsAt!,
+    video: { ...current.video, title: 'Later finals', videoId: 'futurevid01' }
+  };
+  const published = { ...guide, reservations: [], slots: [current, future] };
+  data.guides.set(gameId, published);
+  data.guides.set(49783, live(49783));
+  await page.goto('/watch-guide');
+  const player = page.locator('.stream-view iframe');
+  await expect(player).toHaveAttribute('data-media', 'fixturechannel');
+  const first = page.locator('.lineup .row').first();
+  const later = first.locator('.slot').filter({ hasText: future.video.title });
+  await expect(later).toBeVisible();
+  const reads = () => data.reads.filter(id => id === gameId).length;
+  expect(reads()).toBe(1);
+  data.guides.set(gameId, { ...published, serverTime: '2026-12-12T18:06:00Z', offsetSeconds: 360 });
+  await later.click();
+  await expect(first.locator('[data-game]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.stream-identity h2')).toHaveText(current.video.title);
+  await expect(player).toHaveAttribute('data-media', current.video.videoId);
+  await expect(player).toHaveAttribute('data-playing', 'true');
+  await expect(player).toHaveAttribute('data-position', /^36[0-4]$/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(reads()).toBe(2);
+  expect(data.errors).toEqual([]);
+});
 
 test('browses seven dates and five-hour slots on Junes time without changing the broadcast', async ({ page }) => {
   const data = await setup(page);
@@ -935,9 +977,16 @@ test('browses seven dates and five-hour slots on Junes time without changing the
   expect((box.x - track.x) / track.width).toBeCloseTo(196 / 300, 2);
   expect(box.width / track.width).toBeCloseTo(104 / 300, 2);
   await grid.screenshot({ path: 'test-results/watch-guide/timeline-desktop.png' });
-  await second.click();
-  await expect(page.locator('dialog[open] .chosen')).toContainText('Flow State #6');
+  const schedule = first.getByRole('button', { name: 'Schedule for ' + roster[0].name, exact: true });
+  await expect(schedule).toContainText(/Schedule/i);
+  await schedule.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Flow State #6');
+  await expect(dialog).toContainText('Monday morning pools');
   await page.keyboard.press('Escape');
+  await expect(schedule).toBeFocused();
+  await expect(selected).toHaveAttribute('aria-pressed', 'true');
+  await first.locator('.slot').first().press('ArrowRight');
   await expect(second).toBeFocused();
   await second.press('ArrowLeft');
   await expect(first.locator('.slot').first()).toBeFocused();

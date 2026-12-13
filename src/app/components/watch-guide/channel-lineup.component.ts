@@ -11,7 +11,7 @@ export class ChannelLineupComponent {
   readonly channels = input.required<ChannelListing[]>();
   readonly selectedId = input<number>();
   readonly choose = output<number>();
-  readonly schedule = output<{ id: number; key?: string }>();
+  readonly schedule = output<number>();
   readonly visibleGames = output<number[]>();
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('channelButton');
   readonly highlights = ['All', 'Live', 'Replay'] as const;

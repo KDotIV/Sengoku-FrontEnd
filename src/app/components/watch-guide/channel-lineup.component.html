@@ -65,19 +65,22 @@
               </span>
             </button>
             <button type="button" class="details" [attr.data-row]="index" [disabled]="!item.available && !row.day"
-              [attr.aria-label]="'Schedule for ' + item.name" [title]="'Schedule for ' + item.name"
-              (click)="schedule.emit({ id: item.id })">↗</button>
+              [attr.aria-label]="'Schedule for ' + item.name" aria-haspopup="dialog"
+              (click)="schedule.emit(item.id)">Schedule <span aria-hidden="true">↗</span></button>
           </div>
           <div class="track">
+            <!-- The channel button is the keyboard equivalent for gaps between listings. -->
+            <button class="tune-track" type="button" tabindex="-1" [attr.aria-label]="'Tune to ' + item.name"
+              (click)="choose.emit(item.id)"></button>
             @for (block of row.blocks; track block.slot.key) {
               @let slot = block.slot;
               <button class="slot" type="button" [attr.data-row]="index" [attr.data-start]="slot.start"
                 [class.planned]="slot.planned"
                 [class.reserved]="slot.reserved" [class.confirmed]="slot.confirmed" [class.playing]="block.playing"
                 [style.left.%]="block.left" [style.width.%]="block.width"
-                [title]="slot.label + ' · ' + slot.title + ' · ' + slot.when"
-                [attr.aria-label]="item.name + ', ' + slot.label + ', ' + slot.title + ', ' + slot.when"
-                (click)="schedule.emit({ id: item.id, key: slot.key })">
+                [title]="'Tune to ' + item.name + ' · ' + slot.label + ' · ' + slot.title + ' · ' + slot.when"
+                [attr.aria-label]="'Tune to ' + item.name + ', ' + slot.label + ', ' + slot.title + ', ' + slot.when"
+                (click)="choose.emit(item.id)">
                 <span>
                   @if (slot.planned || slot.confirmed) { <b>{{ slot.label }}</b> }
                   <strong>{{ slot.title }}</strong>

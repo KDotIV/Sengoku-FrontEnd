@@ -4,6 +4,7 @@
 .hours span{padding-left:7px}
 .hours span:last-child{position:absolute;right:7px}
 .track{position:relative;isolation:isolate;min-height:58px;background:#102750}
+.tune-track{position:absolute;inset:0;background:transparent}
 .track::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#acc8ff30 1px,transparent 1px) 0 0/20%}
 .slot{position:absolute;top:0;bottom:0;overflow:hidden;background:#1d3d76;border-right:1px solid #83a0ca;container-type:inline-size}
 .slot span{display:block;padding:0 11px}
@@ -18,7 +19,7 @@
 .slot.confirmed{background:var(--red);box-shadow:inset 0 3px var(--gold)}
 .slot.reserved,.legend span:nth-child(2)::before{background:repeating-linear-gradient(-45deg,#263559 0 5px,#394d78 5px 10px)}
 .slot:hover,.slot:focus-visible{background-color:#3962a1}
-.empty{position:sticky;left:var(--channel);display:inline-block;padding:11px;top:0;color:#b1c2df;font:12px/1.4 Arial}
+.empty{position:sticky;left:var(--channel);display:inline-block;padding:11px;top:0;color:#b1c2df;font:12px/1.4 Arial;pointer-events:none}
 .track:has(.empty){display:flex;align-items:center}
 .marker{pointer-events:none;position:absolute;inset:29px 0 0 var(--channel);z-index:1}
 .marker i{position:absolute;height:100%;width:2px;background:linear-gradient(var(--gold) 0 2%,#ffda7188 6% 96%,var(--gold))}
