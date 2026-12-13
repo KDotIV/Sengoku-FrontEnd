@@ -537,10 +537,14 @@ test('waits for player visibility and joins the moving Junes clock on autoplay a
   expect(data.errors).toEqual([]);
 });
 
-test('keeps the same replay mounted on refresh, follows live coverage and rejoins the channel clock', async ({ page }) => {
+test('keeps one player through same-version commentary, a live break and timed replay rejoin', async ({ page }) => {
   const data = await setup(page);
   const fixture = youtubeReplay(18);
   data.guides.set(18, fixture);
+  let catalogueReads = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/junes/api/tv/channels') catalogueReads++;
+  });
   await page.goto('/watch-guide');
   const frame = page.locator('.stream-view iframe');
   await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
@@ -560,16 +564,39 @@ test('keeps the same replay mounted on refresh, follows live coverage and rejoin
   await expect(page.locator('.stream-view')).toContainText('Updated finals');
   await expect(frame).toHaveAttribute('data-original', 'yes');
   await expect(frame).toHaveAttribute('data-attempts', 'muted');
-  await refresh({ ...live(18), version: fixture.version, serverTime: '2026-12-12T18:05:30Z' });
+
+  // The committed fallback remains in slots. Only the fresh selection changes.
+  const broadcast = { ...live(18).live[0], title: 'Opening commentary', evidence: 'curated' };
+  const takeover: ChannelGuide = {
+    ...updated, kind: 'live', serverTime: '2026-12-12T18:05:30Z', replay: null,
+    offsetSeconds: null, live: [broadcast], nextTransitionAt: broadcast.expiresAt
+  };
+  await refresh(takeover);
+  await expect(page.locator('.stream-identity h2')).toHaveText('Opening commentary');
+  await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
   await expect(frame).toHaveAttribute('data-playing', 'true');
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  await frame.evaluate(el => el.dataset['continuous'] = 'yes');
+  await refresh({ ...takeover, serverTime: '2026-12-12T18:06:00Z', live: [{ ...broadcast, title: 'Intermission' }] });
+  await expect(page.locator('.stream-identity h2')).toHaveText('Intermission');
+  await expect(frame).toHaveAttribute('data-continuous', 'yes');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await expect(frame).not.toHaveAttribute('data-position', /.+/);
+
+  // A withdrawal before the original evidence expiry rejoins the running clock.
   await refresh({ ...fixture, serverTime: '2026-12-12T18:06:30Z', offsetSeconds: 390 });
+  await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
   await expect(frame).toHaveAttribute('data-playing', 'true');
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
   await expect(frame).toHaveAttribute('data-position', /^39[0-4]$/);
   await expect(frame).not.toHaveAttribute('data-original', 'yes');
   await expect(page.locator('[data-game="18"]')).toHaveAttribute('aria-pressed', 'true');
   await captureViewer(page, 'player');
+  // Initial tune plus four explicit refreshes, with no extra media-driven reads.
+  expect(catalogueReads).toBe(5);
+  for (const { gameId } of roster) expect(data.reads.filter(id => id === gameId)).toHaveLength(5);
   expect(data.errors).toEqual([]);
 });
 

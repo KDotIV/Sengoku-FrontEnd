@@ -24,30 +24,66 @@ const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-di
 const shortTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const timestamp = (value: string) => parseUtcDate(value)!; // Validated by the Junes reader.
 
-function slotListing(slot: ReplaySlot | ReservedSlot | WeekProgram) {
-  const start = timestamp(slot.startsAt), end = timestamp(slot.endsAt);
+function interval(start: Date, end: Date) {
   const nextDay = date.format(start) !== date.format(end);
-  const kind = 'kind' in slot ? slot.kind : 'video' in slot ? 'replay' : 'reserved';
   return {
-    key: 'airingId' in slot ? slot.airingId : slot.startsAt,
     start: start.getTime(), end: end.getTime(),
-    reserved: kind === 'reserved', planned: kind === 'plannedLive',
     airtime: start.getTimezoneOffset() === end.getTimezoneOffset()
       ? shortTime.formatRange(start, end) : time.format(start) + ' – ' + time.format(end),
-    title: 'title' in slot ? slot.title : 'video' in slot ? slot.video.title : 'Reserved window',
-    label: 'video' in slot ? 'Replay · ' + providerName(slot.video.provider) :
-      kind === 'plannedLive' ? 'Expected live' : kind === 'reserved' ? 'Reserved' : 'Replay',
     when: date.format(start) + ' · ' + time.format(start) + ' – ' +
       (nextDay ? date.format(end) + ' · ' : '') + time.format(end)
   };
 }
 
+function slotListing(slot: ReplaySlot | ReservedSlot | WeekProgram) {
+  const kind = 'kind' in slot ? slot.kind : 'video' in slot ? 'replay' : 'reserved';
+  return {
+    ...interval(timestamp(slot.startsAt), timestamp(slot.endsAt)),
+    key: 'airingId' in slot ? slot.airingId : slot.startsAt,
+    reserved: kind === 'reserved', planned: kind === 'plannedLive',
+    title: 'title' in slot ? slot.title : 'video' in slot ? slot.video.title : 'Reserved window',
+    label: 'video' in slot ? 'Replay · ' + providerName(slot.video.provider) :
+      kind === 'plannedLive' ? 'Expected live' : kind === 'reserved' ? 'Reserved' : 'Replay',
+    fallbacks: [] as { key: string; title: string; when: string; reserved: boolean }[]
+  };
+}
+
+/** Split display intervals once per snapshot. The original replay clock belongs to /guide. */
 export function weekListings(week: ChannelWeek) {
   const airings = new Map<string, WeekProgram>();
   for (const day of week.days) {
     for (const program of day.programs) airings.set(program.airingId.toLowerCase(), program);
   }
-  return [...airings.values()].map(slotListing).sort((a, b) => a.start - b.start);
+  const slots = [...airings.values()].map(slotListing).sort((a, b) => a.start - b.start);
+  const live = slots.filter(slot => slot.planned);
+  if (!live.length) return slots;
+
+  // The contract permits overlaps between the two lists, never within either list.
+  const result = [...live];
+  let first = 0;
+  for (const slot of slots) {
+    if (slot.planned) continue;
+    let cursor = slot.start;
+    const addGap = (end: number) => {
+      if (cursor >= end) return;
+      result.push(cursor === slot.start && end === slot.end ? slot : {
+        ...slot, ...interval(new Date(cursor), new Date(end)), key: slot.key + ':' + cursor
+      });
+    };
+    while (first < live.length && live[first].end <= cursor) first++;
+    for (let i = first; i < live.length && live[i].start < slot.end; i++) {
+      const broadcast = live[i];
+      addGap(broadcast.start);
+      const from = Math.max(slot.start, broadcast.start), to = Math.min(slot.end, broadcast.end);
+      broadcast.fallbacks.push({
+        key: slot.key, title: slot.title, reserved: slot.reserved,
+        when: interval(new Date(from), new Date(to)).when
+      });
+      cursor = broadcast.end;
+    }
+    addGap(slot.end);
+  }
+  return result.sort((a, b) => a.start - b.start);
 }
 
 /** Only Junes chooses the current program. Upcoming items are informational. */
@@ -99,11 +135,13 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   const listingTime = Math.max(now, weekTime);
   const todayEnds = weekly?.week ? timestamp(weekly.week.days[0].endsAt).getTime() : 0;
   const display = weekly ? weekly.plan.filter(slot => slot.end > listingTime && listingTime < todayEnds) : plan;
+  const replayDuringLiveWindow = kind === 'replay' && display.some(slot => slot.planned &&
+    slot.start <= listingTime && listingTime < slot.end);
   const upcoming = weekly ? display : display.filter(slot => slot.start > now);
   const useWeekClock = weekTime > now;
   return {
     id: row.channel.gameId, name: row.channel.name, number: String(index + 1).padStart(2, '0'),
-    kind, title, label, when, airtime, standby, upcoming, live, stream, available: !!guide,
+    kind, title, label, when, airtime, standby, upcoming, live, stream, available: !!guide, replayDuringLiveWindow,
     plan: display, weekly, todayEnds,
     interrupted: !weekly && kind === 'live' ? scheduled : undefined,
     serverTime: useWeekClock ? weekTime : guide ? now : null,

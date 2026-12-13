@@ -9,9 +9,9 @@ QA API `dbbd500` and Worker `bcdea58` after the [weekly rollout](../../Sengoku-J
 `1773359` at 6 PM Eastern, then Avatar at 7 PM.
 
 The [five-hour timeline](watch-guide-timeline-handoff.md) shipped in
-`b15cb78` with guide-only listings. The public build now enables weekly
-listings for the demo after a populated QA check and Junes capacity review.
-Verify public rendering, Eastern rollover and actual playback separately.
+`b15cb78` with guide-only listings. Public weekly listings shipped in
+`5e78e59` and matched all 16 staged commitments. Verify expected streams,
+Eastern rollover and actual playback separately.
 
 ## Connected frontend and QA handback — December 12, 2026
 

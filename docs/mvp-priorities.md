@@ -29,10 +29,10 @@ Faster detection would require a [Junes notification contract](watch-guide-integ
 The [timeline handoff](watch-guide-timeline-handoff.md) tracks five-hour
 windows across seven Eastern dates. Junes owns the current lock, the six
 expected days, ranking and schedule publication. The
-[isolated QA check](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026)
-passed with 398 forecast replays. The public build enables weekly listings
-for the monitored demo. Verify the deployed grid, revision changes, Eastern
-rollover and live overlays. The fresh guide remains the only playback authority.
+[public weekly check](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026)
+passed with 400 forecast replays before staging and 391 after it.
+Verify full-height expected streams, live commentary, breaks, timed return
+and Eastern rollover. The fresh guide remains the only playback authority.
 
 ## Single frontend and production release
 

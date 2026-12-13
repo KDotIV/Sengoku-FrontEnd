@@ -57,8 +57,10 @@
               [attr.aria-pressed]="selectedId() === item.id" (click)="choose.emit(item.id)">
               <b>{{ item.number }}</b>
               <span>{{ item.name }}
-                <small [class.live]="item.kind === 'live'">{{ range?.marker === null ? 'Now · ' : '' }}{{ item.label }}</small>
-                <span [class.sr-only]="item.kind !== 'live'" class="title">{{ item.title }}</span>
+                <small [class.live]="item.kind === 'live'">
+                  {{ range?.marker === null || item.kind === 'live' || item.replayDuringLiveWindow ? 'Now · ' : '' }}{{ item.label }}
+                </small>
+                <span [class.sr-only]="item.kind !== 'live' && !item.replayDuringLiveWindow" class="title">{{ item.title }}</span>
                 @if (row.coverage) { <small class="coverage">{{ row.coverage }}</small> }
               </span>
             </button>
@@ -66,7 +68,7 @@
               [attr.aria-label]="'Schedule for ' + item.name" [title]="'Schedule for ' + item.name"
               (click)="schedule.emit({ id: item.id })">↗</button>
           </div>
-          <div class="track" [class.overlay]="row.overlay">
+          <div class="track">
             @for (block of row.blocks; track block.slot.key) {
               @let slot = block.slot;
               <button class="slot" type="button" [attr.data-row]="index" [attr.data-start]="slot.start"
@@ -76,7 +78,11 @@
                 [title]="slot.label + ' · ' + slot.title + ' · ' + slot.when"
                 [attr.aria-label]="item.name + ', ' + slot.label + ', ' + slot.title + ', ' + slot.when"
                 (click)="schedule.emit({ id: item.id, key: slot.key })">
-                <span><strong>@if (slot.planned) { Expected live · }{{ slot.title }}</strong><small>{{ slot.airtime }}</small></span>
+                <span>
+                  @if (slot.planned) { <b>Expected live</b> }
+                  <strong>{{ slot.title }}</strong>
+                  <small>{{ slot.airtime }}</small>
+                </span>
               </button>
             } @empty {
               <span class="empty">{{ row.empty }}</span>

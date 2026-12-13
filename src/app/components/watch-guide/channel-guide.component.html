@@ -142,14 +142,22 @@
         }
         <h3>{{ item.weekly ? 'Broadcast schedule' : 'Coming up' }}</h3>
         @for (slot of item.upcoming; track slot.key) {
-          <article [class.chosen]="slot.key === detailKey()">
+          <article [class.chosen]="slot.key === detailKey()" [class.planned]="slot.planned">
             <p class="eyebrow">{{ slot.label }}
               @if (item.weekly?.week) {
-                · {{ slot.start < item.todayEnds ? 'Locked day' : 'Expected · subject to change' }}
+                · {{ slot.start < item.todayEnds ? 'Locked day' : 'Draft · subject to change' }}
               }
             </p>
             <strong>{{ slot.title }}</strong>
             <p class="dialog-meta">{{ slot.when }}</p>
+            @if (slot.planned) {
+              <p class="live-note">Coverage starts when the stream goes live and continues through breaks.</p>
+              @for (fallback of slot.fallbacks; track fallback.key) {
+                <p class="fallback">{{ fallback.reserved ? 'Reserved' : 'Backup replay' }} · {{ fallback.title }}
+                  <span>{{ fallback.when }}</span>
+                </p>
+              }
+            }
           </article>
         } @empty { <p>No upcoming time slots have been published.</p> }
         <div class="preview-disclosure">Times are shown in your time zone. Live coverage takes priority over replays.</div>

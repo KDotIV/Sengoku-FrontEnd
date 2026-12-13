@@ -77,11 +77,10 @@ Actual provider playback and transitions still require on-air evidence.
   and stages the first two recordings per channel. Recheck each edition's
   parent, game, start and confirmed end across all pages using `nextAfter`.
   Refer missing or conflicting records to Backend without repeating intake.
-- [ ] **Frontend, after staging.** Compare each published guide with the
-  operator's readback. Check the game, version, program order, local times,
-  `serverTime` and `nextTransitionAt`. The current guide can contain fewer
-  than two recordings. Escalate unexpected gaps. Future listings must not
-  start early. Confirm the test pattern and countdown where applicable.
+- [x] **Frontend, after staging.** At 20:08 UTC [the public viewer](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026)
+  matched both recordings for every game, version 3 for game 18 and
+  version 2 elsewhere. All eight standby clocks pointed to 21:00 UTC.
+  Desktop and emulated mobile showed the same details and no early player.
 
 ## On-air checks
 
@@ -92,10 +91,14 @@ Repeat at both candidate starts. Use ordinary viewing traffic only.
   the lineup and Schedule at 1440px and 390px. Identify emulation separately
   from a physical phone. Record any redirect from the Azure hostname.
 - [ ] **Match the broadcast.** Junes confirms the registered feed, fresh
-  provider evidence and a matching active streamed set. Compare anonymous
+  provider evidence and eligible game. Under the December 13 live-priority
+  change, a qualifying single-game feed can carry commentary and breaks
+  without a current set. Confirm the Junes rollout before claiming that path.
+  Compare anonymous
   `/api/tv/channels/{gameId}/live` and `/api/tv/channels/{gameId}/guide`
   reads in sequence. Match
-  provider, key, session, game, broadcaster and `startgg-active-set` evidence.
+  provider, key, session, game, broadcaster and returned evidence. Record
+  `curated` and `startgg-active-set` separately.
   Require `verifiedAt ≤ serverTime < expiresAt` on each response. Recheck
   if the session changes between samples. The viewer selects from `/guide` alone.
 - [ ] **Watch the switch.** On the selected game, confirm the replay stops

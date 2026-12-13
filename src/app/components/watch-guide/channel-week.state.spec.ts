@@ -93,7 +93,7 @@ describe('Weekly schedule with the opt-in Junes contract', () => {
     expect(state.listings().size).toBe(0);
   }));
 
-  it('shows expected live over the fallback, locked and draft days, without tuning a player', scenario(() => {
+  it('splits a replay around expected live and opens each segment without tuning a player', scenario(() => {
     state.show([18]);
     tick();
     read().flush(weekFixture);
@@ -110,11 +110,24 @@ describe('Weekly schedule with the opt-in Junes contract', () => {
     expect(days.length).toBe(7);
     expect(days[0].textContent).toContain('Locked');
     expect(days[1].textContent).toContain('Expected');
-    expect(root.querySelector('.track.overlay .planned')?.textContent).toContain('Night League final');
-    expect(root.querySelector('.track.overlay')?.textContent).toContain('Metro Open top eight');
+    const slots = [...root.querySelectorAll<HTMLButtonElement>('.track .slot')];
+    expect(slots.slice(0, 3).map(s => s.querySelector('strong')?.textContent?.trim())).toEqual([
+      'Metro Open top eight', 'Night League final', 'Metro Open top eight'
+    ]);
+    expect(slots[1].classList.contains('planned')).toBeTrue();
+    expect(slots[1].getAttribute('aria-label')).toContain('Expected live');
+    expect(slots.slice(0, 3).map(s => [s.style.left, s.style.width])).toEqual([
+      ['0%', '10%'], ['10%', '20%'], ['30%', '10%']
+    ]);
+    expect(slots[0].getAttribute('aria-label')).not.toBe(slots[2].getAttribute('aria-label'));
     expect(root.querySelector('.reserved')?.textContent).toContain('Studio break');
     expect(root.querySelector('.channel-name')?.textContent).toContain('Signal interrupted');
-    root.querySelector<HTMLButtonElement>('.planned')!.click();
+    const details = jasmine.createSpy();
+    fixture.componentInstance.schedule.subscribe(details);
+    slots.slice(0, 3).forEach(button => button.click());
+    const shown = listing.upcoming.slice(0, 3);
+    expect(details.calls.allArgs()).toEqual(shown.map(slot => [{ id: 18, key: slot.key }]));
+    expect(new Set(shown.map(slot => slot.key)).size).toBe(3);
     days[1].click();
     fixture.detectChanges();
     expect(root.textContent).toContain('Coastal Classic finals');

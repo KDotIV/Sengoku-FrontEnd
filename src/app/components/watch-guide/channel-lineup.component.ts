@@ -34,8 +34,7 @@ export class ChannelLineupComponent {
         day ? 'No programs in this window' : item.available ? 'No published slots' : item.title;
       return { item, blocks: item.weekly && !day ? [] : blocks, empty, day,
         coverage: day ? (day.coverage === 'full' ? 'Full replay coverage' : day.coverage === 'partial'
-          ? 'Partial replay coverage' : day.gaps.length ? 'No replays' : 'Reserved day') : null,
-        overlay: blocks.some(block => block.slot.planned) };
+          ? 'Partial replay coverage' : day.gaps.length ? 'No replays' : 'Reserved day') : null };
     });
   });
   readonly days = computed(() => {

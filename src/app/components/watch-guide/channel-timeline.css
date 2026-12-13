@@ -13,11 +13,9 @@
 .slot.playing{background:#285297;box-shadow:inset 0 -3px #73b6ed}
 .selected .slot.playing{background:#335d9f;box-shadow:inset 0 -3px var(--gold)}
 .slot.interrupted{box-shadow:inset 0 -5px var(--red);background:#292f58}
-.track.overlay{min-height:96px}
-.overlay .slot{top:40px}
-.overlay .planned{top:0;bottom:auto;height:40px;background:repeating-linear-gradient(-45deg,#802443 0 5px,#922d49 5px 10px)}
-.planned strong{font-size:12px}
-.planned small{margin-top:0}
+.slot.planned{background:repeating-linear-gradient(-45deg,#78223e 0 6px,#892942 6px 12px);box-shadow:inset 0 3px #ff818c}
+.planned b{display:block;font:700 10px/1.3 Consolas,monospace;text-transform:uppercase;color:#ffe6a0;margin-bottom:3px}
+.planned small{color:#fff1dc}
 .slot.interrupted strong::before{content:'Scheduled · ';font-size:12px;color:#ffe28d}
 .slot.reserved,.legend span:nth-child(2)::before{background:repeating-linear-gradient(-45deg,#263559 0 5px,#394d78 5px 10px)}
 .slot:hover,.slot:focus-visible{background-color:#3962a1}
@@ -35,6 +33,8 @@
 @container (width < 115px){
   .slot span{padding:0 5px}
   .slot strong{font-size:12px;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+  .planned b{font-size:9px}
+  .planned strong{-webkit-line-clamp:2}
   .slot small{display:none}
 }
 @container (width < 38px){.slot span{display:none}}

@@ -79,9 +79,20 @@ merge withdrawn or stale records into a new revision.
 
 The [reader](../src/app/services/watch-week-contract.ts) checks the seven
 Eastern intervals, lock states, coverage, gaps and crossing identities.
-Render each `airingId` once. Keep expected live windows above the underlying
-fallback and exclude them from replay coverage. Each block opens details
-without retuning. A fresh guide controls the actual player independently.
+Deduplicate each `airingId` before splitting the display. An expected stream
+occupies its full interval. Show the replay or reservation only in the
+remaining gaps and keep the overlapping times in the stream's details.
+Use the original coverage and gap counts from Junes. A forecast is never
+evidence that a broadcast has started.
+
+The pinned channel and player follow the fresh guide, including on an
+unchanged version. During a late start or early finish the channel shows
+the current replay and its title. During a confirmed broadcast the channel
+shows the live feed, including commentary and breaks. There is no shared
+identifier between live sessions and forecast entries, so a channel going
+live does not confirm the identity or end time of a specific forecast.
+Keep the replay clock running underneath. Clicking a segment opens its
+own schedule entry without retuning or triggering a read.
 
 ## QA browser evidence — December 13, 2026
 
@@ -117,8 +128,19 @@ for UMvC3. With all eight guides empty the player stayed on standby.
 There were no media requests. This was a separate browser session from
 the deployed guide-only `b15cb78` check at 18:52 UTC.
 
-Verify the public build, revisions during a visit, Eastern midnight and
-planned live coverage separately from playback.
+**Public weekly release.** [Azure run 49154729277](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49154729277)
+deployed `5e78e59`. At 19:42:49–55 UTC Chrome matched the release bundles
+and 400 forecast replays. The eight schedule reads started 400–417 ms apart.
+Each of 112 initial windows and 16 overnight comparisons passed at 1440px
+and emulated 390px. Browsing and opening details kept the total at 17
+anonymous Junes reads, all successful.
+
+**After staging, 20:08:23–31 UTC.** The same viewer matched all 16 committed
+recordings against 391 forecast airings. Each channel counted down to
+21:00 UTC without media. Five later Sunday forecast gaps affected Strive,
+Granblue and Tekken. These were projections beyond both commitments.
+Neither public check included a planned live program. Verify the live-first
+display after Junes publishes one, separately from actual provider playback.
 
 ## Local and remaining acceptance
 
