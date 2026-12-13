@@ -2,6 +2,66 @@
 
 ## December 13 P0 mitigation for 600 expected viewers
 
+**Two independent networks verified. Hosted capacity remains open.** On
+Junes QA at 22:10:49.933 and 22:10:51.802 UTC, the workstation and an
+Azure client each received catalogue HTTP 200 on one instance. Application
+Insights showed one new external IPv4 counter, growing from one to two,
+with two still retained at 22:11:14.465. No client address or header was
+supplied or exported. This checks those two paths only. The counter
+total includes idle entries and does not measure viewers.
+
+### Incident evidence and ownership
+
+From 21:25 to 22:00 UTC, the final Junes public read operations recorded
+729 HTTP 200 and ten guide 503 responses in 739 reads, with zero 429s.
+The two clusters at 21:34 and 21:57:59–21:58:03 contained three connection
+acquisition failures (up to 6,716 ms) and seven failures with no PostgreSQL
+timing. Backend saw no corresponding server connection failures and no
+inbound 429 or 5xx. The next 225 Junes reads observed from 22:00 to 22:12
+all returned 200. This traffic was below the expected peak.
+
+- **Junes** distinguish physical connection establishment, pool checkout,
+  batch waiting and shared query failures. A missing database timing alone
+  cannot identify a queue timeout. Verify the remedy against cold and warm
+  requests, retaining fresh guide decisions and the four-connection cap.
+- **Backend** correlate the same UTC windows with database sessions, failed
+  connections and query durations. Keep Dispatcher outbound throttles
+  separate from public Watch Guide responses.
+- **Frontend** prioritize the current game, respect server retry advice and
+  stop expired playback even when the guide is unavailable. Check aggregate
+  response codes, acquisition delays and playback recovery after deployment.
+
+Junes reported **42,960 successful isolated HTTP reads** with 600 synthetic
+peers, five 30-second refresh waves (two staggered, three synchronized),
+the four-connection pool and enforcement enabled. Same-version live,
+standby and return passed. These were loopback clients and a disposable
+database. No public load test was run. Keep hosted capacity open until a
+representative approved run or observed peak demonstrates distribution
+across trusted clients, successful cold starts, refreshes and transitions
+without recurring guide 503s, and acceptable database and API headroom.
+
+### Viewer behavior
+
+The first eligible live channel can start as soon as earlier games and
+the saved choice are resolved. Visible and selected rows keep their normal
+polls. When two guides are pending, further background discovery waits.
+Explicit tunes, the selected game and its programming boundaries retain
+priority. A short tab return uses the original two-minute catalogue
+deadline and reads the selected guide again. Pop-outs revalidate their
+catalogue. Missing weeks and guides share one automatic catalogue check
+per 30 seconds.
+
+With eight visible games, intercepted guide 503s and healthy weekly
+listings, local Chrome measured 18 guide reads in the first minute
+instead of the previous retry schedule's 32. The selected game retried
+after 5, 10 and 20 seconds. Background games waited at least 30 seconds
+between automatic retries. The catalogue and eight listings brought
+the measured total to 27. Fresh tune requests still honor `Retry-After`.
+This change reduces demand during failures. It cannot repair database
+connections or give separate allowances to people sharing one public IP.
+
+### Opening baseline
+
 During the QA opening Junes recorded nine 429s through 21:00:34 UTC.
 At 20:59:36 UTC the deployed browser received a 429 on the first weekly
 schedule after nine successful reads, with a readable 18-second `Retry-After`.
@@ -9,7 +69,7 @@ Junes separately reported three guide 503s during database connection
 acquisition at 21:02:31 UTC. A fresh visit at 21:02:45 UTC passed 17/17
 reads. Recovery within the original session remains unverified.
 
-The frontend candidate staggers the initial eight guides, then refreshes
+Frontend `c070d1c` staggered the initial eight guides, then refreshed
 only the selected game and visible rows. It reuses valid weekly schedules
 on resume and rechecks playback from a fresh guide. With only the selected
 row active, a local production build with intercepted responses made **10
@@ -22,7 +82,8 @@ minute, assuming no interactions, failures, transitions or rollover. At
 catalogue and five-minute weekly validity imply about **181 requests/s**
 with all rows active, or **27 requests/s** with only one active row per
 viewer. These steady averages exclude synchronized starts and retries.
-Neither shared-IP behavior nor capacity for 600 viewers has been proven.
+Three viewers opening the full grid together can demand 75 reads in
+one minute against 60 on one public IP. Shared venue capacity remains open.
 
 Junes should correlate quota reasons and aggregate bucket creation with
 trusted ingress checks for separate public IPs and shared networks. Check

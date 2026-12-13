@@ -72,7 +72,7 @@ export class ChannelGuideComponent {
         const selected = this.state.selected();
         const preferred = this.detailId() ?? selected?.channel.gameId;
         const wanted = selected ? [selected.channel.gameId, ...visible()] : [];
-        untracked(() => this.weeks.show(ids, preferred, () => this.state.retry(), wanted));
+        untracked(() => this.weeks.show(ids, preferred, () => this.state.refreshMissingChannels(), wanted));
       });
     }
   }

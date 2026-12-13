@@ -1,14 +1,17 @@
 # BattleLedger MVP priorities
 
-**December 13, 2026 · Staging and the paced viewer check passed.** The
-exclusive program rollout and real broadcast acceptance remain open.
+**December 13, 2026 · Watch Guide traffic is P0.** Junes verified two
+independent network paths in Azure and 600 simulated peers locally.
+The hosted 600-viewer target and guide 503 recovery remain open.
 
 ## P0 — release gates for Watch Guide
 
-1. **Junes** publish and verify [exclusive live windows](watch-guide-integration-handoff.md#exclusive-live-windows)
-   through the Worker and public guide on every game. Require the verified
-   owner's source or reserved standby for the full interval.
-2. **Frontend and Junes** verify the deployed grid, details, inline player
+1. **Junes and Backend** diagnose the [guide 503 clusters](junes-request-limits-handoff.md#incident-evidence-and-ownership),
+   verify recovery in Azure and correlate batch waits, pool checkouts,
+   new connections and database headroom. Separate shared venue limits
+   from distinct network traffic. Keep the 600-viewer gate open.
+2. **Frontend and Junes** preserve [exclusive live windows](watch-guide-integration-handoff.md#exclusive-live-windows)
+   during recovery. Verify the deployed grid, details, inline player
    and pop-out agree. Observe moving video, commentary and breaks. Verify
    standby on lost proof, same-owner return and a fresh guide at the end.
    Test a clipped replay against `sourceStartsAt` and the returned offset.

@@ -37,7 +37,6 @@ export class ChannelWeekState {
   private visible = new Set<number>();
   private refreshRoster?: () => void;
   private active?: number;
-  private nextRosterRefresh = 0;
   private request?: Subscription;
   private timer?: number;
   private nextRead = 0;
@@ -140,10 +139,7 @@ export class ChannelWeekState {
       const delay = status === 404 ? 300_000 : status === 429 ? this.api.retryInMs() || 60_000 : backoff;
       entry.due = performance.now() + Math.max(delay, advice);
       finish({ status: status === 404 ? 'missing' : 'unavailable', plan: [] });
-      if (status === 404 && performance.now() >= this.nextRosterRefresh) {
-        this.nextRosterRefresh = performance.now() + 30_000;
-        this.refreshRoster?.();
-      }
+      if (status === 404) this.refreshRoster?.();
     };
     this.request = this.api.week(id).subscribe({
       next: week => {

@@ -254,6 +254,40 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   });
 }
 
+test('autoplays the first live channel and defers offscreen guides until the lineup is visible', async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 1440, height: 760 });
+  const data = await setup(page);
+  const first = roster[0].gameId;
+  const last = roster[roster.length - 1].gameId;
+  data.guides.set(first, live(first));
+  data.guides.set(last, replay(last));
+  await page.goto('/watch-guide');
+
+  const frame = page.locator('.stream-view iframe');
+  const games = page.locator('.lineup [data-game]');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  await expect(games).toHaveCount(roster.length);
+  await expect(games.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(games.first()).not.toBeInViewport();
+  // Give the full discovery queue time to drain if it incorrectly kept running.
+  await page.clock.runFor(3500);
+  expect(data.reads).toEqual([first]);
+
+  await page.locator('.lineup .scrollbox').scrollIntoViewIfNeeded();
+  await expect(games.first()).toBeInViewport();
+  await expect(games.last()).toBeInViewport();
+  await expect(games.last()).toContainText('Invitational finals');
+  await expect.poll(() => [...data.reads].sort((a, b) => a - b))
+    .toEqual(roster.map(game => game.gameId).sort((a, b) => a - b));
+  expect(data.catalogueReads).toBe(1);
+  await expect(games.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(frame).toHaveAttribute('data-attempts', 'muted');
+  expect(data.errors).toEqual([]);
+});
+
 test('waits out a guide 429 and recovers only the selected and newly visible channels', async ({ page }) => {
   await page.clock.install();
   await page.setViewportSize({ width: 1440, height: 760 });
@@ -480,6 +514,7 @@ test('switches eligible streams, separates player denial from guide failures and
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
   await page.locator('[data-game="33945"]').click();
   await expect(frame).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry guide' })).toBeVisible();
   data.guides.set(33945, replay(33945));
   await page.getByRole('button', { name: 'Retry guide' }).click();
   await expect(frame).toHaveAttribute('data-time', '0h5m0s');
@@ -879,6 +914,9 @@ test('browses seven dates and five-hour slots on Junes time without changing the
   await expect(selected).toHaveAttribute('aria-pressed', 'true');
   await expect(player).toHaveAttribute('data-playing', 'true');
   await player.evaluate(frame => frame.setAttribute('data-original', 'yes'));
+  // Let the row below the live channel load before measuring schedule navigation.
+  await grid.locator('.scrollbox').scrollIntoViewIfNeeded();
+  await expect(grid.locator('.row').last()).toContainText('Season 8 Championship');
   const reads = data.reads.length;
   await expect(dates).toHaveCount(7);
   await expect(dates.first()).toContainText('Sun');

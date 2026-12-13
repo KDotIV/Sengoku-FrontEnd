@@ -234,7 +234,6 @@ describe('Connected Watch Guide state', () => {
     tick(5000);
     http.expectNone(() => true);
     visibility(false);
-    catalogue().flush(lineup);
     read().flush(empty(1870));
     tick(400);
     read(27).flush(empty(1870, 27));
@@ -361,7 +360,6 @@ describe('Connected Watch Guide state', () => {
     tick(5000);
     http.expectNone(() => true);
     visibility(false);
-    catalogue().flush(lineup.slice(0, 1));
     read().flush(replay(19));
     expect(state.media()).toBeNull();
     tick(1000);
@@ -602,7 +600,6 @@ describe('Connected Watch Guide state', () => {
     http.expectNone(() => true);
     visibility(false);
     expect(state.media()).toBeNull();
-    catalogue().flush(lineup.slice(0, 1));
     read().flush(replay(90));
     expect(state.media()?.offsetSeconds).toBe(90);
     window.dispatchEvent(new Event('online'));
@@ -641,7 +638,6 @@ describe('Connected Watch Guide state', () => {
     http.expectNone(() => true);
     visibility(false);
     read().flush(replay(128));
-    catalogue().flush(games);
     tick(5000);
     http.expectNone(() => true);
   }));
@@ -692,5 +688,112 @@ describe('Connected Watch Guide state', () => {
     tick(1);
     read().flush(replay(40));
     expect(state.media()?.offsetSeconds).toBe(40);
+  }));
+
+  it('does not let short returns extend the roster deadline or reuse a player decision', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(replay());
+    for (const second of [50, 100]) {
+      visibility(true);
+      tick(50_000);
+      visibility(false);
+      expect(state.media()).toBeNull();
+      read().flush(replay(second));
+      http.expectNone(() => true);
+    }
+    tick(19_999);
+    http.expectNone(() => true);
+    tick(1);
+    catalogue().flush(lineup.slice(0, 1));
+    visibility(true);
+    tick(120_000);
+    http.expectNone(() => true);
+    visibility(false);
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(empty(240));
+  }));
+
+  it('does not let a later live game outrank an earlier pending guide', scenario(() => {
+    state.setVisible([]);
+    catalogue().flush([...lineup, { gameId: 33, name: 'Test Three' }]);
+    const first = read();
+    tick(400);
+    read(27).flush({ ...live(1), gameId: 27 });
+    expect(state.selected()).toBeNull();
+    first.flush(live(1));
+    expect(state.selected()?.channel.gameId).toBe(18);
+    tick(3000);
+    http.expectNone(() => true);
+    state.setVisible([33]);
+    read(33).flush(empty(4, 33));
+  }));
+
+  it('gives the saved channel first refusal even when another live game resolves sooner', scenario(() => {
+    state.setVisible([]);
+    catalogue().flush(lineup);
+    const returning = read(27);
+    tick(400);
+    read().flush(live(1));
+    expect(state.selected()).toBeNull();
+    returning.flush({ ...live(1), gameId: 27 });
+    expect(state.selected()?.channel.gameId).toBe(27);
+  }, undefined, '27'));
+
+  it('bounds slow discovery without delaying a viewer tune', scenario(() => {
+    catalogue().flush([...lineup, { gameId: 33, name: 'Third' }, { gameId: 44, name: 'Fourth' }]);
+    const first = read();
+    tick(400);
+    const second = read(27);
+    tick(1600);
+    http.expectNone(() => true);
+    state.select(44);
+    read(44).flush(empty(2, 44));
+    first.flush(replay(2));
+    tick(400);
+    read(33).flush(empty(3, 33));
+    second.flush(empty(3, 27));
+    expect(state.selected()?.channel.gameId).toBe(44);
+  }));
+
+  it('recovers the player quickly without accelerating background 503 retries', scenario(() => {
+    catalogue().flush(lineup);
+    read().flush(null, offline);
+    tick(400);
+    read(27).flush(null, offline);
+    tick(4600);
+    read().flush(replay(5));
+    expect(state.media()?.kind).toBe('replay');
+    tick(25_399);
+    http.expectNone(() => true);
+    tick(1);
+    read(27).flush(empty(31, 27));
+  }));
+
+  it('prioritizes a failed guide on tune and still observes server Retry-After', scenario(() => {
+    catalogue().flush(lineup);
+    read().flush(replay(0));
+    tick(400);
+    read(27).flush(null, { ...offline, headers: { 'Retry-After': '7' } });
+    tick(2000);
+    state.select(27);
+    expect(state.media()).toBeNull();
+    tick(4999);
+    http.expectNone(() => true);
+    tick(1);
+    read(27).flush(empty(8, 27));
+    expect(state.selected()?.status).toBe('ready');
+  }));
+
+  it('reconciles several missing guides and weeks with one catalogue read', scenario(() => {
+    const missing = { status: 404, statusText: 'Not Found' };
+    catalogue().flush(lineup);
+    read().flush(null, missing);
+    catalogue().flush(lineup);
+    tick(400);
+    read(27).flush(null, missing);
+    state.refreshMissingChannels();
+    http.expectNone(() => true);
+    state.retry();
+    catalogue().flush([]);
   }));
 });

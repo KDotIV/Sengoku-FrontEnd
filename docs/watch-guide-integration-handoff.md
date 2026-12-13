@@ -6,8 +6,12 @@
 
 **P0 across all games, including pop-outs.** The owner replaced the earlier
 replay fallback rule. A locked program owns its entire interval, start
-inclusive and end exclusive. Junes Worker publication, API rollout and
-deployed viewer acceptance for this rule remain pending.
+inclusive and end exclusive. [Frontend `7d348c9`](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49167744139)
+and Junes API `41960c1` shipped this rule. Firefox showed moving Tekken 8
+gameplay after the pre-roll on the verified owner at 21:52 UTC. Junes
+confirmed a Strive live → reserved → same-owner live sequence after the
+Worker recovery rollout. Viewer outage recovery and slot exit still need
+independent verification.
 
 - Junes supplies an optional `/guide` field `liveWindow` with the
   [weekly program](watch-guide-timeline-handoff.md#exclusive-programming)
@@ -28,6 +32,10 @@ deployed viewer acceptance for this rule remain pending.
   visible segment starts then. Never seek live.
 
 ### Deployed traffic controls
+
+See the [December 13 incident record](junes-request-limits-handoff.md#december-13-p0-mitigation-for-600-expected-viewers)
+for guide 503s, the paired network check, viewer retry behavior and the
+limits of the isolated 600-client rehearsal.
 
 [Azure run 49165388657](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49165388657)
 deployed `c070d1c`. At 21:24:54–59 UTC Chrome on BattleLedger completed
