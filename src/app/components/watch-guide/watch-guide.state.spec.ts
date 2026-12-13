@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { environment } from '../../../environments/environment-api';
 import { ChannelGuide, LiveStream, ReplaySlot } from '../../services/watch-guide.models';
+import { weekFixture } from '../../services/watch-week.fixture';
 import { WatchGuideState } from './watch-guide.state';
 import { WatchGuideWindow } from './watch-guide-window';
 
@@ -35,6 +36,15 @@ const other: LiveStream = { ...stream, provider: 'youtube', key: 'synthetic_2', 
 const live = (seconds: number, items = [stream, other]): ChannelGuide => ({
   ...empty(seconds), kind: 'live', live: items, nextTransitionAt: items[0].expiresAt
 });
+const owner = {
+  kind: 'plannedLive' as const, title: 'Winter League', startsAt: at(10), endsAt: at(50),
+  airingId: '00000001-0001-4000-8000-000000000001', programId: '00000001-0002-4000-8000-000000000002'
+};
+function coverage(seconds: number, source: LiveStream | null = stream): ChannelGuide {
+  const { startsAt, endsAt } = owner;
+  return { ...empty(seconds), startsAt, endsAt, liveWindow: owner, reservations: [{ startsAt, endsAt }],
+    kind: source ? 'live' : 'reserved', live: source ? [source] : [], nextTransitionAt: endsAt };
+}
 
 describe('Connected Watch Guide state', () => {
   let state: WatchGuideState;
@@ -57,6 +67,8 @@ describe('Connected Watch Guide state', () => {
       const start = Date.now();
       spyOn(performance, 'now').and.callFake(() => Date.now() - start);
       spyOn(Storage.prototype, 'getItem').and.returnValue(savedId);
+      spyOn(Storage.prototype, 'setItem');
+      spyOn(Storage.prototype, 'removeItem');
       TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), WatchGuideState,
         { provide: WatchGuideWindow, useValue: { compact: gameId !== undefined, gameId, initial: {} } }] });
       http = TestBed.inject(HttpTestingController);
@@ -330,6 +342,149 @@ describe('Connected Watch Guide state', () => {
     read().flush(empty(41));
     expect(state.media()).toBeNull();
     expect(state.selected()?.guide?.kind).toBe('empty');
+  }));
+
+  it('holds one owner across same-version substitutions, hidden resume, failure and source recovery', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(coverage(10));
+    const identity = state.media()?.identity;
+    expect(identity).toBeDefined();
+    for (const replacement of [replay(11), coverage(12, other),
+        { ...coverage(13), liveWindow: { ...owner, title: 'Rival tournament' } }, coverage(14, null)]) {
+      tick(1000);
+      state.retry(18);
+      read().flush(replacement);
+      expect(state.media()).toBeNull();
+      expect(state.selected()?.owner).toEqual(owner);
+    }
+    visibility(true);
+    tick(5000);
+    http.expectNone(() => true);
+    visibility(false);
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(replay(19));
+    expect(state.media()).toBeNull();
+    tick(1000);
+    state.retry(18);
+    read().flush(null, offline);
+    expect(state.selected()?.owner).toEqual(owner);
+    // A conflicting response followed by a 503 is two consecutive failures.
+    tick(9999);
+    http.expectNone(() => true);
+    tick(1);
+    read().flush(coverage(30, { ...stream, sessionId: 'new-session', title: 'Intermission' }));
+    expect(state.media()?.identity).toBe(identity);
+    expect(state.selected()?.owner?.title).toBe(owner.title);
+  }));
+
+  it('continues live and replay without a new player or guide request on ordinary week updates', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(replay(0));
+    const week = structuredClone(weekFixture);
+    week.days[0].programs = [owner];
+    const recording = state.media()?.identity;
+    state.rememberWeek({ ...week, serverTime: at(1) }, performance.now());
+    expect(state.media()?.identity).toBe(recording);
+    expect(state.media()?.kind).toBe('replay');
+    http.expectNone(() => true);
+    tick(9000);
+    read().flush(coverage(10));
+    const broadcast = state.media()?.identity;
+    expect(state.media()?.kind).toBe('live');
+    for (const programs of [[owner], [], [{ ...owner, title: 'Stale name' }]]) {
+      week.days[0].programs = programs;
+      state.rememberWeek({ ...week, serverTime: at(11), scheduleRevision: ++week.scheduleRevision }, performance.now());
+      expect(state.media()?.identity).toBe(broadcast);
+      expect(state.selected()?.owner?.title).toBe(owner.title);
+      http.expectNone(() => true);
+    }
+  }));
+
+  it('vetoes stale and rival guides inside a weekly lock, never playing from weekly metadata', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(replay(0));
+    const week = structuredClone(weekFixture);
+    week.serverTime = at(0);
+    week.days[0].programs = [owner];
+    state.rememberWeek(week, performance.now());
+    expect(state.media()?.kind).toBe('replay');
+    tick(1000);
+    // A schedule clock can cross the start while the window identity stays unchanged.
+    state.rememberWeek({ ...week, serverTime: at(10) }, performance.now());
+    expect(state.media()).toBeNull();
+    expect(state.selected()?.owner).toEqual(owner);
+    read().flush(replay(10));
+    expect(state.media()).toBeNull();
+    week.days[0].programs = [{ ...owner, title: 'Another event' }];
+    state.rememberWeek({ ...week, serverTime: at(11) }, performance.now());
+    expect(state.selected()?.owner).toEqual(owner);
+    tick(5000);
+    read().flush(coverage(16));
+    expect(state.media()?.kind).toBe('live');
+  }));
+
+  it('makes a single read at each protected edge and rejoins the original source clock', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    tick(200);
+    const original = replay(0);
+    const before = { ...original.replay!, sourceStartsAt: at(0), endsAt: owner.startsAt };
+    read().flush({ ...original, slots: [before], replay: before, liveWindow: owner, nextTransitionAt: owner.startsAt });
+    expect(state.media()?.kind).toBe('replay');
+    tick(9800);
+    expect(state.media()).toBeNull();
+    http.expectNone(() => true);
+    tick(100);
+    const opening = read();
+    expect(state.selected()?.owner).toEqual(owner);
+    tick(200);
+    expect(opening.cancelled).toBeFalse();
+    opening.flush(coverage(10));
+    tick(30_000);
+    read().flush(coverage(40));
+    tick(9800);
+    expect(state.media()).toBeNull();
+    const rejoin = read();
+    tick(200);
+    expect(rejoin.cancelled).toBeFalse();
+    const after = { ...original.replay!, sourceStartsAt: at(0), startsAt: owner.endsAt };
+    rejoin.flush({ ...replay(50), slots: [after], replay: after });
+    expect(state.selected()?.owner).toBeUndefined();
+    expect(state.media()?.offsetSeconds).toBe(50);
+    expect(state.media()?.startedAt).toBe(200);
+  }));
+
+  it('keeps the boundary during cooldown and resumes only after a fresh owner read', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush({ ...empty(), liveWindow: owner, nextTransitionAt: owner.startsAt });
+    state.retry(18);
+    read().flush(null, { ...limited, headers: { 'Retry-After': '15' } });
+    visibility(true);
+    tick(9000);
+    visibility(false);
+    tick(1000);
+    expect(state.selected()?.owner).toEqual(owner);
+    expect(state.selected()?.clock).toBe(Date.parse(owner.startsAt));
+    expect(state.media()).toBeNull();
+    http.expectNone(() => true);
+    tick(5000);
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(coverage(15));
+    expect(state.media()?.id).toBe(stream.key);
+  }, '18'));
+
+  it('rechecks a dropped protected feed once and bounds provider offline loops', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(coverage(10));
+    state.ended();
+    expect(state.media()).toBeNull();
+    read().flush(coverage(11));
+    expect(state.media()?.id).toBe(stream.key);
+    state.ended();
+    expect(state.media()).toBeNull();
+    http.expectNone(() => true);
+    tick(30_000);
+    read().flush(coverage(41));
+    expect(state.media()?.id).toBe(stream.key);
   }));
 
   it('after a live interruption joins the newest slot at the returned offset', scenario(() => {

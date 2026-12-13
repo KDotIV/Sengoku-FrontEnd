@@ -114,7 +114,7 @@
   @if (!viewer.compact) {
     <footer class="guide-footer">
       <strong>GOOD GAMES.<br>GREAT TELEVISION.</strong>
-      <p>Schedule days follow Eastern time. Airtimes are local to you. Live coverage can interrupt a replay.</p>
+      <p>Schedule days follow Eastern time. Airtimes are local to you. Live events keep their time slots through breaks.</p>
       <a routerLink="/">BACK TO BATTLELEDGER <span aria-hidden="true">↗</span></a>
     </footer>
   }
@@ -132,15 +132,9 @@
       @if (item.when) { <p class="dialog-meta">{{ item.when }}</p> }
       @if (item.weekly && !item.weekly.week) {
         <p>{{ item.weekly.status === 'loading' ? 'Loading schedule…' : 'Weekly schedule unavailable.' }}</p>
-      } @else if (item.available || item.weekly?.week) {
-        @if (item.interrupted; as slot) {
-          <article [class.chosen]="slot.key === detailKey()">
-            <p class="eyebrow">Live coverage takes priority · {{ slot.label }}</p>
-            <strong>{{ slot.title }}</strong>
-            <p class="dialog-meta">{{ slot.when }}</p>
-          </article>
-        }
-        <h3>{{ item.weekly ? 'Broadcast schedule' : 'Coming up' }}</h3>
+      }
+      @if (item.available || item.weekly?.week) {
+        <h3>{{ item.weekly?.week ? 'Broadcast schedule' : 'Coming up' }}</h3>
         @for (slot of item.upcoming; track slot.key) {
           <article [class.chosen]="slot.key === detailKey()" [class.planned]="slot.planned">
             <p class="eyebrow">{{ slot.label }}
@@ -151,16 +145,11 @@
             <strong>{{ slot.title }}</strong>
             <p class="dialog-meta">{{ slot.when }}</p>
             @if (slot.planned) {
-              <p class="live-note">Coverage starts when the stream goes live and continues through breaks.</p>
-              @for (fallback of slot.fallbacks; track fallback.key) {
-                <p class="fallback">{{ fallback.reserved ? 'Reserved' : 'Backup replay' }} · {{ fallback.title }}
-                  <span>{{ fallback.when }}</span>
-                </p>
-              }
+              <p class="live-note">This time is reserved for the event. The channel stays on standby if the feed goes offline.</p>
             }
           </article>
         } @empty { <p>No upcoming time slots have been published.</p> }
-        <div class="preview-disclosure">Times are shown in your time zone. Live coverage takes priority over replays.</div>
+        <div class="preview-disclosure">Times are shown in your time zone.</div>
       }
     }
     <button class="return-button" type="button" (click)="schedule.close()">Back to the guide ↵</button>

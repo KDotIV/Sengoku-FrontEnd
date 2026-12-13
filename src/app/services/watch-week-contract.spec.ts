@@ -1,5 +1,24 @@
-import { ChannelWeek, readChannelWeek } from './watch-week-contract';
+import { ChannelWeek, readChannelWeek, validateLiveWindow } from './watch-week-contract';
 import { weekFixture } from './watch-week.fixture';
+
+describe('Guide live window contract', () => {
+  const live = weekFixture.days[0].programs[2];
+  const start = Date.parse(live.startsAt), end = Date.parse(live.endsAt);
+
+  it('accepts an upcoming or current owner up to its exclusive end, across the repeated Eastern hour', () => {
+    for (const now of [start - 1, start, end - 1]) expect(() => validateLiveWindow(live, now)).not.toThrow();
+    for (const now of [end, end + 1, NaN]) expect(() => validateLiveWindow(live, now)).toThrowError(/invalid/);
+  });
+
+  it('requires a valid planned live identity, title and bounded UTC interval', () => {
+    for (const edit of [
+      { kind: 'replay' }, { kind: 'reserved' }, { airingId: '00000000-0000-0000-0000-000000000000' },
+      { programId: 'invalid' }, { title: ' ' }, { title: 'Invalid\nname' }, { title: 'x'.repeat(201) },
+      { startsAt: live.endsAt }, { startsAt: '2026-11-01T01:30:00-04:00' },
+      { endsAt: '2026-11-02T05:30:01Z' }
+    ]) expect(() => validateLiveWindow({ ...live, ...edit }, start)).toThrowError(/invalid/);
+  });
+});
 
 describe('Weekly schedule contract', () => {
   function rejects(edit: (week: ChannelWeek) => void): void {
@@ -68,7 +87,45 @@ describe('Weekly schedule contract', () => {
     rejects(w => w.days[3].programs[0].endsAt = '2026-11-05T06:00:00Z');
   });
 
-  it('requires gaps and coverage to account for reservations and ignore planned live', () => {
+  function exclusiveWeek(): ChannelWeek {
+    const week = structuredClone(weekFixture);
+    const [sunday, , reserved, planned] = week.days;
+    const [, replay, live] = sunday.programs;
+    sunday.programs.splice(3, 0, {
+      ...replay, airingId: '0000000e-0001-4000-8000-000000000001', startsAt: live.endsAt
+    });
+    replay.endsAt = live.startsAt;
+    reserved.coverage = 'full';
+    planned.coverage = 'partial';
+    planned.gaps = [
+      { startsAt: planned.startsAt, endsAt: planned.programs[0].startsAt },
+      { startsAt: planned.programs[0].endsAt, endsAt: planned.endsAt }
+    ];
+    return week;
+  }
+
+  it('counts exclusive live windows and reservations as occupied without a fallback', () => {
+    const week = exclusiveWeek();
+    expect(readChannelWeek(week, 18)).toEqual(week);
+    const day = week.days[2];
+    day.programs[0].kind = 'plannedLive';
+    expect(readChannelWeek(week, 18).days[2].coverage).toBe('full');
+  });
+
+  it('rejects mismatched gaps, mixed coverage rules and overlaps in an exclusive schedule', () => {
+    const week = exclusiveWeek();
+    const [sunday, , reserved, planned] = week.days;
+    reserved.coverage = 'empty';
+    expect(() => readChannelWeek(week, 18)).toThrowError(/invalid/);
+    reserved.coverage = 'full';
+    planned.gaps[0].endsAt = planned.programs[0].endsAt;
+    expect(() => readChannelWeek(week, 18)).toThrowError(/invalid/);
+    planned.gaps[0].endsAt = planned.programs[0].startsAt;
+    sunday.programs[1].endsAt = sunday.programs[2].endsAt;
+    expect(() => readChannelWeek(week, 18)).toThrowError(/invalid/);
+  });
+
+  it('requires legacy gaps and coverage to account for reservations and ignore live overlays', () => {
     rejects(w => w.days[0].coverage = 'full');
     rejects(w => w.days[0].gaps[0].startsAt = w.days[0].startsAt);
     rejects(w => w.days[2].coverage = 'full');

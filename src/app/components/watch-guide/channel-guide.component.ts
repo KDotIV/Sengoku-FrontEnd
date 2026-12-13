@@ -36,7 +36,8 @@ export class ChannelGuideComponent {
     const listings = this.weeks.listings();
     return this.state.rows().map((row, index) => channelListing(row, index + this.state.channelIndex(),
       row.channel.gameId === selected ? this.state.live() : null,
-      this.weeks.enabled ? listings.get(row.channel.gameId) ?? { status: 'loading', plan: [] } : undefined));
+      this.weeks.enabled && !this.viewer.compact
+        ? listings.get(row.channel.gameId) ?? { status: 'loading', plan: [] } : undefined));
   });
   readonly selected = computed(() => {
     const row = this.state.selected();

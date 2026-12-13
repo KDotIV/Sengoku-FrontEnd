@@ -34,9 +34,9 @@ export class ChannelLineupComponent {
       const empty = item.weekly && !day ? item.weekly.status === 'loading' ? 'Loading schedule…' :
         item.weekly.status === 'missing' ? 'No weekly schedule' : 'Schedule unavailable' :
         day ? 'No programs in this window' : item.available ? 'No published slots' : item.title;
-      return { item, blocks: item.weekly && !day ? [] : blocks, empty, day,
-        coverage: day ? (day.coverage === 'full' ? 'Full replay coverage' : day.coverage === 'partial'
-          ? 'Partial replay coverage' : day.gaps.length ? 'No replays' : 'Reserved day') : null };
+      return { item, blocks, empty, day,
+        coverage: day && !item.owner && item.kind !== 'live' ? (day.coverage === 'full' ? 'Full schedule' :
+          day.coverage === 'partial' ? 'Partial schedule' : day.gaps.length ? 'No programs' : 'Reserved day') : null };
     });
   });
   readonly days = computed(() => {

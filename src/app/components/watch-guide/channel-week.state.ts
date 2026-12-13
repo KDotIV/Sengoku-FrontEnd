@@ -6,6 +6,7 @@ import { WatchGuideService } from '../../services/watch-guide.service';
 import type { ChannelWeek } from '../../services/watch-week-contract';
 import { retryDeadline } from '../../shared/public-reads';
 import { weekListings } from './channel-listing';
+import { WatchGuideState } from './watch-guide.state';
 
 const scheduleSpacingMs = 1000;
 
@@ -26,6 +27,7 @@ interface Refresh {
 /** Page-scoped, display-only projection. One staggered queue for all visible rows. */
 @Injectable()
 export class ChannelWeekState {
+  private readonly guide = inject(WatchGuideState, { optional: true });
   private readonly api = inject(WatchGuideService);
   private readonly document = inject(DOCUMENT);
   readonly enabled = this.api.weekEnabled;
@@ -157,6 +159,7 @@ export class ChannelWeekState {
         entry.serverTime = serverTime;
         entry.due = deadline;
         entry.failures = 0;
+        this.guide?.rememberWeek(week, observedAt);
         finish({ status: 'ready', week, observedAt, plan: weekListings(week) });
       },
       error: failed

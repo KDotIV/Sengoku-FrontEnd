@@ -12,11 +12,10 @@
 .slot small{margin-top:3px}
 .slot.playing{background:#285297;box-shadow:inset 0 -3px #73b6ed}
 .selected .slot.playing{background:#335d9f;box-shadow:inset 0 -3px var(--gold)}
-.slot.interrupted{box-shadow:inset 0 -5px var(--red);background:#292f58}
 .slot.planned{background:repeating-linear-gradient(-45deg,#78223e 0 6px,#892942 6px 12px);box-shadow:inset 0 3px #ff818c}
-.planned b{display:block;font:700 10px/1.3 Consolas,monospace;text-transform:uppercase;color:#ffe6a0;margin-bottom:3px}
+.slot b{display:block;font:700 10px/1.3 Consolas,monospace;text-transform:uppercase;color:#ffe6a0;margin-bottom:3px}
 .planned small{color:#fff1dc}
-.slot.interrupted strong::before{content:'Scheduled · ';font-size:12px;color:#ffe28d}
+.slot.confirmed{background:var(--red);box-shadow:inset 0 3px var(--gold)}
 .slot.reserved,.legend span:nth-child(2)::before{background:repeating-linear-gradient(-45deg,#263559 0 5px,#394d78 5px 10px)}
 .slot:hover,.slot:focus-visible{background-color:#3962a1}
 .empty{position:sticky;left:var(--channel);display:inline-block;padding:11px;top:0;color:#b1c2df;font:12px/1.4 Arial}

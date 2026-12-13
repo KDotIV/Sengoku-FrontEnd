@@ -80,10 +80,8 @@ describe('Channel timeline', () => {
       ['A', 0, 15], ['First', 15, 30], ['A', 30, 45], ['Second', 45, 180],
       ['Break', 180, 195], ['Third', 195, 210], ['Fourth', 210, 225], ['C', 225, 245]
     ]);
-    expect(plan[3].fallbacks.map(f => [f.title, f.reserved])).toEqual([
-      ['A', false], ['B', false], ['Break', true]
-    ]);
-    expect(plan[5].fallbacks).toEqual([]);
+    expect(plan.some(slot => 'fallbacks' in slot)).toBeFalse();
+    expect(plan.some(slot => slot.title === 'B')).toBeFalse();
     expect(day.programs[0].endsAt).toBe(stamp(120));
   });
 
@@ -102,36 +100,27 @@ describe('Channel timeline', () => {
     ]);
   });
 
-  it('shows the actual channel during a late start and early return without expanding the replay backward', () => {
-    const week = weekFixture;
+  it('replaces a stale forecast with the guide owner and keeps its identity during standby', () => {
+    const week = structuredClone(weekFixture);
+    const [original] = week.days[0].programs.splice(2, 1);
+    const owner = { ...original, kind: 'plannedLive' as const, title: 'Monthly tournament' };
     const weekly = { week, plan: weekListings(week), status: 'ready' as const, observedAt: 0 };
-    const slot = {
-      startsAt: '2026-11-01T05:00:00Z', endsAt: '2026-11-01T07:00:00Z',
-      video: { title: 'Metro Open top eight', provider: 'youtube' as const, gameId: 18, tournamentId: 1,
-        videoId: 'abcdefghijk', broadcasterId: 'UCabcdefghijklmnopqrstuv', durationSeconds: 7200,
-        verifiedAt: '2026-11-01T04:00:00Z', validUntil: '2026-11-01T08:00:00Z', available: true }
-    };
-    const at = (serverTime: string, onAir = false) => {
-      const expiresAt = '2026-11-01T05:40:00Z';
-      const guide: ChannelGuide = { ...standby, kind: onAir ? 'live' : 'replay', serverTime,
-        slots: [slot], startsAt: slot.startsAt, endsAt: slot.endsAt, publishedAt: week.updatedAt,
-        replay: onAir ? null : slot, nextTransitionAt: onAir ? expiresAt : slot.endsAt,
-        offsetSeconds: onAir ? null : (Date.parse(serverTime) - Date.parse(slot.startsAt)) / 1000,
-        live: onAir ? [{ provider: 'twitch', key: 'example', title: 'Opening commentary', sessionId: '111',
-          evidence: 'curated', verifiedAt: serverTime, expiresAt, broadcasterId: null }] : [] };
-      return channelListing({ channel, observedAt: 1, status: 'ready', guide }, 0, null, weekly);
-    };
-    const late = at('2026-11-01T05:30:00Z');
-    expect(late.replayDuringLiveWindow).toBeTrue();
-    expect(late.title).toBe(slot.video.title);
-    const live = at('2026-11-01T05:35:00Z', true);
-    expect(live.replayDuringLiveWindow).toBeFalse();
-    expect(live.title).toBe('Opening commentary');
-    expect(live.plan[0].planned).toBeTrue();
-    expect(at('2026-11-01T05:36:00Z').replayDuringLiveWindow).toBeTrue();
-    const after = at('2026-11-01T06:30:00Z');
-    expect(after.replayDuringLiveWindow).toBeFalse();
-    expect(after.plan[0].start).toBe(Date.parse('2026-11-01T06:30:00Z'));
-    expect(after.plan[0].title).toBe('Metro Open top eight');
+    const reserved = { ...standby, kind: 'reserved' as const, serverTime: owner.startsAt, liveWindow: owner,
+      startsAt: owner.startsAt, endsAt: owner.endsAt, reservations: [owner], nextTransitionAt: owner.endsAt };
+    const stream = { provider: 'twitch' as const, key: 'example', title: 'Commentary', sessionId: '111',
+      evidence: 'curated', verifiedAt: owner.startsAt, expiresAt: owner.endsAt, broadcasterId: null };
+    const onAir = { ...reserved, kind: 'live' as const, live: [stream] };
+    for (const guide of [reserved, onAir, null]) {
+      const item = channelListing({ channel, guide, owner, windows: [owner], observedAt: 1, status: 'ready',
+        clock: Date.parse(owner.startsAt) }, 0, null, weekly);
+      expect(item.title).toBe(owner.title);
+      const slots = item.plan.filter(s => s.start < Date.parse(owner.endsAt));
+      expect(slots.map(s => s.title)).toEqual([owner.title]);
+      expect(slots[0].confirmed).toBe(guide === onAir);
+      expect(item.standby?.nextReplay).toBeUndefined();
+      expect(item.plan[1].start).toBe(Date.parse(owner.endsAt));
+      expect(item.plan[1].title).toBe('Metro Open top eight');
+    }
+    expect(weekly.plan[1].confirmed).toBeFalse();
   });
 });

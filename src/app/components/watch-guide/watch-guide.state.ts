@@ -2,7 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { ChannelGuide, GuideChannel, LiveStream } from '../../services/watch-guide.models';
+import { ChannelGuide, GuideChannel, LiveStream, LiveWindow } from '../../services/watch-guide.models';
+import type { ChannelWeek } from '../../services/watch-week-contract';
+import { LiveWindowLocks } from './live-window-locks';
 import { WatchGuideService } from '../../services/watch-guide.service';
 import { repeatGuardMs, retryDeadline } from '../../shared/public-reads';
 import { parseUtcDate } from '../../shared/utc-date';
@@ -16,6 +18,9 @@ export interface GuideRow {
   guide: ChannelGuide | null;
   /** Monotonic timestamp corresponding to this guide's serverTime. */
   observedAt?: number;
+  windows?: readonly LiveWindow[];
+  owner?: LiveWindow;
+  clock?: number;
 }
 
 const lastChannelKey = 'battleledger.watch-guide.last-game';
@@ -71,6 +76,33 @@ class Poll {
 }
 
 class ChannelPoll extends Poll {
+  readonly locks: LiveWindowLocks;
+  boundary?: number;
+  clock = -1;
+  clockAt = -1;
+  nextRecovery = 0;
+
+  constructor(gameId: number) {
+    super();
+    this.locks = new LiveWindowLocks(gameId);
+  }
+
+  get now(): number {
+    return this.clock < 0 ? -1 : this.clock + performance.now() - this.clockAt;
+  }
+
+  get owner(): LiveWindow | undefined {
+    const now = this.now;
+    return this.locks.windows.find(w => instant(w.startsAt) <= now && now < instant(w.endsAt));
+  }
+
+  get nextBoundary(): number {
+    const now = this.now;
+    const window = this.locks.windows.find(w => instant(w.endsAt) > now);
+    if (!window) return Infinity;
+    return instant(window.startsAt) > now ? instant(window.startsAt) : instant(window.endsAt);
+  }
+
   expiry?: number;
   startedAt = -1;
   version = -1;
@@ -83,6 +115,7 @@ class ChannelPoll extends Poll {
   stop(): void {
     this.cancel();
     clearTimeout(this.expiry);
+    clearTimeout(this.boundary);
   }
 }
 
@@ -130,15 +163,16 @@ export class WatchGuideState {
     if (stream) return {
       provider: stream.provider, kind: 'live', id: stream.key, offsetSeconds: 0,
       validUntil: poll.expiresAt,
-      identity: [guide.gameId, 'live', liveSession(stream), stream.key].join(':')
+      identity: [guide.gameId, 'live', this.selected()?.owner?.airingId ?? liveSession(stream), stream.key].join(':')
     };
     if (guide.kind !== 'replay' || !guide.replay || guide.offsetSeconds === null) return null;
-    const { video, startsAt } = guide.replay;
+    const { video, startsAt, sourceStartsAt } = guide.replay;
+    const source = instant(sourceStartsAt ?? startsAt);
     return {
       provider: video.provider, kind: 'replay', id: video.videoId, offsetSeconds: guide.offsetSeconds,
       validUntil: poll.expiresAt,
-      startedAt: poll.observedAt - (poll.serverTime - instant(startsAt)),
-      identity: [guide.gameId, 'replay', video.provider, video.videoId, instant(startsAt)].join(':')
+      startedAt: poll.observedAt - (poll.serverTime - source),
+      identity: [guide.gameId, 'replay', video.provider, video.videoId, source].join(':')
     };
   });
 
@@ -240,6 +274,7 @@ export class WatchGuideState {
     this.selectedId.set(gameId);
     if (preference) poll.preference.set(preference);
     poll.stop();
+    this.armBoundary(gameId, poll);
     this.update(gameId, 'loading');
     this.read(gameId);
   }
@@ -259,9 +294,18 @@ export class WatchGuideState {
   }
 
   ended(): void {
-    // A provider may still report the same ended session. Avoid a reload loop.
-    const guide = this.selected()?.guide;
-    if (guide) this.read(guide.gameId);
+    const row = this.selected();
+    if (!row?.guide) return;
+    const id = row.channel.gameId;
+    if (row.owner) {
+      const poll = this.polls.get(id)!;
+      // An offline event relinquishes the player, never the slot. A provider
+      // repeatedly reporting offline must not generate a tight remount loop.
+      this.update(id, 'loading');
+      if (poll.nextRecovery > performance.now()) return;
+      poll.nextRecovery = performance.now() + refreshMs;
+    }
+    this.read(id);
   }
 
   private pause(): void {
@@ -272,7 +316,9 @@ export class WatchGuideState {
     this.due.clear();
     this.roster.cancel();
     this.polls.forEach(poll => poll.stop());
-    this.rows.update(rows => rows.map(({ channel }) => ({ channel, status: 'loading', guide: null })));
+    this.rows.update(rows => rows.map(({ channel, owner, windows }) => ({
+      channel, owner, windows, status: 'loading', guide: null
+    })));
   }
 
   private requestResume(): void {
@@ -306,7 +352,13 @@ export class WatchGuideState {
     if (this.document.hidden) return;
     clearTimeout(this.limitTimer);
     clearTimeout(this.resumeTimer);
-    this.polls.forEach((_, id) => this.due.add(id));
+    this.polls.forEach((poll, id) => {
+      this.due.add(id);
+      if (!poll.locks.windows.length) return;
+      this.armBoundary(id, poll);
+      const row = this.rows().find(r => r.channel.gameId === id);
+      if (!row?.guide || row.owner !== poll.owner) this.update(id, 'loading');
+    });
     this.rosterDue = true;
     if (this.waitingForQuota()) return;
     this.limited.set(false);
@@ -343,7 +395,7 @@ export class WatchGuideState {
         this.rosterStatus.set('ready');
         for (const { gameId } of channels) {
           if (this.polls.has(gameId)) continue;
-          const poll = new ChannelPoll();
+          const poll = new ChannelPoll(gameId);
           if (single) poll.preference.set(this.viewer.initial.session);
           this.polls.set(gameId, poll);
           this.due.add(gameId);
@@ -358,6 +410,48 @@ export class WatchGuideState {
         else this.roster.schedule(() => this.readRoster(), true);
       }
     });
+  }
+
+  /** A locked weekly program can prevent playback, but never authorize a player. */
+  rememberWeek(week: ChannelWeek, observedAt: number): void {
+    const id = week.gameId, poll = this.polls.get(id);
+    if (!poll || this.document.hidden) return;
+    const windows = week.days[0].programs.filter((item): item is LiveWindow => item.kind === 'plannedLive');
+    const changed = this.remember(id, poll, instant(week.serverTime), observedAt, windows);
+    const row = this.rows().find(item => item.channel.gameId === id);
+    const owner = poll.owner;
+    if (!row || (!changed && owner === row.owner)) return;
+    if (owner !== row.owner || (owner && row.guide && !poll.locks.accepts(owner, row.guide))) {
+      clearTimeout(poll.expiry);
+      this.update(id, 'loading');
+      this.enqueue(id);
+    } else this.update(id, row.status, row.guide);
+  }
+
+  private remember(id: number, poll: ChannelPoll, time: number, observedAt: number,
+                   windows: readonly LiveWindow[]): boolean {
+    // Advance only on Junes samples. A cached week cannot move a channel clock back.
+    if (time + performance.now() - observedAt > poll.now) {
+      poll.clock = time;
+      poll.clockAt = observedAt;
+    }
+    const changed = poll.locks.remember(poll.now, windows);
+    this.armBoundary(id, poll);
+    return changed;
+  }
+
+  // Independent of evidence expiry, retries and weekly snapshot replacement.
+  private armBoundary(id: number, poll: ChannelPoll): void {
+    clearTimeout(poll.boundary);
+    const boundary = poll.nextBoundary;
+    if (!Number.isFinite(boundary) || this.document.hidden) return;
+    poll.boundary = window.setTimeout(() => {
+      poll.stop();
+      poll.locks.remember(poll.now, []);
+      this.armBoundary(id, poll);
+      this.update(id, 'loading');
+      this.enqueue(id);
+    }, Math.max(1, Math.ceil(boundary - poll.now)));
   }
 
   private read(id: number): void {
@@ -386,7 +480,6 @@ export class WatchGuideState {
           poll.schedule(() => this.enqueue(id), true);
           return;
         }
-        poll.version = guide.version;
         // Estimate network transit for the player clock, but expire conservatively
         // from request start. Repeated server times cannot extend either clock.
         if (time > poll.serverTime) {
@@ -394,15 +487,21 @@ export class WatchGuideState {
           poll.observedAt = (start + performance.now()) / 2;
         }
         poll.serverTime = time;
-        const until = guide.nextTransitionAt ? Math.min(staleMs, instant(guide.nextTransitionAt) - time) : staleMs;
+        this.remember(id, poll, time, poll.observedAt, guide.liveWindow ? [guide.liveWindow] : []);
+        const owner = poll.owner;
+        const edge = poll.nextBoundary - time;
+        const until = Math.min(staleMs, edge,
+          guide.nextTransitionAt ? instant(guide.nextTransitionAt) - time : Infinity);
         poll.expiresAt = poll.requestedAt + until;
         const remaining = poll.expiresAt - performance.now();
         clearTimeout(poll.expiry);
-        if (remaining <= 0) {
+        if (remaining <= 0 || (owner && !poll.locks.accepts(owner, guide)) ||
+            (guide.liveWindow && instant(guide.liveWindow.startsAt) <= time && !owner)) {
           this.update(id, 'unavailable');
           poll.schedule(() => this.enqueue(id), true);
           return;
         }
+        poll.version = guide.version;
         // API order carries no rank. Keep the viewer's choice while eligible,
         // otherwise choose deterministically, independent of response order.
         if (!guide.live.some(item => liveSession(item) === poll.preference())) {
@@ -414,7 +513,9 @@ export class WatchGuideState {
           // A read begun before the boundary cannot confirm the next program.
           if (poll.startedAt < poll.expiresAt) poll.cancel();
           this.update(id, 'loading');
-          this.enqueue(id);
+          // The independent ownership timer makes the one fresh read at
+          // the server boundary. Expire media early during network transit.
+          if (until !== edge) this.enqueue(id);
         }, remaining);
       },
       error: error => {
@@ -424,7 +525,7 @@ export class WatchGuideState {
         if (this.waitingForQuota()) this.due.add(id);
         else poll.schedule(() => this.enqueue(id), true);
         if (error instanceof HttpErrorResponse && error.status === 404) {
-          if (this.selectedId() === id) this.selectedId.set(null);
+          if (this.selectedId() === id && !poll.owner) this.selectedId.set(null);
           this.readRoster();
         }
       }
@@ -432,8 +533,11 @@ export class WatchGuideState {
   }
 
   private update(id: number, status: Status, guide: ChannelGuide | null = null): void {
-    const observedAt = guide ? this.polls.get(id)?.observedAt : undefined;
-    this.rows.update(rows => rows.map(row => row.channel.gameId === id ? { ...row, status, guide, observedAt } : row));
+    const poll = this.polls.get(id)!;
+    const observedAt = guide ? poll.observedAt : performance.now();
+    const owner = poll.owner, windows = poll.locks.windows;
+    this.rows.update(rows => rows.map(row => row.channel.gameId === id ?
+      { ...row, status, guide, observedAt, owner, windows, clock: poll.now } : row));
     this.chooseInitial();
   }
 
@@ -441,7 +545,7 @@ export class WatchGuideState {
     const rows = this.rows();
     if (this.selectedId() !== null) return;
     const saved = rows.find(row => row.channel.gameId === this.savedId);
-    if (saved?.guide?.kind === 'live' || saved?.guide?.kind === 'replay') {
+    if (saved?.owner || saved?.guide?.kind === 'live' || saved?.guide?.kind === 'replay') {
       this.selectedId.set(saved.channel.gameId);
       return;
     }

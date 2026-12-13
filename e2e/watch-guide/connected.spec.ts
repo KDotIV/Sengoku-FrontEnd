@@ -550,6 +550,69 @@ test('waits for player visibility and joins the moving Junes clock on autoplay a
   expect(data.errors).toEqual([]);
 });
 
+function liveWindow(reservation: ChannelGuide['reservations'][number]) {
+  return {
+    ...reservation, kind: 'plannedLive' as const, title: 'Tournament coverage',
+    airingId: '00000001-0001-4000-8000-000000000001', programId: '00000001-0002-4000-8000-000000000002'
+  };
+}
+
+for (const { gameId, detached } of [{ gameId: 114292, detached: false }, { gameId: 49783, detached: true }]) {
+  test(`holds game ${gameId} for its live owner during a same-version outage${detached ? ' in a pop-out' : ''}`, async ({ page }) => {
+    const data = await setup(page);
+    const reservation = { startsAt: '2026-12-12T18:00:00Z', endsAt: '2026-12-12T19:00:00Z' };
+    const reserved: ChannelGuide = {
+      ...empty(gameId), ...reservation, version: 3, publishedAt: '2026-12-12T17:55:00Z',
+      reservations: [reservation], liveWindow: liveWindow(reservation), kind: 'reserved', nextTransitionAt: reservation.endsAt
+    };
+    const owner = { ...live(gameId).live[detached ? 1 : 0], title: 'Tournament coverage' };
+    const onAir: ChannelGuide = { ...reserved, kind: 'live', live: [owner], nextTransitionAt: owner.expiresAt };
+    data.guides.set(gameId, onAir);
+    // A playable recording on a different channel must never fill this reservation.
+    data.guides.set(18, replay(18));
+    await page.goto('/watch-guide');
+    const selected = page.locator(`[data-game="${gameId}"]`);
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    const viewer = detached ? await popOut(page, gameId) : page;
+    const stream = viewer.locator('.stream-view');
+    const frame = stream.locator('iframe');
+    const checkOwner = async () => {
+      await expect(stream.locator('.stream-identity h2')).toHaveText(owner.title);
+      await expect(stream.locator('.on-air strong')).toHaveText(detached ? 'Live · YouTube' : 'Live · Twitch');
+      await expect(frame).toHaveCount(1);
+      await expect(frame).toHaveAttribute('data-media', owner.key);
+      await expect(frame).toHaveAttribute('data-playing', 'true');
+      await expect(frame).toHaveAttribute('data-muted', 'true');
+      await expect(stream.locator('select')).toHaveCount(0);
+    };
+    await checkOwner();
+    const refresh = async (guide: ChannelGuide) => {
+      data.guides.set(gameId, guide);
+      await viewer.evaluate(() => window.dispatchEvent(new Event('online')));
+    };
+    await refresh({ ...reserved, serverTime: '2026-12-12T18:05:30Z' });
+    await expect(stream.locator('.on-air strong')).toHaveText('Reserved');
+    await expect(stream.locator('.stream-identity h2')).toHaveText(owner.title);
+    await expect(stream.locator('app-watch-guide-player, iframe, select, a, [role="timer"]')).toHaveCount(0);
+    await expect(stream).not.toContainText(/Invitational finals|Replay/i);
+    await stream.getByRole('button', { name: 'Schedule', exact: true }).click();
+    const details = viewer.getByRole('dialog');
+    await expect(details).toContainText(/reserved/i);
+    await expect(details).toContainText(owner.title);
+    await expect(details).not.toContainText(/Invitational finals|Backup replay/i);
+    await viewer.keyboard.press('Escape');
+    await refresh({ ...onAir, serverTime: '2026-12-12T18:06:00Z' });
+    await checkOwner();
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    if (detached) {
+      await expect(page.locator('.stream-view iframe')).toHaveCount(0);
+      expect(data.popupReads).toEqual([gameId, gameId, gameId]);
+      await viewer.close();
+    }
+    expect(data.errors).toEqual([]);
+  });
+}
+
 test('keeps one player through same-version commentary, a live break and timed replay rejoin', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 760 });
   const data = await setup(page);
@@ -575,27 +638,36 @@ test('keeps one player through same-version commentary, a live break and timed r
   await expect(frame).toHaveAttribute('data-original', 'yes');
   await expect(frame).toHaveAttribute('data-attempts', 'muted');
 
-  // The committed fallback remains in slots. Only the fresh selection changes.
-  const broadcast = { ...live(18).live[0], title: 'Opening commentary', evidence: 'curated' };
+  // The owner has the entire interval, including commentary and breaks.
+  const reservation = { startsAt: '2026-12-12T18:05:30Z', endsAt: '2026-12-12T18:06:30Z' };
+  const broadcast = { ...live(18).live[0], title: 'Opening commentary', evidence: 'curated', expiresAt: reservation.endsAt };
   const takeover: ChannelGuide = {
-    ...updated, kind: 'live', serverTime: '2026-12-12T18:05:30Z', replay: null,
+    ...updated, ...reservation, kind: 'live', serverTime: reservation.startsAt, replay: null,
+    slots: [], reservations: [reservation], liveWindow: liveWindow(reservation),
     offsetSeconds: null, live: [broadcast], nextTransitionAt: broadcast.expiresAt
   };
   await refresh(takeover);
-  await expect(page.locator('.stream-identity h2')).toHaveText('Opening commentary');
+  await expect(page.locator('.stream-identity h2')).toHaveText('Tournament coverage');
+  await expect(page.locator('.on-air strong')).toHaveText('Live · Twitch');
+  await expect(page.locator('[data-game="18"]')).toContainText('Tournament coverage');
+  await expect(page.locator('.lineup')).not.toContainText('Updated finals');
   await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
   await expect(frame).toHaveAttribute('data-playing', 'true');
   await expect(frame).toHaveAttribute('data-attempts', 'muted');
   await frame.evaluate(el => el.dataset['continuous'] = 'yes');
   await refresh({ ...takeover, serverTime: '2026-12-12T18:06:00Z', live: [{ ...broadcast, title: 'Intermission' }] });
-  await expect(page.locator('.stream-identity h2')).toHaveText('Intermission');
+  await expect(page.locator('.stream-identity h2')).toHaveText('Tournament coverage');
+  await expect(page.locator('.on-air strong')).toHaveText('Live · Twitch');
   await expect(frame).toHaveAttribute('data-continuous', 'yes');
   await expect(frame).toHaveAttribute('data-playing', 'true');
   await expect(frame).not.toHaveAttribute('data-position', /.+/);
 
-  // A withdrawal before the original evidence expiry rejoins the running clock.
-  await refresh({ ...fixture, serverTime: '2026-12-12T18:06:30Z', offsetSeconds: 390 });
+  // The visible replay starts at the exclusive end, 390 seconds into the source.
+  const clipped = { ...updated.replay!, sourceStartsAt: updated.replay!.startsAt, startsAt: reservation.endsAt };
+  await refresh({ ...updated, serverTime: reservation.endsAt, slots: [clipped], replay: clipped,
+    liveWindow: null, offsetSeconds: 390 });
+  await expect(page.locator('.stream-identity h2')).toHaveText('Updated finals');
   await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
   await expect(frame).toHaveAttribute('data-playing', 'true');
@@ -813,8 +885,10 @@ test('browses seven dates and five-hour slots on Junes time without changing the
   await expect(dates.last()).toContainText('Sat');
   await expect(grid.locator('.hours span')).toHaveCount(6);
   await expect(grid.locator('.marker i')).toHaveCount(1);
-  await expect(grid.locator('.interrupted')).toContainText('Tekken 8 #145');
-  await expect(grid.locator('.interrupted')).not.toHaveClass(/playing/);
+  const liveRow = grid.locator('.row').filter({ has: selected });
+  await expect(liveRow.locator('.slot.confirmed')).toContainText('Break the Lake');
+  await expect(liveRow).not.toContainText('Tekken 8 #145');
+  await expect(liveRow.locator('[title*="Tekken 8 #145"], [aria-label*="Tekken 8 #145"]')).toHaveCount(0);
   const first = grid.locator('.row').first();
   const second = first.locator('.slot').nth(1);
   await expect(second).toContainText('Flow State #6');

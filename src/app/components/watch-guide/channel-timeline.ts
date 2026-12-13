@@ -70,11 +70,10 @@ export function timelineBlocks(channel: ChannelListing, start: number, end: numb
   return channel.plan.filter(slot => slot.start < end && slot.end > start).map(slot => {
     const left = Math.max(slot.start, start);
     const right = Math.min(slot.end, end);
-    const current = !slot.planned && !slot.reserved && channel.serverTime !== null &&
+    const current = !slot.planned && !slot.reserved && !slot.confirmed && channel.serverTime !== null &&
       slot.start <= channel.serverTime && slot.end > channel.serverTime;
     return {
       slot, left: (left - start) / (end - start) * 100, width: (right - left) / (end - start) * 100,
-      interrupted: current && channel.kind === 'live',
       playing: current && !channel.weekly && channel.kind === 'replay'
     };
   });

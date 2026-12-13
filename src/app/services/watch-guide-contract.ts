@@ -1,4 +1,5 @@
 import { parseUtcDate } from '../shared/utc-date';
+import { validateLiveWindow } from './watch-week-contract';
 import { ChannelGuide, GuideProvider, isPlaybackId, LiveStream, ReplaySlot, ReservedSlot } from './watch-guide.models';
 
 function invalid(): never {
@@ -37,8 +38,11 @@ function validateRecording(slot: ReplaySlot, gameId: number, published: number, 
       typeof video.title !== 'string' || !video.title.trim() || video.title.length > 160) return invalid();
   const start = instant(slot.startsAt), end = instant(slot.endsAt);
   const verified = instant(video.verifiedAt), expiry = instant(video.validUntil);
-  if (end - start !== video.durationSeconds * 1000 || verified > Math.min(start, published) ||
-      expiry <= now || expiry < end || expiry - verified > 86_400_000) return invalid();
+  const source = instant(slot.sourceStartsAt ?? slot.startsAt);
+  const sourceEnd = source + video.durationSeconds * 1000;
+  if (source > start || end > sourceEnd || (slot.sourceStartsAt == null && end !== sourceEnd) ||
+      verified > Math.min(source, published) || expiry <= now || expiry < sourceEnd ||
+      expiry - verified > 86_400_000) return invalid();
 }
 
 function validateIntervals(entries: ReservedSlot[], start: number, end: number): void {
@@ -79,12 +83,32 @@ export function readChannelGuide(value: unknown, requestedGameId: number): Chann
   const now = instant(guide.serverTime);
   const transition = guide.nextTransitionAt === null ? null : instant(guide.nextTransitionAt);
   if (transition !== null && transition <= now) return invalid();
-  validatePlan(guide, now);
-
   const { kind, live, replay, offsetSeconds } = guide;
   if (kind !== 'replay' && (replay !== null || offsetSeconds !== null)) return invalid();
+  const owner = guide.liveWindow;
+  let boundary = Infinity;
+  if (owner != null) {
+    validateLiveWindow(owner, now);
+    const start = instant(owner.startsAt), end = instant(owner.endsAt);
+    if (start <= now) {
+      // A protected slot can exist even before the first replay publication.
+      const [hold] = guide.reservations;
+      if (instant(guide.startsAt) !== start || instant(guide.endsAt) !== end ||
+          (guide.publishedAt !== null && instant(guide.publishedAt) > now) ||
+          guide.slots.length || guide.reservations.length !== 1 || !hold ||
+          instant(hold.startsAt) !== start || instant(hold.endsAt) !== end) return invalid();
+      if (kind === 'live' && live.length === 1 && transition === Math.min(end, validateLive(live[0], now))) return guide;
+      if (kind === 'reserved' && !live.length && transition === end) return guide;
+      return invalid();
+    }
+    boundary = start;
+    if (transition === null || transition > start) return invalid();
+  }
+  validatePlan(guide, now);
+  if (owner && guide.slots.some(slot => instant(slot.startsAt) < instant(owner.endsAt) &&
+      instant(slot.endsAt) > boundary)) return invalid();
   if (kind === 'live') {
-    if (!live.length || transition !== Math.min(...live.map(stream => validateLive(stream, now))) ||
+    if (!live.length || transition !== Math.min(boundary, ...live.map(stream => validateLive(stream, now))) ||
         new Set(live.map(stream => stream.provider + ':' + stream.sessionId)).size !== live.length) return invalid();
     return guide;
   }
@@ -95,11 +119,14 @@ export function readChannelGuide(value: unknown, requestedGameId: number): Chann
   if (kind === 'replay') {
     if (!slot || !replay || !replay.video || typeof replay.video !== 'object' ||
         replay.startsAt !== slot.startsAt || replay.endsAt !== slot.endsAt ||
-        transition !== Date.parse(slot.endsAt) || offsetSeconds !== Math.floor((now - Date.parse(slot.startsAt)) / 1000) ||
+        (replay.sourceStartsAt ?? null) !== (slot.sourceStartsAt ?? null) ||
+        transition !== Date.parse(slot.endsAt) ||
+        offsetSeconds !== Math.floor((now - instant(slot.sourceStartsAt ?? slot.startsAt)) / 1000) ||
         Object.entries(slot.video).some(([key, field]) => Reflect.get(replay.video, key) !== field)) return invalid();
   } else if (kind === 'reserved') {
-    if (!reservation || transition !== Date.parse(reservation.endsAt)) return invalid();
-  } else if (kind !== 'empty' || slot || reservation || (guide.startsAt === null) !== (transition === null)) {
+    if (!reservation || transition !== Math.min(boundary, Date.parse(reservation.endsAt))) return invalid();
+  } else if (kind !== 'empty' || slot || reservation ||
+      (guide.startsAt === null ? transition !== (owner ? boundary : null) : transition === null)) {
     return invalid();
   }
   return guide;

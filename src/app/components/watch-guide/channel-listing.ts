@@ -40,11 +40,10 @@ function slotListing(slot: ReplaySlot | ReservedSlot | WeekProgram) {
   return {
     ...interval(timestamp(slot.startsAt), timestamp(slot.endsAt)),
     key: 'airingId' in slot ? slot.airingId : slot.startsAt,
-    reserved: kind === 'reserved', planned: kind === 'plannedLive',
+    reserved: kind === 'reserved', planned: kind === 'plannedLive', confirmed: false,
     title: 'title' in slot ? slot.title : 'video' in slot ? slot.video.title : 'Reserved window',
     label: 'video' in slot ? 'Replay · ' + providerName(slot.video.provider) :
-      kind === 'plannedLive' ? 'Expected live' : kind === 'reserved' ? 'Reserved' : 'Replay',
-    fallbacks: [] as { key: string; title: string; when: string; reserved: boolean }[]
+      kind === 'plannedLive' ? 'Expected live' : kind === 'reserved' ? 'Reserved' : 'Replay'
   };
 }
 
@@ -55,14 +54,19 @@ export function weekListings(week: ChannelWeek) {
     for (const program of day.programs) airings.set(program.airingId.toLowerCase(), program);
   }
   const slots = [...airings.values()].map(slotListing).sort((a, b) => a.start - b.start);
-  const live = slots.filter(slot => slot.planned);
-  if (!live.length) return slots;
+  return protect(slots.filter(slot => !slot.planned), slots.filter(slot => slot.planned));
+}
 
-  // The contract permits overlaps between the two lists, never within either list.
+type Listing = ReturnType<typeof slotListing>;
+
+/** Keep only the parts outside an exclusive window, including for older weekly snapshots. */
+function protect(slots: Listing[], live: Listing[]) {
+  if (!live.length) return slots;
   const result = [...live];
   let first = 0;
   for (const slot of slots) {
-    if (slot.planned) continue;
+    if (slot.planned && live.some(owner => owner.key === slot.key ||
+        (owner.start < slot.end && slot.start < owner.end))) continue;
     let cursor = slot.start;
     const addGap = (end: number) => {
       if (cursor >= end) return;
@@ -74,11 +78,6 @@ export function weekListings(week: ChannelWeek) {
     for (let i = first; i < live.length && live[i].start < slot.end; i++) {
       const broadcast = live[i];
       addGap(broadcast.start);
-      const from = Math.max(slot.start, broadcast.start), to = Math.min(slot.end, broadcast.end);
-      broadcast.fallbacks.push({
-        key: slot.key, title: slot.title, reserved: slot.reserved,
-        when: interval(new Date(from), new Date(to)).when
-      });
       cursor = broadcast.end;
     }
     addGap(slot.end);
@@ -89,21 +88,30 @@ export function weekListings(week: ChannelWeek) {
 /** Only Junes chooses the current program. Upcoming items are informational. */
 export function channelListing(row: GuideRow, index: number, selectedLive: LiveStream | null, weekly?: WeeklyListing) {
   const guide = row.guide;
-  const kind = guide?.kind ?? row.status;
+  const now = guide ? timestamp(guide.serverTime).getTime() : row.clock ?? 0;
+  const window = guide?.liveWindow;
+  const owner = row.owner ?? (window && Date.parse(window.startsAt) <= now ? window : undefined);
+  const kind = owner && !guide ? 'reserved' : guide?.kind ?? row.status;
   const live = guide?.live ?? [];
   const stream = selectedLive ?? (live.length === 1 ? live[0] : null);
-  const now = guide ? timestamp(guide.serverTime).getTime() : 0;
   const plan = guide ? [...guide.slots, ...guide.reservations].map(slotListing)
     .filter(slot => slot.end > now).sort((a, b) => a.start - b.start) : [];
   const scheduled = plan.find(slot => slot.start <= now);
-  const current = kind === 'replay' || kind === 'reserved' ? scheduled : null;
+  const current = owner ? slotListing(owner) : kind === 'replay' || kind === 'reserved' ? scheduled : null;
   const when = current?.when ?? '';
   const airtime = current ? time.formatRange(current.start, current.end) : '';
   const reserved = kind === 'reserved';
   let title: string, label: string, standby: StandbyMessage | null = null;
   if (kind === 'live') {
-    title = stream ? liveName(stream) : live.length + ' live broadcasts';
+    title = owner?.title ?? (stream ? liveName(stream) : live.length + ' live broadcasts');
     label = stream ? 'Live · ' + providerName(stream.provider) : 'Live';
+  } else if (owner) {
+    title = owner.title;
+    label = 'Reserved';
+    standby = {
+      label: 'BROADCAST STANDBY', testPattern: true,
+      description: 'This time is reserved for ' + title + '. Coverage will start here when available.'
+    };
   } else if (guide?.replay) {
     title = guide.replay.video.title;
     label = 'Replay · ' + providerName(guide.replay.video.provider);
@@ -119,7 +127,8 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
     title = reserved ? 'Reserved window' : 'Channel standby';
     label = reserved ? 'Reserved' : 'Standby';
     // Reservations have no playable source. Only published recordings get a countdown.
-    const next = guide.slots.find(slot => timestamp(slot.startsAt).getTime() > now);
+    const next = guide.slots.find(slot => timestamp(slot.startsAt).getTime() > now &&
+      !row.windows?.some(w => Date.parse(w.startsAt) < Date.parse(slot.endsAt)));
     standby = {
       label: reserved ? 'RESERVED WINDOW' : 'BROADCAST STANDBY',
       description: reserved ? 'This time is reserved for coverage. No stream is available yet.' :
@@ -134,17 +143,32 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   const weekTime = weekly?.week ? timestamp(weekly.week.serverTime).getTime() : 0;
   const listingTime = Math.max(now, weekTime);
   const todayEnds = weekly?.week ? timestamp(weekly.week.days[0].endsAt).getTime() : 0;
-  const display = weekly ? weekly.plan.filter(slot => slot.end > listingTime && listingTime < todayEnds) : plan;
-  const replayDuringLiveWindow = kind === 'replay' && display.some(slot => slot.planned &&
-    slot.start <= listingTime && listingTime < slot.end);
+  const base = weekly?.week ? weekly.plan.filter(slot => slot.end > listingTime && listingTime < todayEnds) : plan;
+  const locks = (row.windows ?? (window ? [window] : [])).map(slotListing);
+  const display = protect(base, locks).filter(slot => slot.end > listingTime);
+  if (owner) {
+    const active = display.find(slot => slot.key === owner.airingId);
+    if (active) {
+      active.confirmed = kind === 'live';
+      active.reserved = !active.confirmed;
+      active.label = active.confirmed ? 'Live now' : 'Reserved · Standby';
+    }
+  } else if (kind === 'live') {
+    // Unscheduled live has no program end. Suppress the displaced item without
+    // presenting the provider evidence expiry as a scheduled end.
+    const index = display.findIndex(slot => slot.start <= listingTime && listingTime < slot.end);
+    if (index >= 0) display[index] = {
+      ...display[index], title, label: 'Live now', when: 'Live now', airtime: '',
+      confirmed: true, planned: false, reserved: false
+    };
+  }
   const upcoming = weekly ? display : display.filter(slot => slot.start > now);
   const useWeekClock = weekTime > now;
   return {
     id: row.channel.gameId, name: row.channel.name, number: String(index + 1).padStart(2, '0'),
-    kind, title, label, when, airtime, standby, upcoming, live, stream, available: !!guide, replayDuringLiveWindow,
+    kind, title, label, when, airtime, standby, upcoming, live, stream, available: !!guide || !!owner, owner,
     plan: display, weekly, todayEnds,
-    interrupted: !weekly && kind === 'live' ? scheduled : undefined,
-    serverTime: useWeekClock ? weekTime : guide ? now : null,
+    serverTime: useWeekClock ? weekTime : now > 0 ? now : null,
     observedAt: useWeekClock ? weekly?.observedAt : row.observedAt
   };
 }

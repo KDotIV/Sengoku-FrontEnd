@@ -213,7 +213,7 @@ describe('Weekly Watch Guide schedule reads', () => {
     days[1].click();
     fixture.detectChanges();
     expect(root.textContent).toContain('Coastal Classic finals');
-    expect(root.textContent).toContain('Full replay coverage');
+    expect(root.textContent).toContain('Full schedule');
     days[2].click();
     fixture.detectChanges();
     expect(root.textContent).toContain('Reserved day');

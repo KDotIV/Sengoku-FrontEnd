@@ -187,6 +187,92 @@ describe('Public channel guide responses', () => {
     expect(() => readChannelGuide(value, 18)).toThrowError(/invalid/);
   }
 
+  const interval = { startsAt: '2026-12-12T18:04:00Z', endsAt: '2026-12-12T18:10:00Z' };
+  const liveWindow = {
+    ...interval, kind: 'plannedLive' as const, title: 'Winter Invitational',
+    airingId: '00000001-0001-4000-8000-000000000001', programId: '00000001-0002-4000-8000-000000000002'
+  };
+  const reserved = {
+    ...empty, ...interval, liveWindow, reservations: [interval], kind: 'reserved' as const,
+    nextTransitionAt: interval.endsAt
+  };
+  const ownedLive = { ...reserved, kind: 'live' as const, live: [stream], nextTransitionAt: stream.expiresAt };
+
+  it('accepts exclusive ownership from the start, with or without a live session and no replay publication', () => {
+    expect(readChannelGuide({ ...reserved, serverTime: interval.startsAt }, 18).kind).toBe('reserved');
+    expect(readChannelGuide(ownedLive, 18).live).toEqual([stream]);
+    const longSession = { ...stream, expiresAt: '2026-12-12T18:12:00Z' };
+    const capped = { ...ownedLive, live: [longSession], nextTransitionAt: interval.endsAt };
+    expect(readChannelGuide(capped, 18).nextTransitionAt).toBe(interval.endsAt);
+    invalid({ ...capped, nextTransitionAt: longSession.expiresAt });
+    invalid({ ...ownedLive, nextTransitionAt: interval.endsAt });
+    invalid({ ...reserved, serverTime: interval.endsAt, nextTransitionAt: null });
+  });
+
+  it('rejects malformed owners, competing selections and replay data inside an owned interval', () => {
+    for (const change of [
+      { kind: 'replay' }, { airingId: '' }, { programId: 'bad' }, { title: ' ' },
+      { startsAt: '2026-12-12T18:04:00' }, { endsAt: '2026-12-12T19:10:00+01:00' },
+      { startsAt: interval.endsAt }, { endsAt: interval.startsAt }
+    ]) invalid({ ...reserved, liveWindow: { ...liveWindow, ...change } });
+    for (const change of [
+      { kind: 'empty' }, { kind: 'live' }, { live: [stream] }, { offsetSeconds: 0 }, { replay: slot },
+      { startsAt: slot.startsAt }, { endsAt: slot.endsAt }, { reservations: [] },
+      { reservations: [{ ...interval, endsAt: stream.expiresAt }] }, { reservations: [interval, block] },
+      { slots: [slot] }, { nextTransitionAt: stream.expiresAt }, { nextTransitionAt: null }
+    ]) invalid({ ...reserved, ...change });
+    invalid({ ...ownedLive, live: [stream, { ...stream, key: 'other', sessionId: 'synthetic-2' }] });
+    invalid({ ...ownedLive, serverTime: stream.expiresAt, nextTransitionAt: interval.endsAt });
+    invalid({ ...replay, liveWindow });
+    invalid({ ...empty, liveWindow: { ...liveWindow, endsAt: interval.startsAt } });
+  });
+
+  it('caps the next selection check at the upcoming live start without tuning early', () => {
+    const upcoming = { ...liveWindow, startsAt: '2026-12-12T18:06:00Z' };
+    const pending = { ...empty, liveWindow: upcoming, nextTransitionAt: upcoming.startsAt };
+    expect(readChannelGuide(pending, 18).kind).toBe('empty');
+    expect(readChannelGuide({ ...pending, kind: 'live', live: [stream] }, 18).kind).toBe('live');
+    const brief = { ...stream, expiresAt: '2026-12-12T18:05:45Z' };
+    expect(readChannelGuide({ ...pending, kind: 'live', live: [brief], nextTransitionAt: brief.expiresAt }, 18)
+      .nextTransitionAt).toBe(brief.expiresAt);
+    invalid({ ...pending, kind: 'live', live: [brief] });
+    invalid({ ...pending, liveWindow: { ...upcoming, programId: 'invalid' } });
+    invalid({ ...pending, nextTransitionAt: null });
+    invalid({ ...pending, kind: 'live', live: [stream], nextTransitionAt: stream.expiresAt });
+    const clipped = { ...slot, sourceStartsAt: slot.startsAt, endsAt: upcoming.startsAt };
+    const before = { ...replay, liveWindow: upcoming, slots: [clipped], replay: clipped,
+      nextTransitionAt: upcoming.startsAt };
+    expect(readChannelGuide(before, 18).offsetSeconds).toBe(300);
+    invalid({ ...before, nextTransitionAt: slot.endsAt });
+  });
+
+  it('uses the source clock for a clipped replay on rejoin, including the exact owner end', () => {
+    const clipped = { ...slot, startsAt: interval.endsAt, sourceStartsAt: slot.startsAt };
+    const rejoin = { ...replay, liveWindow: null, slots: [clipped], replay: clipped,
+      serverTime: interval.endsAt, offsetSeconds: 600 };
+    expect(readChannelGuide(rejoin, 18).offsetSeconds).toBe(600);
+    expect(readChannelGuide({ ...rejoin, serverTime: '2026-12-12T18:11:01.999Z', offsetSeconds: 661 }, 18)
+      .offsetSeconds).toBe(661);
+    invalid({ ...rejoin, offsetSeconds: 0 });
+    invalid({ ...rejoin, replay: { ...clipped, sourceStartsAt: interval.endsAt } });
+    invalid({ ...rejoin, replay: { ...clipped, sourceStartsAt: null } });
+    const full = { ...slot, sourceStartsAt: null };
+    expect(readChannelGuide({ ...replay, liveWindow: null, slots: [full], replay: full }, 18).kind).toBe('replay');
+  });
+
+  it('rejects invalid source bounds and requires eligibility through the original recording end', () => {
+    const clipped = { ...slot, sourceStartsAt: slot.startsAt, endsAt: interval.endsAt };
+    for (const change of [
+      { sourceStartsAt: null }, { sourceStartsAt: '2026-12-12T18:00:01Z' },
+      { sourceStartsAt: '2026-12-12T18:00:00' }, { sourceStartsAt: 'bad' },
+      { video: { ...slot.video, durationSeconds: 599 } },
+      { video: { ...slot.video, validUntil: '2026-12-12T18:29:59Z' } }
+    ]) {
+      const bad = { ...clipped, ...change };
+      invalid({ ...replay, slots: [bad], replay: bad, nextTransitionAt: clipped.endsAt });
+    }
+  });
+
   it('keeps zero offsets, supports both providers and accepts the exact transition to reserved', () => {
     const youtube: ReplaySlot = { ...slot, video: {
       ...slot.video, provider: 'youtube', videoId: 'synthetic_2', broadcasterId: 'UC' + 'A'.repeat(22)

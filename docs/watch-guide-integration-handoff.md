@@ -2,6 +2,43 @@
 
 ## Sunday, December 13
 
+### Exclusive live windows
+
+**P0 across all games, including pop-outs.** The owner replaced the earlier
+replay fallback rule. A locked program owns its entire interval, start
+inclusive and end exclusive. Junes Worker publication, API rollout and
+deployed viewer acceptance for this rule remain pending.
+
+- Junes supplies an optional `/guide` field `liveWindow` with the
+  [weekly program](watch-guide-timeline-handoff.md#exclusive-programming)
+  identity and bounds. A future window limits the next transition. During
+  the window the guide spans exactly one matching reservation, with no replay
+  slots. A fresh `live` selection supplies one verified source. Keep the
+  owner's title through commentary and breaks. Recheck at the earlier of
+  evidence expiry and the scheduled end. Never infer liveness from a listing.
+- A late start, early exit or lost proof leaves the owner on **Reserved**
+  standby. Stop stale media even at an unchanged version. Never substitute
+  another source, replay, link or countdown. A matching fresh guide can
+  restore coverage. A known lock can veto a conflicting guide but cannot
+  authorize playback. Without a lock, failed reads still show unavailable.
+- At the exclusive end, read the guide again. A clipped replay uses
+  `sourceStartsAt ?? startsAt` as its original clock. Validate the returned
+  offset against that clock, then advance by monotonic elapsed time. A
+  source starting at 18:00 rejoins at 390 seconds at 18:06:30 even when its
+  visible segment starts then. Never seek live.
+
+### Deployed traffic controls
+
+[Azure run 49165388657](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49165388657)
+deployed `c070d1c`. At 21:24:54–59 UTC Chrome on BattleLedger completed
+10/10 public Junes reads covering one catalogue, eight guides and one weekly
+schedule. At 21:24:57.845873 UTC Tekken game `49783` still returned the
+previous v2 Wild Winter replay. This verifies paced reads only. Confirm
+the new Worker publication, matching live owner, actual provider motion,
+standby and timed exit separately.
+
+### Earlier Sunday evidence
+
 The [deployed viewer](watch-guide-sunday-pilot.md#deployed-viewer-before-staging)
 at `fde0779` passed anonymous standby checks before staging. Junes reports
 QA API `dbbd500` and Worker `bcdea58` after the [weekly rollout](../../Sengoku-Junes/docs/watch-guide-week.md#qa-rollout-order).
@@ -157,17 +194,18 @@ still require actual playback evidence.
   GET `/api/tv/channels/{gameId}/guide` supplies the per-channel state. There
   is no extra live query. The lineup shows current and upcoming programming.
   Schedule opens the full upcoming list in local time without tuning away.
-  Reservations have no playable source. Failed reads remove playable media.
+  A reservation alone cannot authorize playback. Failed reads remove playable media.
 - Resizing the viewer changes only its height. The full lineup stays below
   the divider and the page scrolls vertically. On narrow screens the schedule
   scrolls horizontally with pinned game names. Choosing a channel brings the
   viewer back into view.
 - Remember the last game ID in local storage only after a provider confirms
-  playback. If that enabled channel has programming, restore it on return.
+  playback. Restore that enabled game if it has programming, including
+  reserved standby for its active owner.
   Otherwise prefer an eligible live channel, then a replay, then an available
-  channel. Storage failures have no effect on playback. Multiple streams have
-  no server ranking. The initial selection uses a deterministic provider and
-  session ordering. A viewer can change streams. A manual channel choice
+  channel. Outside exclusive windows, multiple streams have no server
+  ranking. The initial selection uses a deterministic provider and session
+  ordering. A viewer can change unclaimed streams. A manual channel choice
   survives background refreshes.
 - Poll the selected channel, visible rows and open details every 30 seconds,
   with a hard deadline of 60 seconds
@@ -202,8 +240,8 @@ still require actual playback evidence.
   The owner's automatic rejoin decision supersedes the earlier suggestion to
   preserve manual seeks and show a separate Rejoin schedule button. Leave the
   [provider controls unobscured](https://developers.google.com/youtube/terms/required-minimum-functionality).
-- Empty and reserved channels show a test pattern. Count down only to a
-  published future recording. A reservation cannot predict a live broadcast.
+- Empty and reserved channels show a test pattern. Outside exclusive
+  windows, count down only to a published future recording.
   At the boundary, wait for a valid guide before playing anything.
 
 ### Frontend request controls
@@ -265,12 +303,14 @@ and other injected cases labeled synthetic. Do not load test QA.
   No new guide or catalogue requests should leave the affected window during
   its cooldown. Check the visible guide refreshes after the wait, hidden
   windows stay idle and the pop-out revalidates independently. A 503 follows
-  ordinary read backoff. Failed data must never start a replay or imply standby.
+  ordinary read backoff. Failed reads cannot start playback. A known
+  exclusive window keeps its standby display without claiming live status.
 - [ ] **Fresh programming.** On desktop and mobile, require a fresh guide and
   server clock after recovery. Check game and session identity, live takeover,
   the current replay at its returned offset, and removal of withdrawn media
-  even when the version stays the same. Only a successful empty or reserved
-  selection confirms standby. Record [actual Twitch playback](watch-guide-twitch-pilot.md)
+  even when the version stays the same. Distinguish confirmed empty or reserved
+  selections from standby held by a known exclusive window during an outage.
+  Record [actual Twitch playback](watch-guide-twitch-pilot.md)
   separately during approved coverage without deliberately causing a rejection.
 
 ### Pop-out player
@@ -293,7 +333,7 @@ and [Twitch embed requirements](https://dev.twitch.tv/docs/embed/).
 - The compact route checks the anonymous catalogue, preserves the channel
   number and polls only the requested game's guide. It skips account startup.
   With the full guide hidden, this costs one routine read every 30 seconds,
-  down from nine for eight games and the catalogue. Transitions, reconnects,
+  plus the initial catalogue validation. Transitions, reconnects,
   visibility changes and retries can add reads. Both windows refresh while
   visible. Provider video traffic continues in the visible player.
 - Both directions require fresh Junes programming. Keep a preferred broadcast
@@ -318,9 +358,9 @@ need verification in a regular browser. No deployment is implied by these checks
 
 ### Junes handoff for immediate live interruptions
 
-The existing contract covers all player controls and schedule calculations.
-No Provider change is needed. The frontend switches as soon as an accepted
-guide names eligible live coverage and follows the current guide when it ends.
+No Provider change is needed. During an [exclusive window](#exclusive-live-windows)
+only a matching guide can start the owner's feed. Lost proof leaves the
+window reserved until coverage returns or the interval ends.
 Scheduled boundaries trigger reads, but an unscheduled live arrival or early
 withdrawal can remain unknown until the next 30-second poll plus request time.
 

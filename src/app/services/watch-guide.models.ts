@@ -1,3 +1,5 @@
+import type { WeekProgram } from './watch-week-contract';
+
 /** Public Junes channel identities. These are independent of preview channel numbers. */
 export interface GuideChannel { gameId: number; name: string; }
 export type GuideProvider = 'twitch' | 'youtube';
@@ -27,7 +29,12 @@ export interface ReplayVideo {
 }
 
 export interface ReservedSlot { startsAt: string; endsAt: string; }
-export interface ReplaySlot extends ReservedSlot { video: ReplayVideo; }
+export interface ReplaySlot extends ReservedSlot {
+  video: ReplayVideo;
+  /** Original media clock when only part of the recording is scheduled. */
+  sourceStartsAt?: string | null;
+}
+export type LiveWindow = WeekProgram & { kind: 'plannedLive' };
 
 /** Server-selected programming. A version can remain unchanged when eligibility changes. */
 export interface ChannelGuide {
@@ -37,6 +44,7 @@ export interface ChannelGuide {
   startsAt: string | null;
   endsAt: string | null;
   reservations: ReservedSlot[];
+  liveWindow?: LiveWindow | null;
   slots: ReplaySlot[];
   serverTime: string;
   kind: 'live' | 'reserved' | 'replay' | 'empty';

@@ -1,10 +1,19 @@
 # BattleLedger MVP priorities
 
-**December 13, 2026 · Early viewer preflight passed.** Confirm shared database
-capacity and operator coverage before [Sunday's staging](watch-guide-sunday-pilot.md).
-Live playback, takeover and timed return still need on-air evidence.
+**December 13, 2026 · Staging and the paced viewer check passed.** The
+exclusive program rollout and real broadcast acceptance remain open.
 
 ## P0 — release gates for Watch Guide
+
+1. **Junes** publish and verify [exclusive live windows](watch-guide-integration-handoff.md#exclusive-live-windows)
+   through the Worker and public guide on every game. Require the verified
+   owner's source or reserved standby for the full interval.
+2. **Frontend and Junes** verify the deployed grid, details, inline player
+   and pop-out agree. Observe moving video, commentary and breaks. Verify
+   standby on lost proof, same-owner return and a fresh guide at the end.
+   Test a clipped replay against `sourceStartsAt` and the returned offset.
+3. **Operations** confirm database headroom and monitoring. Keep release
+   capacity open until representative shared-address and Azure traffic checks.
 
 The [December 12 baseline](watch-guide-integration-handoff.md#december-12-pilot-baseline)
 passed 24 synthetic Chrome checks and 19 connected Firefox checks.
@@ -14,10 +23,10 @@ records matched. Real media was blocked during that deployed check.
 | When (EST) | Owner | Evidence needed |
 | --- | --- | --- |
 | Sunday before 3 PM | Owner, Backend and Junes | Confirm monitoring and stop coverage, [database headroom](junes-request-limits-handoff.md#sunday-database-readiness), no recurring guide failures and healthy hosts. |
-| Sunday 3 PM | Junes and Frontend | [Check all eight baselines](watch-guide-sunday-pilot.md#preflight) before staging, then verify published slots, clocks and the roster. |
+| Sunday 3 PM | Junes and Frontend | [All 16 staged recordings](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026) matched the weekly grid and all eight countdowns passed. |
 | Sunday 4 PM, 6 PM and 7 PM | Frontend and Junes | Check all eight channels at launch. Watch 4o4 Fatal Fury bracket `1773359` at 6 PM, then TNS Avatar #8. [Match the live session](watch-guide-sunday-pilot.md#on-air-checks), confirm moving video, audio, fullscreen, pop-out and mobile fallback. Record replay interruption and timed return separately. |
 | Midnight into Monday and across the run | Frontend and Junes | [Record each game's entry, transition and midnight revision](watch-guide-sunday-pilot.md#record-results). Verify a newly discovered recording reaches air. Confirm final standby after the December 20 cutoff and any final recording. |
-| Monday 7:30–11:59 PM | Owner, Junes and Frontend | Follow the separate [Strive #235 checklist](watch-guide-twitch-pilot.md) for the exact Twitch feed, active set, selected player and session expiry. |
+| Monday 7:30–11:59 PM | Owner, Junes and Frontend | Follow the separate [Strive #235 checklist](watch-guide-twitch-pilot.md) for the approved Twitch feed, owner, player and expiry. Apply the exclusive rule throughout the approved interval. |
 
 Keep missing live coverage **unobserved**. The [continuous run](../../Sengoku-Junes/docs/continuous-programming.md)
 does not schedule a podcast. Junes confirmed [per-video YouTube eligibility](watch-guide-integration-handoff.md#december-12-pilot-baseline).
@@ -31,8 +40,8 @@ windows across seven Eastern dates. Junes owns the current lock, the six
 expected days, ranking and schedule publication. The
 [public weekly check](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026)
 passed with 400 forecast replays before staging and 391 after it.
-Verify full-height expected streams, live commentary, breaks, timed return
-and Eastern rollover. The fresh guide remains the only playback authority.
+Verify full-height expected streams and the Eastern midnight lock. The six
+following draft days can change. Only a fresh guide can start playback.
 
 ## Single frontend and production release
 
@@ -69,6 +78,9 @@ authenticated accounts are outside the current plan.
 
 ## Completed — Watch Guide deployment
 
+- [Azure deployed `c070d1c`](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49165388657).
+  Chrome completed [10/10 public reads](watch-guide-integration-handoff.md#deployed-traffic-controls)
+  at 21:24:54–59 UTC. Tekken still returned the previous replay.
 - [Main deployment `3767261`](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49063472543)
   published documentation changes with the existing `0f20cf2` application.
   Azure removed [PR #4's preview](watch-guide-integration-handoff.md#qa-preview-and-api-access).
@@ -91,6 +103,12 @@ authenticated accounts are outside the current plan.
 
 ## Request limits and monitoring
 
+Junes' [600-viewer rehearsal](../../Sengoku-Junes/docs/watch-guide-request-limits.md#december-13-traffic-response)
+passed 16,560 reads with distinct synthetic peers on loopback. Real Azure
+capacity, venue Wi-Fi, client attribution and provider playback remain open.
+See the [opening incidents](junes-request-limits-handoff.md#december-13-p0-mitigation-for-600-expected-viewers)
+for the observed 429s and database acquisition 503s.
+
 [Junes' isolated tests](junes-request-limits-handoff.md#isolated-results)
 allowed all 211 reads in `Observe`. The 100/minute public threshold was
 never reached. Three simultaneous starts exceeded 20/s on 7 of 27 reads.
@@ -105,7 +123,7 @@ load simulations and rollback rehearsals separate from Sunday's viewing.
 The P0 items below remain release requirements.
 
 The [QA rollout decision](junes-request-limits-handoff.md) retains 100/minute,
-20/second and 60 catalogue/guide reads per minute per IP. Track results in
+20/second and 60 combined catalogue, guide and schedule reads per minute per IP. Track results in
 the [remaining verification checklist](junes-request-limits-handoff.md#remaining-verification).
 Production thresholds remain open.
 

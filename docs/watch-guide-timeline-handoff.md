@@ -2,7 +2,7 @@
 
 December 13, 2026 · Junes acknowledged the [rolling week MVP task](../../Sengoku-Junes/docs/watch-guide-week.md).
 The [weekly read](../../Sengoku-Junes/docs/watch-guide-week.md#anonymous-read)
-is deployed to Junes QA with API `dbbd500` and Worker `bcdea58`.
+was checked on Junes QA with API `dbbd500` and Worker `bcdea58` for the public demo.
 The public build enables weekly listings for the demo. Development
 keeps the catalogue and guide proxy unchanged.
 
@@ -34,7 +34,27 @@ Live evidence expiry determines when to recheck a stream. Its end is unknown.
   establish whether a day is complete, locked or a draft.
 - Return the planned times, program identity, game, title, coverage and
   independent schedule revision without disclosing private evidence.
-  A planned stream can overlap the replay that plays if no live session qualifies.
+  Protect every locked live interval, including when coverage is unavailable.
+
+## Exclusive programming
+
+The December 13 owner decision applies to every game. The scheduled live
+program occupies the full interval on the grid, in details and in the
+player header. Clip recordings at the edges and remove overlaps from older
+snapshots. Never list an alternate program inside the protected interval.
+
+The optional `guide.liveWindow` carries `kind: plannedLive`, `airingId`,
+`programId`, `title`, `startsAt` and `endsAt` from the weekly contract.
+Use UTC bounds and the two public UUIDs to identify the owner. Keep the
+same title and bounds across midnight. A draft can change. Preserve today's
+locked owner until the exclusive end, including during missing or conflicting
+updates. Session storage may retain the owner and verified provider/key to
+prevent substitution. It can never supply playable media.
+
+Show **Expected live** in advance, **Live now** only with the matching
+verified guide, and **Reserved** on standby otherwise. At the end use a
+fresh guide and honor the original `sourceStartsAt` of a clipped recording.
+See [playback acceptance](watch-guide-integration-handoff.md#exclusive-live-windows).
 
 ## Requested order
 
@@ -51,7 +71,7 @@ must never infer priority from a name or a tournament date.
 
 The owner clarified these rules with Junes on December 13. A recording loses
 recent US priority after 168 hours from tournament completion. Other admitted,
-technically eligible recordings can fill remaining gaps. Junes bars starts
+technically eligible recordings can fill gaps outside protected windows. Junes bars starts
 more than 168 hours after the first actual airing. See
 [classification and eligibility](../../Sengoku-Junes/docs/watch-guide-week.md#weekly-planning-priorities).
 
@@ -80,20 +100,11 @@ merge withdrawn or stale records into a new revision.
 
 The [reader](../src/app/services/watch-week-contract.ts) checks the seven
 Eastern intervals, lock states, coverage, gaps and crossing identities.
-Deduplicate each `airingId` before splitting the display. An expected stream
-occupies its full interval. Show the replay or reservation only in the
-remaining gaps and keep the overlapping times in the stream's details.
-Use the original coverage and gap counts from Junes. A forecast is never
-evidence that a broadcast has started.
-
-The pinned channel and player follow the fresh guide, including on an
-unchanged version. During a late start or early finish the channel shows
-the current replay and its title. During a confirmed broadcast the channel
-shows the live feed, including commentary and breaks. There is no shared
-identifier between live sessions and forecast entries, so a channel going
-live does not confirm the identity or end time of a specific forecast.
-Keep the replay clock running underneath. Clicking a segment opens its
-own schedule entry without retuning or triggering a read.
+Deduplicate each `airingId` before splitting the display. Use the coverage
+and gaps from Junes. Clicking a segment opens details without retuning.
+The pinned channel and player follow the fresh guide even when its version
+is unchanged. The [exclusive rule](#exclusive-programming) supersedes the
+earlier fallback behavior in the examples below.
 
 ## QA browser evidence — December 13, 2026
 
@@ -161,8 +172,8 @@ display after Junes publishes one, separately from actual provider playback.
 - Verify short consecutive recordings, a program spanning a window edge,
   an unpublished gap and a withdrawal at an unchanged version. A failed
   guide read must remain distinguishable from an empty schedule.
-- A future listing can overlap a replay without changing playback. Moving or
-  cancelling the listing updates the timeline on the next successful read.
+- Verify revised drafts, owner continuity across Eastern midnight, and
+  late starts or early finishes without a replacement program.
 - Only the [current guide selection](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md#selection-and-playback-identity)
-  can switch playback to live. After coverage ends, follow the fresh guide
+  can switch playback to live. After the protected interval ends, follow the fresh guide
   and its replay offset, including zero, or show standby as directed.

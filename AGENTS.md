@@ -231,8 +231,8 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 - Keep Junes game IDs distinct from Twitch categories and YouTube channel/video
   IDs. VIP enablement does not approve every broadcast. Dated program approval and
   fresh provider/game/content evidence are separate server-owned requirements.
-- Junes `f8ef462` records QA schema 6, API `45712b0` and Worker `ae75286` with
-  polling disabled. Recheck Junes `docs/worker-azure-deployment.md` for changes.
+- The Junes `f8ef462` deployment record predates the December 13 pilot.
+  Recheck Junes `docs/worker-azure-deployment.md` for the current hosts.
   Staging a source does not authorize activation. Do not repeat one-time airings.
 - SignalR and program-management forms remain deferred.
   Media ownership is still a staged shadow transfer; frontend tasks cannot remove
@@ -252,12 +252,13 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   playback check must measure progress without clicking Play. Compare failures
   with a regular browser during an approved slot before diagnosing the provider.
   Use Junes server time plus monotonic elapsed time for replay tune-in, resume
-  and persistent drift correction. Never seek live. Switch on confirmed live
-  coverage and rejoin the current program when it ends. Restore only the last
-  successfully played game ID if it still has programming. Standby uses the
-  test pattern and counts down only to a published recording.
+  and persistent drift correction. For clipped recordings, the clock starts
+  at `sourceStartsAt ?? startsAt`. Never seek live. Restore only the last
+  successfully played game ID if it still has programming, including an
+  active owner's reserved standby. Only count down to a published recording
+  outside protected intervals.
   Respect replay offsets including zero, withdrawals at the same version, hidden
-  tabs, expiry and read failures. Keep retry and direct provider links available.
+  tabs, expiry and read failures. Recovery links require a valid selection.
   See [Watch Guide completion handoff](docs/watch-guide-integration-handoff.md) for
   current contracts, owner requests and evidence limits. Junes architecture/foundation and the linked
   Channel Surfer assessment define behavior, not an approved visual layout. See
@@ -271,6 +272,22 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   names. Keep each game's identity independent of its broadcasters. The December 12
   [Junes handoff](../Sengoku-Junes/docs/watch-guide-replay-handoff.md) includes
   live tournaments, curated live podcasts and scheduled tournament replays.
+- The [December 13 exclusive rule](docs/watch-guide-integration-handoff.md#exclusive-live-windows)
+  supersedes earlier instructions to fill a late start or early exit with a
+  replay. Apply it to every channel and pop-out. Lock today's schedule at
+  midnight in `America/New_York`, keep the following six dates as drafts
+  and display local airtimes. Weekly `plannedLive` and guide `liveWindow`
+  protect the entire interval, start inclusive and end exclusive. Keep the
+  owner's title on the timeline, details and player. Play only the matching
+  verified live source, including commentary and breaks. On lost proof
+  stop playback and show reserved standby. Never substitute a different
+  source, recording or countdown. Only a fresh guide may start or restore
+  playback, including at the end of a lock. See the
+  [timeline handoff](docs/watch-guide-timeline-handoff.md#exclusive-programming).
+- Preserve [paced public reads](docs/watch-guide-integration-handoff.md#frontend-request-controls).
+  Refresh selected, visible and open-detail games, defer offscreen work,
+  reuse valid weekly snapshots and honor shared cooldowns. Keep synthetic
+  capacity checks separate from actual deployed traffic and provider evidence.
 - The [pop-out](docs/watch-guide-integration-handoff.md#pop-out-player) uses
   the same official player and Junes contract at `/watch-guide/popout/:gameId`.
   Allow one player per guide. Verify the game against the enabled catalogue,
