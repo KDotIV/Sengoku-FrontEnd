@@ -6,10 +6,26 @@ owns the implementation and rollout. This review changed no service or Azure
 settings and sent no load to deployed APIs. The
 [Junes handoff](junes-request-limits-handoff.md) covers Watch Guide separately.
 
+**Shared venue follow-up.** [Junes simulations](junes-request-limits-handoff.md#isolated-results)
+found burst crossings with three simultaneous viewers. The Provider proposal
+still needs its own traffic measurements. Include staggered and synchronized
+arrivals behind one IP, plus independent clients. Keep Junes TV reads and
+outbound Start.gg calls out of the Provider inbound counts.
+
 ## Current behavior
 
-Reviewed frontend `e3b9976` and Backend `33b7177`. Rechecked at Backend
-`717060e`. The updated [Start.gg request throttler](../../Sengoku-Backend/SengokuProvider.Library/Services/Common/RequestThrottler.cs)
+**December 12 handback.** Backend confirmed the scope below at `717060e`.
+Inbound global and burst limits, venue testing, Azure client attribution,
+shared counters, database headroom, alerts, browser recovery, rollback and
+approval remain open for Provider. [Junes QA enforcement](junes-request-limits-handoff.md#qa-rollout)
+applies only to public TV reads. [Frontend QA](watch-guide-integration-handoff.md#qa-preview-and-api-access)
+confirmed that public leagues were readable from BattleLedger. The temporary
+preview origin received no usable CORS grant.
+
+Reviewed frontend `0f20cf2` and Backend `717060e`. The
+[deployed browser controls](watch-guide-integration-handoff.md#frontend-request-controls)
+cover repeated searches. Provider rejection and recovery remain unverified
+on the deployed service. The [Start.gg request throttler](../../Sengoku-Backend/SengokuProvider.Library/Services/Common/RequestThrottler.cs)
 manages outbound requests separately from incoming visitor traffic. The
 [frontend build](../src/environments/environment-api.prod.ts) calls the QA
 Provider directly. The [Provider pipeline](../../Sengoku-Backend/SengokuProvider.API/ProviderApplication.cs)
