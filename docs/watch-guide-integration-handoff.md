@@ -2,22 +2,61 @@
 
 ## Connected frontend and QA handback — December 12, 2026
 
-**Frontend `0f20cf2` deployed.** Junes reports
+**Frontend `3767261` deployed.** The [main rollout](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49063472543)
+kept the application from `0f20cf2`. Junes reports
 [QA enforcement](junes-request-limits-handoff.md#qa-rollout) active on API
 `3b63bea`. The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
-is armed for live and replay checks, including the [Strive #235 window](watch-guide-twitch-pilot.md).
+is armed for [Sunday's pilot](watch-guide-sunday-pilot.md) and the separate
+[Monday Strive #235 window](watch-guide-twitch-pilot.md).
 Programming approval is separate from any rate limit rollout.
+
+### December 12 pilot baseline
+
+**Local regressions.** On `3767261`, `npm run test:e2e:watch-guide` passed
+24 Chrome checks (19 connected and five preview). The connected suite also
+passed all 19 checks in Playwright Firefox. Simulated providers covered
+interruptions, timed rejoin, hidden windows, pop-out, autoplay and recovery.
+
+**Deployed viewer.** On December 12 at 10:54 PM EST (December 13,
+03:54:26–03:54:51 UTC), Chrome 159 loaded [BattleLedger](https://battleledger.io/watch-guide)
+with `main-G4MB4SND.js`. The eight QA guides were uncached, game `18` at
+version 2 and the others at version 1. There were seven standby rows, one
+YouTube replay (`107706`) and no live selections. At 1440px and 390px the
+lineup showed all eight rows without page overflow or uncaught errors.
+The session was simulated anonymously and external media was blocked.
+The YouTube player offered retry and a provider link as expected. This
+check established read access and layout only. The narrow view was emulated.
+
+**Edition checks.** The public QA `/api/tv/channels/{gameId}/editions`
+reads used December 13 05:00 UTC through December 15 05:00 UTC with
+`limit=100`. Each returned one matching dated entry, a confirmed end and
+no next page. All times in the table are EST.
+
+| Event | Game | Start.gg parent | Scheduled start | Monitoring end |
+| --- | ---: | ---: | --- | --- |
+| 4o4 SNK Sundays | 73221 | 983206 | Dec 13, 4 PM | Dec 13, 10 PM |
+| Flow State — TNS Avatar Legends #8 | 114292 | 981818 | Dec 13, 7 PM | Dec 13, 11 PM |
+| TNS Guilty Gear Strive #235 | 33945 | 982595 | Dec 14, 8 PM | Dec 14, 11:59 PM |
+
+Recheck at staging and each window. A confirmed edition does not prove a
+live stream. [Backend's catalogue handoff](../../Sengoku-Backend/docs/catalog-integrity-repair.md#tns-online-intake-and-junes-handoff)
+confirms TNS intake. Backend `61f3da2` and local snapshot work at `91f5087`
+introduce no new viewer requirement.
+
+**YouTube eligibility confirmed upstream.** The [Junes handoff](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md#first-airing-and-expiry)
+and Worker `f9599ae` require explicit `madeForKids=false` for eligible
+YouTube items. Unknown and true are excluded. No additional browser field
+or provider API credentials are needed. Real playback remains a separate check.
 
 ### December 12 deployment results
 
 #### QA preview and API access
 
-[Draft PR #4](https://github.com/KDotIV/Sengoku-FrontEnd/pull/4) deployed
+[PR #4](https://github.com/KDotIV/Sengoku-FrontEnd/pull/4) deployed
 documentation revision `7f3627b` through the [Azure preview workflow](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49062012652).
 The production build and 346 unit tests passed locally. CI installed dependencies,
 built the site and uploaded it. Azure reported environment `4` ready. The
-[preview](https://wonderful-rock-033284310-4.centralus.4.azurestaticapps.net/watch-guide)
-returned HTTP 200. The main and connected guide bundles matched the local
+temporary preview returned HTTP 200. The main and connected guide bundles matched the local
 build by SHA-256. Application code and the public release were unchanged.
 
 | Chrome check | Result |
@@ -34,6 +73,8 @@ Keep PR previews outside both allowlists. The owner chose
 [one standing frontend](mvp-priorities.md#single-frontend-and-production-release).
 The [workflow](../.github/workflows/azure-static-web-apps-wonderful-rock-033284310.yml)
 updates a temporary preview on PR changes and requests cleanup on closure.
+[Cleanup succeeded](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49063472637).
+Only the default environment remained and the old preview returned 404.
 
 #### Public release
 
@@ -370,15 +411,13 @@ and mobile. A successful guide read alone cannot verify playback.
 
 ### Release checks still open
 
-1. **Twitch tournament.** Follow the [Strive #235 checklist](watch-guide-twitch-pilot.md)
+1. **Sunday, December 13.** Follow the [pilot checklist](watch-guide-sunday-pilot.md)
+   for the database and schedule preflight, real player checks, fresh guide
+   recovery, midnight rollover and evidence by game.
+2. **Monday Twitch tournament.** Follow the [Strive #235 checklist](watch-guide-twitch-pilot.md)
    for approval, operator checks, both public reads, actual playback and exit.
    Verify interruption and timed return only if that channel also has an
    approved replay. A curated live podcast needs separate dated approval.
-2. Junes should confirm an upstream check for each video's
-   [Made for Kids designation](https://developers.google.com/youtube/data/guides/made_for_kids_status)
-   and required handling before rollout. The public guide carries no such field.
-   Confirm eligibility upstream or publish an additive contract if the viewer
-   must handle different playback policies. Keep API secrets out of the browser.
 3. **Further YouTube checks.** During a future approved replay, check playback
    on the Azure default hostname if served directly, audio preference,
    fullscreen and narrow-screen recovery. The opt-in local QA test uses

@@ -5,7 +5,8 @@ an API-only QA rollout using the original thresholds. Junes verified
 `Observe` and switched to `Enforce`. Shared-network risk, database capacity
 and production readiness remain open.
 
-- **Frontend** [deployed `0f20cf2`](watch-guide-integration-handoff.md#december-12-deployment-results).
+- **Frontend** [deployed `3767261`](watch-guide-integration-handoff.md#december-12-pilot-baseline)
+  with the request controls from `0f20cf2`.
   It shares overlapping public reads, limits repeated interactions to a
   400 ms interval and respects a cooldown in each window.
   The browser cannot enforce an IP quota.
@@ -90,6 +91,38 @@ This sample covers ordinary reads. It cannot establish venue capacity or
 actual browser behavior after a denied request. See the
 [preview and BattleLedger comparison](watch-guide-integration-handoff.md#qa-preview-and-api-access).
 
+## Sunday database readiness
+
+The [Junes investigation](../../Sengoku-Junes/docs/watch-guide-request-limits.md#postgresql-connection-investigation)
+at `9347c5b` confirms PostgreSQL has
+**35 ordinary slots** after subtracting 10 superuser and five other reserved
+slots from 50. The observed peak of 39 includes privileged, platform and
+idle sessions. It cannot establish how many ordinary slots were free.
+
+The API admitted the requests that later failed. Connection pressure is plausible.
+QA telemetry lacked the database error code and acquisition timing needed
+to establish the cause. The 281 public reads from 10:35 PM EST until the
+database client disconnected had already succeeded. At 10:52 PM there were
+23 visible sessions excluding the probe. In the sample from 10:50:40
+to 10:52:52 PM all 53 reads returned 200, with 95th percentile latency of
+10.3 ms. These observations cover ordinary traffic only.
+
+Before the [Sunday 3 PM preflight](watch-guide-sunday-pilot.md#preflight),
+Backend and Junes should agree on capacity for all pools, instances,
+concurrent jobs and restarts. Keep unused tools disconnected, avoid concurrent
+imports or restarts, and review new connection failures and guide 5xx responses.
+The [Junes preflight report](../../Sengoku-Junes/docs/watch-guide-request-limits.md#before-the-december-13-preflight)
+confirms QA reduced the API pool from 10 to four, kept enforcement active
+and verified both hosts' readiness. The two Worker pools remain at 10 each.
+Recheck the active package, pool limits and read latency before staging.
+
+Junes `9347c5b` also adds [uncached 503 responses](../../Sengoku-Junes/docs/watch-guide-request-limits.md#postgresql-diagnostics-and-recovery)
+for temporary database connection failures. The deployment record still
+identified `3b63bea` at review time. Verify the new behavior separately from
+counter outages. A 503 requires read backoff and a fresh guide. Only a 429
+starts the quota cooldown.
+Report failures without retrying a publication or changing server settings.
+
 ## Remaining verification
 
 The QA rollout decision is recorded above. Track each check independently
@@ -108,8 +141,8 @@ and distinguish operator reports, isolated tests and actual browser results.
   outage in isolation. `Observe` records an unavailable decision and permits
   the read. `Enforce` returns an uncached `503` before storage.
 - [ ] **Junes and operations — verify capacity and alerts.** Confirm export
-  of `Junes.Api.PublicReads` and delivery of alerts. PostgreSQL reached 39
-  active connections. Investigate startup and later guide failures. The
+  of `Junes.Api.PublicReads` and delivery of alerts. Investigate startup
+  and later guide failures. The
   cause is unconfirmed. Junes found no enabled directly scoped metric alerts
   on the three checked resources. Broader coverage remains unknown.
   Track crossings by policy and route, unavailable decisions, actual 429s and

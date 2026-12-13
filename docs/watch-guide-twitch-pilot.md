@@ -4,6 +4,11 @@
 retains the exact #235 window. The owner confirmed monitoring coverage and
 owns emergency stops. Twitch live acceptance remains open.
 
+Use the [Sunday checklist](watch-guide-sunday-pilot.md) for December 13.
+This checklist covers Monday's separate Twitch session. The
+[latest catalogue read](watch-guide-integration-handoff.md#december-12-pilot-baseline)
+confirmed the Strive edition and monitoring end. Recheck before the window.
+
 **Observe normal viewing only.** Keep [rate limit testing](watch-guide-integration-handoff.md#rate-limit-browser-checks)
 separate from this pilot. Do not induce rejections or change enforcement.
 If a 429 or 503 occurs, record UTC time, effective origin, route, status,

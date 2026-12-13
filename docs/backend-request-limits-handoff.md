@@ -12,6 +12,13 @@ still needs its own traffic measurements. Include staggered and synchronized
 arrivals behind one IP, plus independent clients. Keep Junes TV reads and
 outbound Start.gg calls out of the Provider inbound counts.
 
+**Sunday, December 13.** Before [3 PM EST](watch-guide-sunday-pilot.md#preflight),
+coordinate the [PostgreSQL capacity review](junes-request-limits-handoff.md#sunday-database-readiness)
+with Junes. Confirm Provider and Dispatcher pool demand, replica counts,
+concurrent work and restart margin. Distinguish service connections from
+manual database clients. Unlabelled sessions cannot be attributed reliably.
+Leave the separate Provider traffic and rollback exercises outside the pilot.
+
 ## Current behavior
 
 **December 12 handback.** Backend confirmed the scope below at `717060e`.
