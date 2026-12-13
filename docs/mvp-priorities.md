@@ -1,15 +1,20 @@
 # BattleLedger MVP priorities
 
-Updated December 12, 2026. Reviewed frontend `eb63728`, Backend `8f20f83`
-and Junes `f8ef462`, plus the [Junes rehearsal and demo update](watch-guide-integration-handoff.md#rehearsal-and-demo-coverage).
-The next decision is whether to activate discovery for
-**TNS Strive #235 on Monday, December 14, 7:30–11:59 PM EST**. The owner
-confirmed monitoring coverage. The #235 runbook requires separate approval
-before activating discovery.
+Updated December 12, 2026. Frontend `0f20cf2` is deployed. Reviewed Backend
+`717060e` and the Junes handoff at `3b63bea`.
+**Junes QA verification is in progress.** The owner approved an API-only
+rollout starting with observation. Check shared-network impact, monitoring
+and browser recovery before closing P0.
+The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
+is armed separately. Actual live takeover and timed return remain open.
 
 ## Completed — Watch Guide deployment
 
-- [Azure deployed both Watch Guide commits](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49023754495).
+- [Azure deployed the browser request controls](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49059524186).
+  BattleLedger loaded all eight QA guides at desktop and phone widths and
+  passed the pop-out return check. The 429 recovery check used intercepted
+  responses. The Azure hostname redirected to BattleLedger during this run.
+- [Earlier Watch Guide deployment](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49023754495).
   BattleLedger and the Azure default hostname served the expected bundles.
   Both passed anonymous reads for all eight games, channel switching, standby
   and Schedule at 1440px and 390px, plus desktop navigation and standby fullscreen.
@@ -21,31 +26,43 @@ before activating discovery.
 
 ## Request limits and monitoring
 
-December 12 follow-up against frontend `e3b9976`, Backend `717060e` and
-Junes `f9599ae`. The [continuous QA handoff](../../Sengoku-Junes/docs/continuous-programming.md)
-supersedes the earlier five-hour programming plan. These request limits are
-proposals. No discovery, API or Azure settings changed in this work.
+[Junes' isolated tests](junes-request-limits-handoff.md#isolated-results)
+allowed all 211 reads in `Observe`. The 100/minute public threshold was
+never reached. Three simultaneous starts exceeded 20/s on 7 of 27 reads.
+Four staggered viewers exceeded 60 catalogue/guide reads per minute on
+12 of 72. Four synchronized viewers crossed at least one threshold on
+32 of 72. A single viewer, including pop-out and return, stayed within limits.
+Junes reported `3b63bea` active on QA and 13 successful observation checks.
+
+The [QA rollout decision](junes-request-limits-handoff.md) retains 100/minute,
+20/second and 60 catalogue/guide reads per minute per IP. Track results in
+the [enforcement checklist](junes-request-limits-handoff.md#before-enabling-enforcement).
+Production thresholds remain open.
 
 | Priority | Owner | Acceptance |
 | --- | --- | --- |
-| P0 | [Junes](junes-request-limits-handoff.md) and [Backend](backend-request-limits-handoff.md) | Measure 100 requests per IP per minute and 20 per second per API. Test a combined 60 per IP per minute for Junes catalogue and guide reads. Validate venue traffic before enforcement and expose `Retry-After` on 429s. |
-| P1 | Provider and Azure operations | Evaluate 30 expensive searches per IP per minute. Review WAF coverage, alerts and cost against observed traffic. |
-| P1 | Frontend | [Browser request controls](watch-guide-integration-handoff.md#frontend-request-controls) cover duplicate public reads, repeated interactions and guide recovery. Verify deployed responses after the API owners publish their limits. |
+| P0 | Junes and Azure operations | Verify trusted client IPs on direct and edge paths, distinct and shared clients, counter failure behavior and shared counters before scale-out. Record the effective mode. |
+| P0 | Junes and owner | Verify exported metrics and alerts. Measure venue starts, transitions, reconnects and database headroom. Agree on thresholds with room for normal traffic. |
+| P0 | Frontend and Junes | [Verify real browser responses](watch-guide-integration-handoff.md#rate-limit-browser-checks) in a controlled environment, including CORS, `Retry-After`, 429 and 503 recovery, pop-out and same-version withdrawal. |
+| P0 | Owner and operations | Rehearse rollback to `Observe` or `Disabled` across instances. Record the enforcement decision, owner and rollback triggers. |
+| P0 | [Provider](backend-request-limits-handoff.md) | Independently measure the proposed 100/minute and 20/second per IP, preserve existing policies and verify readable 429s. |
+| P1 | Provider and Azure operations | Evaluate 30 expensive searches per IP per minute. Review WAF coverage, response behavior and cost against measured traffic. |
 
 ## P0 — release gates for Watch Guide
 
 | Order | Owner | Acceptance |
 | --- | --- | --- |
-| 1 | Owner and Junes operator | [Before #235](watch-guide-twitch-pilot.md#before-the-window), reconfirm coverage, edition, single expected Twitch feed, monitoring and stop readiness. Record the activation decision. |
+| 1 | Owner and Junes operator | Confirm the continuous QA roster, readiness and monitoring coverage. [Before #235](watch-guide-twitch-pilot.md#before-the-window), recheck the exact edition, Twitch feed and dated window. |
 | 2 | Junes operator and frontend | [During the approved window](watch-guide-twitch-pilot.md#during-separately-approved-monitoring), correlate fresh Twitch liveness, game 33945 and an active streamed set. Match the same session in public live and guide reads. Keep acceptance open if nothing qualifies. |
-| 3 | Frontend | [Check both deployed hosts](watch-guide-twitch-pilot.md#viewer-checks-on-both-origins) for advancing Strive video, sound on selection, explicit mute, fullscreen, phone fallback and removal of expired media. |
-| 4 | Owner, operator and frontend | [Close the pilot](watch-guide-twitch-pilot.md#closeout-and-handback) at the cutoff or earlier stop. Confirm shutdown, public disappearance and the selected channel's return to current programming. |
+| 3 | Frontend | [Check the viewer](watch-guide-twitch-pilot.md#viewer-checks-on-both-origins) for advancing Strive video, sound on selection, explicit mute, fullscreen, phone fallback and removal of expired media. Record redirects separately. |
+| 4 | Owner, operator and frontend | [Close the #235 check](watch-guide-twitch-pilot.md#closeout-and-handback) at cutoff or earlier stop. Confirm the pilot session expires and the viewer follows the current guide. The wider QA run remains scheduled. |
 | 5 | Frontend and Junes | Verify replay interruption and timed return only during an approved overlap on the same channel. Verify a curated live podcast separately. Confirm YouTube per-video status handling and outstanding [provider checks](watch-guide-integration-handoff.md#release-checks-still-open) during future approved programming. |
 
-The approved December 14–19 demo window is 2–7 PM EST daily. The last recording may
-finish later and overlap #235. Verify the actual guide at entry and exit.
-Record live takeover and timed return separately. Standby is valid when
-no program remains. Detecting unscheduled
+The [continuous schedule](../../Sengoku-Junes/docs/continuous-programming.md#eastern-dates-in-2026)
+runs December 13 at 4 PM through the start of December 20 EST.
+**TNS Strive #235 remains Monday, December 14, 7:30–11:59 PM EST.**
+Verify entry, transitions, midnight rollover and final standby. Record live
+takeover and timed return separately. Detecting unscheduled
 changes between the viewer's 30-second reads needs a
 [Junes notification contract](watch-guide-integration-handoff.md#junes-handoff-for-immediate-live-interruptions).
 

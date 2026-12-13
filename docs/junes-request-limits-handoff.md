@@ -1,84 +1,128 @@
 # Sengoku-Junes handoff for Watch Guide request limits
 
-December 12, 2026 · Frontend to Junes API and Azure owners · **P0 proposal**
+**December 12, 2026 · P0 · QA verification in progress.** The owner approved
+an API-only QA rollout using the original thresholds. Junes starts in `Observe`,
+verifies the active package and monitoring, then evaluates the switch to
+`Enforce`. The decision applies to Junes QA only. Shared-network risk and
+release verification remain open.
 
-Protect anonymous Watch Guide reads before they reach PostgreSQL. Start in
-observation mode because **four viewers sharing tournament Wi-Fi can exceed
-the proposed minute limit through normal use**. This handoff requests a
-policy decision and isolated tests. It makes no deployment or Worker changes.
+- **Frontend** [deployed `0f20cf2`](watch-guide-integration-handoff.md#december-12-deployment-results).
+  It shares overlapping public reads, limits repeated interactions to a
+  400 ms interval and respects a cooldown in each window.
+  The browser cannot enforce an IP quota.
+- **Junes** committed the [limiter and handoff](../../Sengoku-Junes/docs/watch-guide-request-limits.md)
+  in `3b63bea`. [CI passed](https://github.com/KDotIV/Sengoku-Junes/actions/runs/49061537591).
+  The operator reported the QA API active on that revision and all 13 planned
+  observation checks passing. This checkpoint supersedes the previous API
+  baseline `45712b0`. Check the [QA record](../../Sengoku-Junes/infrastructure/api-qa.json)
+  and operator handback for subsequent mode changes.
+- **Separate scopes.** The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
+  concerns the Worker. Its discovery budget and the
+  [Provider proposal](backend-request-limits-handoff.md) are independent.
 
-## Evidence and traffic
+## What Junes measures
 
-- Frontend `e3b9976` calls Junes directly through the [anonymous guide service](../src/app/services/watch-guide.service.ts).
-  The [Provider limits](backend-request-limits-handoff.md) operate separately.
-- Junes `f9599ae` and the [documented QA API](../../Sengoku-Junes/docs/worker-azure-deployment.md)
-  `45712b0` have the same [API startup](../../Sengoku-Junes/src/Junes.Api/ApiHost.cs).
-  It configures GET CORS and a request body size cap. Neither limits request
-  frequency. No inbound rate limiter or CORS exposure for `Retry-After` was
-  found there. Each [guide read](../../Sengoku-Junes/src/Junes.Infrastructure/PostgresReplayStore.cs)
-  queries PostgreSQL. The [continuous QA run](../../Sengoku-Junes/docs/continuous-programming.md)
-  uses the same public contract. Worker discovery budgets are separate.
-- The December 12 read-only Azure review found no visible Front Door, WAF
-  or API Management resource in the active subscription. Coverage outside
-  that subscription remains unverified.
-- With eight games, the [visible guide](../src/app/components/watch-guide/watch-guide.state.ts)
-  reads the catalogue and eight guides approximately every 30 seconds, about
-  18 reads per minute. A [pop-out](watch-guide-integration-handoff.md#pop-out-player)
-  checks the catalogue and selected guide at startup, then reads just that
-  guide every 30 seconds. Both windows poll while visible. Hidden windows
-  stop. Returning, reconnecting, switching replays, transitions and retries
-  can add reads. Player media comes from the video provider.
+One client IP shares each rolling window across games, queries, tabs, pop-outs
+and users. Each matching GET counts once in every applicable window.
 
-## Proposed initial limits
+| Scope | Measurement threshold | Junes setting |
+| --- | ---: | --- |
+| Public TV catalogue, guide, live and editions | 100/minute | `RequestLimits__PublicPerMinute` |
+| Same four public GETs | 20/second | `RequestLimits__BurstPerSecond` |
+| Catalogue including the VIP game picker, plus all guides | 60/minute | `RequestLimits__GuidePerMinute` |
 
-| Scope per client IP, across Junes API instances | Requests | Window |
-| --- | ---: | ---: |
-| All public Junes API routes combined | 100 | 60,000 ms |
-| Burst across the same routes | 20 | 1,000 ms |
-| Catalogue and all channel guide GETs combined | 60 | 60,000 ms |
+Preflight, health, private VIP operations and unmatched routes are outside
+these policies. With eight games the [visible guide](../src/app/components/watch-guide/watch-guide.state.ts)
+normally reads one catalogue and eight guides every 30 seconds. The
+[pop-out](watch-guide-integration-handoff.md#pop-out-player) reads the catalogue
+and one guide at startup, then only that guide. Hidden windows stop polling.
 
-Count a guide request once toward each applicable policy. Include the VIP
-game picker's public catalogue reads. Keep health probes and private gateway
-operations under separate controls. Confirm scope with the API owner. Search
-limits belong to Provider. Frontend deduplication and 400 ms interaction
-throttling can reduce duplicate work but cannot enforce a visitor quota.
+## Isolated results
 
-Four full guides generate about 72 reads per minute. Three simultaneous
-starts can issue 27 reads in a second. Measure shared-IP traffic and tune both
-thresholds before blocking. Retest as the catalogue grows.
+Junes used Kestrel, controlled time, disposable PostgreSQL, eight games and
+one IP. **All 211 reads succeeded in Observe.** Each admitted catalogue or
+guide read performed one database operation. The last column counts each
+affected read once even when both thresholds were crossed.
 
-## Requested API behavior
+| One-minute scenario | Reads | Over 20/s | Over 60 guide/min | Unique over limit |
+| --- | ---: | ---: | ---: | ---: |
+| One guide, two refreshes | 18 | 0 | 0 | 0 |
+| Guide with pop-out startup, refresh and return | 22 | 0 | 0 | 0 |
+| Four guides starting two seconds apart | 72 | 0 | 12 | 12 |
+| Three simultaneous starts | 27 | 7 | 0 | 7 |
+| Four synchronized guides at 0 and 30 seconds | 72 | 32 | 12 | 32 |
 
-- Identify the client through trusted ingress only. Document the proxy chain,
-  direct-host protection and how limits apply across replicas. [ASP.NET Core
-  counters are per instance](https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0#rate-limiting-with-multiple-app-instances).
-- Reject excess requests before database work with HTTP 429, no queue and
-  [`Retry-After`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After)
-  in seconds rounded up until all applicable limits permit another request. Keep
-  exact-origin CORS on rejections and [expose the response header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Expose-Headers)
-  with `Access-Control-Expose-Headers: Retry-After` so browser clients can wait.
-  Preserve anonymous GETs and the current response models.
-- Keep [guide freshness](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md#public-guide-read)
-  and `Cache-Control: no-store`. A rejected guide read must never masquerade as
-  an empty channel. Stop unavailable or expired playback, respect the retry
-  delay and fetch a fresh selection before resuming. Verify live takeover,
-  timed return and same-version withdrawals after recovery.
+No scenario reached 100/minute. Staggering starts removed the burst crossings
+but left 12 minute crossings. All 12 minute crossings in the synchronized case
+also exceeded the burst limit. Blocking would change later traffic. The
+observed peaks of **36/s and 72 guide reads/minute** fit exactly four
+synchronized viewers with zero headroom for reconnects, extra windows or
+catalogue growth. Production thresholds remain undecided.
 
-## Acceptance and rollout
+### Local enforcement checks
 
-1. In isolated tests, verify each limit independently, including the first
-   rejection, recovery after the window, separate IPs, shared IPs, multiple
-   replicas and zero guide queries on rejection. Test both approved browser
-   origins for readable 429 responses. Preserve denial for other origins.
-2. Measure would-be rejections for shared venues, normal polling, synchronized
-   transitions and pop-out return. Track aggregate counts by route and policy,
-   latency, database pressure, 429s and 5xx errors. Exclude client identifiers
-   and credentials. Agree on alerts, rollback and thresholds before enforcement.
-3. **P1 Azure review.** Compare observed traffic and cost with Front Door WAF
-   coverage for the API origin. [Front Door limits](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-rate-limit)
-   count per edge location over one or five minutes. Retain a separate
-   one-second burst control. Verify what response the browser receives when
-   the edge rejects a request.
-4. Return the accepted scopes, thresholds, API revision, test evidence and
-   rollout status to Frontend. Separate isolated results from deployed checks.
-   No live load tests or programming changes are requested.
+- Independent tests covered the 21st, 61st and 101st requests, separate
+  clients, concurrent admissions, window expiry and recovery. Denials return
+  an immediate `429` before storage, with zero guide queries, no queue and
+  `Cache-Control: no-store`. Denied requests do not extend the wait.
+- Both approved origins could read `Retry-After`, rounded up to whole seconds
+  for the longest applicable wait. Other origins received no CORS grant.
+  Successful guides retain `no-store`, the server clock and the same response
+  model. The synthetic sequence covered replay → 429 → live → timed replay
+  at +61 seconds → 429 → withdrawal at the same version.
+- Two local API processes used one disposable Redis. With a **test** allowance
+  of eight catalogue/guide reads, 14 concurrent reads yielded eight successes
+  and six 429s. Two live reads filled the shared public allowance of ten.
+  Azure counter sharing remains unverified.
+
+## Before enabling enforcement
+
+The QA rollout decision is recorded above. Track each check independently
+and distinguish operator reports, isolated tests and actual browser results.
+
+- [ ] **Junes and Azure operations — identify the client.** Confirm the trusted
+  proxy hops and normalized peer seen through App Service, direct access and
+  any edge. Verify different public IPs receive independent allowances and
+  clients behind one public IP share one. Ignore arbitrary forwarded addresses. The QA
+  inventory showed a single instance and an allow-all main-site rule. No shared
+  Redis, Front Door or API Management was visible in the inspected subscription.
+- [ ] **Junes — verify counter behavior.** Confirm the instance count, bounded
+  local capacity and reset on restart. Before scale-out verify a shared store
+  with consistent limits, mode and key material across replicas, expiry and
+  no silent eviction. Rehearse missing peer, exhausted capacity and store
+  outage in isolation. `Observe` records an unavailable decision and permits
+  the read. `Enforce` returns an uncached `503` before storage.
+- [ ] **Junes and operations — verify observation.** Confirm the active mode,
+  QA export of `Junes.Api.PublicReads` and delivery of alerts. Application
+  Insights recorded four 5xx responses in other traffic during the first
+  checks. PostgreSQL reached 39 active connections. Reconcile the errors and
+  capacity before treating the successful probes as evidence of headroom.
+  Track crossings by policy and route, unavailable decisions, actual 429s and
+  5xx separately. Correlate latency and in-flight reads with database pool
+  usage, waits and timeouts. The [Worker rollout](../../Sengoku-Junes/docs/worker-azure-deployment.md#vip-discovery-rollout)
+  recorded one inspection connection refused at the shared PostgreSQL limit.
+  The next read succeeded. Verify headroom during normal programming.
+  Exclude IPs, counter keys, query values and credentials.
+- [ ] **Owner and Junes — choose limits.** Compare normal viewing with shared
+  venues, staggered and synchronized starts, 30-second polls, channel changes,
+  reconnects, visibility changes, transitions, VIP picker and pop-out return.
+  Use passive measurements and controlled simulations. Agree on acceptable
+  impact, headroom, alert thresholds and a review trigger as the catalogue grows.
+  Repeat the isolated scenarios at the candidate limits before sign-off.
+- [ ] **Frontend and Junes — verify recovery.** Complete the
+  [browser checks](watch-guide-integration-handoff.md#rate-limit-browser-checks)
+  against an authorized controlled deployment. `Observe` alone cannot produce
+  policy 429s. Record real provider takeover and timed return separately
+  during approved programming. Never induce failures during a tournament.
+- [ ] **Owner and operations — verify rollback.** Record effective thresholds,
+  operator, alert and rollback triggers, and the mode decision. Rehearse switching
+  all instances to `RequestLimits__Mode=Observe` to stop blocking or `Disabled`
+  to bypass counters. Verify readiness, normal reads and fresh guide recovery
+  after rollback. Keep Worker settings unchanged.
+
+Return the API revision, effective mode, instance count, evidence by origin,
+aggregate measurements and outstanding issues to [MVP priorities](mvp-priorities.md#request-limits-and-monitoring).
+For the P1 [Azure WAF review](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-rate-limit),
+compare cost and coverage with observed traffic. If an edge is added, verify
+origin restrictions, CORS and retry behavior there and retain the one-second
+API burst check.

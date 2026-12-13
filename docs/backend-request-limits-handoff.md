@@ -6,10 +6,18 @@ owns the implementation and rollout. This review changed no service or Azure
 settings and sent no load to deployed APIs. The
 [Junes handoff](junes-request-limits-handoff.md) covers Watch Guide separately.
 
+**Shared venue follow-up.** [Junes simulations](junes-request-limits-handoff.md#isolated-results)
+found burst crossings with three simultaneous viewers. The Provider proposal
+still needs its own traffic measurements. Include staggered and synchronized
+arrivals behind one IP, plus independent clients. Keep Junes TV reads and
+outbound Start.gg calls out of the Provider inbound counts.
+
 ## Current behavior
 
-Reviewed frontend `e3b9976` and Backend `33b7177`. Rechecked at Backend
-`717060e`. The updated [Start.gg request throttler](../../Sengoku-Backend/SengokuProvider.Library/Services/Common/RequestThrottler.cs)
+Reviewed frontend `0f20cf2` and Backend `717060e`. The
+[deployed browser controls](watch-guide-integration-handoff.md#frontend-request-controls)
+cover repeated searches. Provider rejection and recovery remain unverified
+on the deployed service. The [Start.gg request throttler](../../Sengoku-Backend/SengokuProvider.Library/Services/Common/RequestThrottler.cs)
 manages outbound requests separately from incoming visitor traffic. The
 [frontend build](../src/environments/environment-api.prod.ts) calls the QA
 Provider directly. The [Provider pipeline](../../Sengoku-Backend/SengokuProvider.API/ProviderApplication.cs)
