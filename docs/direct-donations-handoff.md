@@ -3,6 +3,7 @@
 ## Current navigation
 
 Place the public Patreon link immediately after Co-Ops in the main navigation.
+The banner pairs a stacked **TV FGC** stamp with **Support us on Patreon**.
 It opens in a new tab. Directly below it, show **Direct donations** and
 **Coming soon** as plain text. This release starts no checkout and makes no
 payment requests.

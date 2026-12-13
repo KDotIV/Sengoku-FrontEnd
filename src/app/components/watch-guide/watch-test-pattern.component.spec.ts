@@ -20,7 +20,7 @@ const guide: ChannelGuide = {
   replay: null, offsetSeconds: null, slots: [slot], live: []
 };
 
-describe('Watch Guide test pattern', () => {
+describe('TV_FGC test pattern', () => {
   it('counts down to the replay across a reservation and waits for Junes at the boundary', fakeAsync(() => {
     const fixture = TestBed.createComponent(WatchTestPatternComponent);
     const root: HTMLElement = fixture.nativeElement;

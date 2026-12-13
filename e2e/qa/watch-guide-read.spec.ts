@@ -70,7 +70,7 @@ test('displays the enabled QA channels and current guide states on desktop and m
     { empty: 'Standby', live: 'Live', replay: 'Replay', reserved: 'Reserved' }[guides.get(channels[0].gameId)!.kind]);
   expect(popupGuides).toEqual([catalogue + '/' + channels[0].gameId + '/guide']);
   await expect(page.locator('app-watch-guide-player')).toHaveCount(0);
-  await popup.getByRole('button', { name: 'Return to guide' }).click();
+  await popup.getByRole('button', { name: 'Return to TV_FGC' }).click();
   await expect(page.locator('.stream-identity p')).toHaveText(channels[0].name);
   expect(unexpected).toEqual([]);
 });

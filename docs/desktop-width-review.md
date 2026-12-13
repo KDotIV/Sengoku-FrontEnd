@@ -3,7 +3,7 @@
 December 6, 2026. The owner approved the broader page-width changes, subsequent
 Event Feeds and BracketRunner refinements, and their release through the existing
 frontend pipeline. The local verification evidence is recorded below; deployment
-results belong to the corresponding CI run. Watch Guide integration requirements are
+results belong to the corresponding CI run. TV_FGC integration requirements are
 documented separately in [the completion handoff](watch-guide-integration-handoff.md).
 
 ## Cause and adjustment
@@ -18,7 +18,7 @@ Main now fills the available width with the existing 28px trailing gutter. At
 and vertical rail scrolling remains available. Horizontal rail overflow is hidden
 after fixing text sizing, avoiding a decorative/subpixel horizontal scrollbar.
 
-Removed redundant outer caps from Watch Guide (1280px), Event Feeds and both admin
+Removed redundant outer caps from TV_FGC (1280px), Event Feeds and both admin
 workspaces (1500px), and the league catalogue/details (1200px). The initial width
 pass preserved colors, typography, program data, forms, actions and account/API
 behavior. The later card-art refinements are described below.
@@ -27,8 +27,8 @@ behavior. The later card-art refinements are described below.
 
 | Pages | Intended width behavior |
 | --- | --- |
-| Home | Three feature columns and Watch Guide card fill the workspace; welcome/body copy retains readable bounds |
-| Watch Guide | Stream and schedule fill the workspace; adjustable vertical split, contained artwork and bounded information dialog remain |
+| Home | Three feature columns and TV_FGC card fill the workspace; welcome/body copy retains readable bounds |
+| TV_FGC | Stream and schedule fill the workspace; adjustable vertical split, contained artwork and bounded information dialog remain |
 | TournamentFinder, Co-Ops | Existing results/table layouts gain available space; filters and internal scrolling remain |
 | Event Feeds | Compact 280–320px left column aligns search, game filter and selected-feed details; Curated feeds occupy the wider right side as responsive cards. Narrow screens show filters, cards, then details |
 | Feed administration, VIP Sources | Existing list/editor workspace expands; form groups and actions remain unchanged |

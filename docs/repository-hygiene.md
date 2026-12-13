@@ -12,7 +12,7 @@ graph. Age alone was not a removal criterion. Backend and Junes were not modifie
 - Removed the unused legacy ranking service/DTOs and their obsolete unit test.
   Published standings remain authoritative; there were no result-detail consumers.
 - Removed four unreferenced root SVG assets from the old scaffold. Current game
-  catalogue artwork, application routes, BracketRunner imports, and the Watch Guide
+  catalogue artwork, application routes, BracketRunner imports, and the TV_FGC
   preview remain in use and were retained.
 
 ## Tracking policy

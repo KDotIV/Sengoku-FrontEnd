@@ -1,7 +1,7 @@
-# Watch Guide pilot · Sunday, December 13, 2026
+# TV_FGC pilot · Sunday, December 13, 2026
 
 **December 13 — early viewer checks passed.** Staging and on-air checks remain open.
-Use [BattleLedger Watch Guide](https://battleledger.io/watch-guide) with
+Use [BattleLedger TV_FGC](https://battleledger.io/watch-guide) with
 the [Junes continuous QA schedule](../../Sengoku-Junes/docs/continuous-programming.md#eastern-dates-in-2026).
 Times below are Eastern Standard Time. Record observations in UTC.
 The owner and Junes operator control monitoring, programming and emergency stops.

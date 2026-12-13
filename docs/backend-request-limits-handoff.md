@@ -4,7 +4,7 @@
 the thresholds below against legitimate traffic before enforcement. Backend
 owns the implementation and rollout. This review changed no service or Azure
 settings and sent no load to deployed APIs. The
-[Junes handoff](junes-request-limits-handoff.md) covers Watch Guide separately.
+[Junes handoff](junes-request-limits-handoff.md) covers TV_FGC separately.
 
 **Shared venue follow-up.** [Junes simulations](junes-request-limits-handoff.md#isolated-results)
 found burst crossings with three simultaneous viewers. The Provider proposal

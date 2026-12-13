@@ -1,10 +1,10 @@
 # BattleLedger MVP priorities
 
-**December 13, 2026 · Watch Guide traffic is P0.** Junes verified two
+**December 13, 2026 · TV_FGC traffic is P0.** Junes verified two
 independent network paths in Azure and 600 simulated peers locally.
 The hosted 600-viewer target and guide 503 recovery remain open.
 
-## P0 — release gates for Watch Guide
+## P0 — release gates for TV_FGC
 
 1. **Junes and Backend** diagnose the [guide 503 clusters](junes-request-limits-handoff.md#incident-evidence-and-ownership),
    verify recovery in Azure and correlate batch waits, pool checkouts,
@@ -36,7 +36,7 @@ does not schedule a podcast. Junes confirmed [per-video YouTube eligibility](wat
 An unscheduled arrival can take one 30-second poll plus request time to appear.
 Faster detection would require a [Junes notification contract](watch-guide-integration-handoff.md#junes-handoff-for-immediate-live-interruptions).
 
-## Seven-day Watch Guide acceptance
+## Seven-day TV_FGC acceptance
 
 The [timeline handoff](watch-guide-timeline-handoff.md) tracks five-hour
 windows across seven Eastern dates. Junes owns the current lock, the six
@@ -79,7 +79,7 @@ authenticated accounts are outside the current plan.
   from controlled 429 and 503 responses. Confirm readable `Retry-After` on
   rate limits, monitoring, capacity, alert delivery and rollback readiness.
 
-## Completed — Watch Guide deployment
+## Completed — TV_FGC deployment
 
 - [Azure deployed `c070d1c`](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49165388657).
   Chrome completed [10/10 public reads](watch-guide-integration-handoff.md#deployed-traffic-controls)
@@ -94,7 +94,7 @@ authenticated accounts are outside the current plan.
   BattleLedger loaded all eight QA guides at desktop and phone widths and
   passed the pop-out return check. The 429 recovery check used intercepted
   responses. The Azure hostname redirected to BattleLedger during this run.
-- [Earlier Watch Guide deployment](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49023754495).
+- [Earlier TV_FGC deployment](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49023754495).
   BattleLedger and the Azure default hostname served the expected bundles.
   Both passed anonymous reads for all eight games, channel switching, standby
   and Schedule at 1440px and 390px, plus desktop navigation and standby fullscreen.
@@ -147,7 +147,7 @@ Production thresholds remain open.
 | 2 | Tournament Finder and Home | Match [Provider search](../../Sengoku-Backend/SengokuProvider.API/Controllers/EventController.cs) with one supported priority, remove inactive National, handle no results and missing regions, parse UTC dates safely and use the returned event link. Verify game IDs independently of the Junes roster. Online-only browsing needs an approved public search contract if requested. |
 | 3 | VIP administration | Shared catalogue and synthetic save, conflict and disable tests are complete. Verify the deployed picker, role restrictions, CSRF, version conflicts and disable with an authorized test source. |
 | 4 | Accounts and BracketRunner | Recheck registration with and without linking, real OAuth callback, session persistence, league registration, snapshot generation and anonymous sharing on the deployed build. Record public evidence only. |
-| 5 | Watch Guide automation | Investigate [YouTube error 5 in test browsers](watch-guide-integration-handoff.md#youtube-startup-investigation-december-12) separately. Keep real media progress assertions and synthetic regression checks. Never replay the expired UMvC3 slot. |
+| 5 | TV_FGC automation | Investigate [YouTube error 5 in test browsers](watch-guide-integration-handoff.md#youtube-startup-investigation-december-12) separately. Keep real media progress assertions and synthetic regression checks. Never replay the expired UMvC3 slot. |
 
 ## P1 — waiting for Backend
 

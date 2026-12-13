@@ -1,4 +1,4 @@
-# Watch Guide — viewing layout draft
+# TV_FGC — viewing layout draft
 
 December 6, 2026. Owner-selected direction: **blue cable guide + arcade accents**,
 drawing from TV Guide magazines and 1990s–2000s cable menus. The latest owner
@@ -27,8 +27,9 @@ to see lower channels, even when the player is at its largest.
 
 ## Visual direction
 
-- A cream magazine masthead, red BattleLedger TV stamp and condensed italic heading
-  add print-era contrast above the blue screen.
+- The cream magazine masthead pairs a red **TV** over **FGC** stamp with a
+  condensed italic **Channel Guide** heading. Use the brand once per placement.
+  The home card pairs **TV_FGC** with **Browse channels**.
 - Cobalt program cells, beveled borders, fixed numbered game labels and a yellow
   selected listing evoke the cable guide. These are ordinary HTML controls, not
   a screenshot of a television interface.
@@ -40,8 +41,8 @@ to see lower channels, even when the player is at its largest.
   pinned. Vertical swipes scroll the page.
 
 Select a program with a click or Enter to change the selected stream preview.
-Program info opens its separate information dialog; Escape closes the dialog and
-restores focus. Arrow keys navigate nearby listings. The highlight controls emphasize
+**Program info** opens a separate dialog. **Back to TV_FGC** or Escape closes it
+and restores focus. Arrow keys navigate nearby listings. The highlight controls emphasize
 tournaments, podcasts or showcases without removing game channels. The texture
 checkbox changes the preview's scanline treatment.
 
@@ -104,7 +105,7 @@ separate data-add request workflow still needs the approved contract described i
 ## Validation
 
 The revised viewing layout's production build passed. Component CSS warnings remain,
-including the home page, existing player card and Watch Guide main, grid, channel and stream
+including the home page, existing player card and TV_FGC main, grid, channel and stream
 styles; all remain below the unchanged 4 kB error threshold. The warning threshold
 remains 2 kB. The preview is lazy-loaded, and no dependency or global style was added.
 

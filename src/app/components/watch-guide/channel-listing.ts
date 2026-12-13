@@ -116,9 +116,9 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
     title = guide.replay.video.title;
     label = 'Replay · ' + providerName(guide.replay.video.provider);
   } else if (kind === 'unavailable') {
-    title = 'Guide unavailable';
+    title = 'Channel unavailable';
     label = 'Signal interrupted';
-    standby = { label: 'GUIDE UNAVAILABLE', description: 'We couldn’t check this channel. The guide will try again automatically.' };
+    standby = { label: 'CHANNEL UNAVAILABLE', description: 'We couldn’t check this channel. We’ll try again automatically.' };
   } else if (!guide) {
     title = 'Checking channel…';
     label = 'Tuning in';

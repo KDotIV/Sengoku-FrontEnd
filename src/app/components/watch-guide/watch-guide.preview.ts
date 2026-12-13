@@ -1,5 +1,5 @@
 /**
- * Synthetic presentation fixtures for the Watch Guide design preview, not API DTOs.
+ * Synthetic presentation fixtures for the TV_FGC design preview, not API DTOs.
  * Every program, host and schedule below is fictional. Channel numbers are display
  * labels; IDs are local presentation keys and must never be sent to an API.
  * Starts are minutes after a sample 18:00, covering 18:00–20:00 with no stored date.

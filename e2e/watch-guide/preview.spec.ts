@@ -24,6 +24,10 @@ const test = base.extend<{ fixtureBoundary: void }>({
 test('keeps all eight game channels and their programs when highlighting podcasts', async ({ page }) => {
   await page.goto('/watch-guide/preview');
   const guide = page.locator('.watch-guide');
+  await expect(page).toHaveTitle('TV_FGC — Design Preview | BattleLedger');
+  await expect(guide.locator('.brand-stamp')).toHaveText('TVFGC');
+  await expect(guide.getByRole('heading', { level: 1, name: 'TV_FGC Channel Guide', exact: true }))
+    .toHaveText('CHANNEL GUIDE');
   const rows = guide.locator('app-watch-guide-channel');
   await expect(rows).toHaveCount(8);
   await expect(guide).toContainText('Fictional programs & times');
@@ -88,7 +92,7 @@ test('selects a stream, opens optional program details and browses neighboring p
   await expect(dialog).not.toBeVisible();
   await info.click();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Back to the guide' }).click();
+  await dialog.getByRole('button', { name: 'Back to TV_FGC' }).click();
   await expect(dialog).not.toBeVisible();
   await expect(info).toBeFocused();
 });
@@ -155,7 +159,7 @@ test('resizes the stream with the native slider, separator keys and dragging wit
   const programIds = await rows.locator('button[data-program]').evaluateAll(
     buttons => buttons.map(button => (button as HTMLElement).dataset['program']));
   const range = page.getByRole('slider', { name: 'Stream size', exact: true });
-  const divider = page.getByRole('separator', { name: 'Resize stream and guide', exact: true });
+  const divider = page.getByRole('separator', { name: 'Resize TV_FGC stream and lineup', exact: true });
   await expect(divider).toHaveAttribute('aria-orientation', 'horizontal');
   const min = Number(await range.getAttribute('min'));
   const max = Number(await range.getAttribute('max'));

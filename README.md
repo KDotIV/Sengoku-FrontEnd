@@ -26,9 +26,9 @@ Run `npm test` for watch mode or `npm run test:unit` for one ChromeHeadless run.
 
 ## Running end-to-end tests
 
-Run `npm run test:e2e:watch-guide` for the isolated Watch Guide design-preview checks on loopback port 4282. The draft is at `/watch-guide/preview`, with fictional programming and no broadcast API integration. See [the design draft](docs/watch-guide-design-draft.md).
+**TV_FGC** keeps the existing `/watch-guide` URL, pop-out links and saved channel preferences. Run `npm run test:e2e:watch-guide` for the synthetic viewer and preview checks on loopback port 4282. The [design preview](docs/watch-guide-design-draft.md) at `/watch-guide/preview` uses fictional programming.
 
-The [Watch Guide completion handoff](docs/watch-guide-integration-handoff.md) separates existing Junes contracts, remaining schedule and source-request requirements, and frontend playback acceptance.
+The [TV_FGC completion handoff](docs/watch-guide-integration-handoff.md) separates existing Junes contracts, remaining schedule and source-request requirements, and frontend playback acceptance.
 
 Run `npm run test:e2e:vip` for synthetic VIP Admin browser checks on loopback port 4281; no backend is started.
 

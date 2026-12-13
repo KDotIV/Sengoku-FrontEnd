@@ -53,7 +53,7 @@ class YouTubePlayer {
 const twitch: WatchGuideMedia = { provider: 'twitch', kind: 'replay', id: '123456789', identity: 'slot', offsetSeconds: 300, validUntil: 60_000 };
 const youtube: WatchGuideMedia = { provider: 'youtube', kind: 'replay', id: '_abc-123xyz', identity: 'slot', offsetSeconds: 0, validUntil: 60_000 };
 
-describe('Watch Guide player', () => {
+describe('TV_FGC player', () => {
   const host = window as Window & { Twitch?: unknown; YT?: unknown };
   let fixture: ComponentFixture<WatchGuidePlayerComponent>;
   let root: HTMLElement;

@@ -46,7 +46,7 @@ function coverage(seconds: number, source: LiveStream | null = stream): ChannelG
     kind: source ? 'live' : 'reserved', live: source ? [source] : [], nextTransitionAt: endsAt };
 }
 
-describe('Connected Watch Guide state', () => {
+describe('Connected TV_FGC state', () => {
   let state: WatchGuideState;
   let http: HttpTestingController;
   let hidden: boolean;

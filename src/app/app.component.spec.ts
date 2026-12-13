@@ -20,7 +20,8 @@ describe('Support banners in the main navigation', () => {
       expect(patreon.href).toBe('https://www.patreon.com/17308860/join');
       expect(patreon.target).toBe('_blank');
       expect(patreon.relList.contains('noopener')).toBeTrue();
-      expect(patreon.getAttribute('aria-label')).toContain('opens in a new tab');
+      expect(patreon.getAttribute('aria-label')).toBe('Support us on Patreon (opens in a new tab)');
+      expect(patreon.querySelector('img')?.alt).toBe('Support us on Patreon');
       expect(patreon.parentElement?.previousElementSibling?.lastElementChild?.textContent).toContain('Co-Ops');
       const notice = patreon.nextElementSibling as HTMLElement;
       expect(notice.textContent).toContain('Direct donations');

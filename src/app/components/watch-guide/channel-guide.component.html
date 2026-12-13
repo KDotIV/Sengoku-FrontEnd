@@ -2,7 +2,7 @@
   @if (!viewer.compact) { <app-watch-guide-masthead /> }
   @if (viewer.message()) { <p class="popout-error" role="alert">{{ viewer.message() }}</p> }
   @if (state.limited()) {
-    <div class="notice" role="status">Too many requests. The guide will refresh automatically when the wait ends.</div>
+    <div class="notice" role="status">Too many requests. Channels will refresh automatically when the wait ends.</div>
   } @else if (state.rosterStatus() === 'unavailable') {
     <div class="notice" role="status">
       {{ channels().length ? 'Couldn’t refresh the channel list.' : 'The channel list is unavailable. We’ll keep trying.' }}
@@ -22,12 +22,12 @@
             <button type="button" class="bring-back" (click)="restore(viewer.close())">Play here</button>
           </div>
         } @else {
-          <app-watch-stream-view #screen [number]="selected()?.number ?? '–'" [channel]="selected()?.name ?? 'Watch Guide'"
+          <app-watch-stream-view #screen [number]="selected()?.number ?? '–'" [channel]="selected()?.name ?? 'Channel'"
             [title]="selected()?.title ?? 'Checking channels…'" [artwork]="artwork()" [standby]="selected()?.standby ?? null">
             <ng-container windowAction>
               @if (viewer.compact) {
-                <button type="button" class="window-action" aria-label="Return to guide" title="Return to guide" (click)="viewer.returnToGuide()">
-                  <span aria-hidden="true">↙</span> <span class="action-text">Return to guide</span>
+                <button type="button" class="window-action" aria-label="Return to TV_FGC" title="Return to TV_FGC" (click)="viewer.returnToGuide()">
+                  <span aria-hidden="true">↙</span> <span class="action-text">Return to TV_FGC</span>
                 </button>
               } @else if (selected()?.available && !screen.fullscreen()) {
                 <button type="button" class="window-action" aria-label="Pop out" title="Open player in a separate window" (click)="popOut()">
@@ -60,7 +60,7 @@
                   </select>
                 }
                 @if (item.kind === 'unavailable' && !state.limited()) {
-                  <button type="button" (click)="state.retry(item.id)">Retry guide</button>
+                  <button type="button" (click)="state.retry(item.id)">Retry channel</button>
                 }
                 @if (player(); as active) {
                   @switch (active.state()) {
@@ -109,7 +109,7 @@
     </div>
   }
   @if (viewer.compact && !channels().length) {
-    <button class="window-action" type="button" (click)="viewer.returnToGuide()">Return to guide</button>
+    <button class="window-action" type="button" (click)="viewer.returnToGuide()">Return to TV_FGC</button>
   }
   @if (!viewer.compact) {
     <footer class="guide-footer">
@@ -152,6 +152,6 @@
         <div class="preview-disclosure">Times are shown in your time zone.</div>
       }
     }
-    <button class="return-button" type="button" (click)="schedule.close()">Back to the guide ↵</button>
+    <button class="return-button" type="button" (click)="schedule.close()">Back to TV_FGC ↵</button>
   </div>
 </dialog>

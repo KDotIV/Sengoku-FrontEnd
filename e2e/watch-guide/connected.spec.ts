@@ -169,6 +169,7 @@ async function popOut(page: Page, gameId: number) {
   await page.getByRole('button', { name: 'Pop out', exact: true }).click();
   const popup = await opened;
   await expect(popup).toHaveURL(new RegExp(`/watch-guide/popout/${gameId}(?:[?#]|$)`));
+  await expect(popup).toHaveTitle('TV_FGC Player | BattleLedger');
   await expect(popup.locator('app-watch-guide-player iframe')).toHaveAttribute('data-playing', 'true');
   await expect(page.locator('app-watch-guide-player iframe')).toHaveCount(0);
   await expect(popup.getByRole('navigation')).toHaveCount(0);
@@ -196,9 +197,14 @@ async function captureViewer(page: Page, scene: 'countdown' | 'player') {
 test('opens from Home and keeps the real channel roster visible on standby', async ({ page }) => {
   const data = await setup(page);
   await page.goto('/');
-  await expect(page.getByRole('navigation').getByText('Watch Guide')).toHaveAttribute('href', '/watch-guide');
-  await page.getByRole('link', { name: 'Explore Watch Guide' }).click();
+  await expect(page.getByRole('navigation').getByText('TV_FGC')).toHaveAttribute('href', '/watch-guide');
+  await expect(page.getByRole('heading', { name: 'TV_FGC', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Browse channels' }).click();
   await expect(page).toHaveURL(/\/watch-guide$/);
+  await expect(page).toHaveTitle('TV_FGC | BattleLedger');
+  await expect(page.locator('.brand-stamp')).toHaveText('TVFGC');
+  await expect(page.getByRole('heading', { level: 1, name: 'TV_FGC Channel Guide', exact: true }))
+    .toHaveText('CHANNEL GUIDE');
   await expect(page.locator('[data-game]')).toHaveCount(8);
   await expect(page.locator('.stream-view')).toContainText('BROADCAST STANDBY');
   await expect(page.getByRole('timer')).toHaveCount(0);
@@ -230,7 +236,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(last).toContainText('Invitational finals');
     await expect(rows.first().locator('.program')).toHaveAttribute('aria-pressed', 'true');
     const slider = page.getByRole('slider', { name: 'Stream size' });
-    const divider = page.getByRole('separator', { name: 'Resize stream and guide' });
+    const divider = page.getByRole('separator', { name: 'Resize TV_FGC stream and lineup' });
     const max = await slider.getAttribute('max');
     for (const key of ['Home', 'End']) {
       await divider.press(key);
@@ -311,7 +317,7 @@ test('waits out a guide 429 and recovers only the selected and newly visible cha
   await reconnect();
   await expect(page.getByRole('status').filter({ hasText: 'Too many requests' })).toBeVisible();
   await expect(frame).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Retry guide' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry channel' })).toHaveCount(0);
   await expect.poll(() => data.catalogueReads).toBe(2);
   await reconnect();
   await page.clock.fastForward(7000);
@@ -361,7 +367,7 @@ test('moves only the selected channel to a pop-out and rejoins the current repla
 
   data.guides.set(18, { ...fixture, serverTime: '2026-12-12T18:06:30Z', offsetSeconds: 390 });
   const closed = popup.waitForEvent('close');
-  await popup.getByRole('button', { name: 'Return to guide', exact: true }).click();
+  await popup.getByRole('button', { name: 'Return to TV_FGC', exact: true }).click();
   await closed;
   await expect(inline).toHaveAttribute('data-playing', 'true');
   await expect(inline).toHaveAttribute('data-muted', 'true');
@@ -438,7 +444,7 @@ test('keeps recovery controls reachable in the pop-out and brings playback back 
   const popup = await popOut(page, 49783);
   await popup.setViewportSize({ width: 390, height: 450 });
   await expect(popup.getByText('Open on Twitch')).toBeVisible();
-  await expect(popup.getByRole('button', { name: 'Return to guide' })).toBeInViewport();
+  await expect(popup.getByRole('button', { name: 'Return to TV_FGC' })).toBeInViewport();
   await popup.setViewportSize({ width: 720, height: 530 });
   await expect(popup.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
   data.rosterError = true;
@@ -479,7 +485,7 @@ test('autoplays a replay muted, enables sound on channel selection and stops for
   await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
-  await page.getByRole('separator', { name: 'Resize stream and guide' }).press('Home');
+  await page.getByRole('separator', { name: 'Resize TV_FGC stream and lineup' }).press('Home');
   await expect(frame).toHaveCount(0);
   await expect(page.getByText('Open on Twitch')).toBeVisible();
   await page.getByRole('button', { name: 'Reset viewing layout' }).click();
@@ -514,9 +520,9 @@ test('switches eligible streams, separates player denial from guide failures and
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
   await page.locator('[data-game="33945"]').click();
   await expect(frame).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Retry guide' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry channel' })).toBeVisible();
   data.guides.set(33945, replay(33945));
-  await page.getByRole('button', { name: 'Retry guide' }).click();
+  await page.getByRole('button', { name: 'Retry channel' }).click();
   await expect(frame).toHaveAttribute('data-time', '0h5m0s');
   expect(data.errors).toEqual([]);
 });

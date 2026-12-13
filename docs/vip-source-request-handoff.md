@@ -11,7 +11,7 @@ is not a VIP registry entry, an automatic approval, or evidence of eligible cont
 
 The existing `/admin/vip-sources` editor remains exclusively for administrators.
 Do not expose its management fields or PUT endpoint as a regular-user application
-form. The public Watch Guide's fixed game-channel lineup is also separate from
+form. The fixed game-channel lineup in TV_FGC is also separate from
 requests to add a broadcaster as a content source.
 
 ## Verified existing contract and missing behavior
@@ -88,9 +88,9 @@ and Provider-to-Junes connectivity separately from synthetic frontend contracts.
 This handoff is saved locally for the Backend owner; no external message, backend
 service invocation, deployment or live submission was performed.
 
-## Relationship to completing Watch Guide
+## Relationship to completing TV_FGC
 
-The [Watch Guide integration handoff](watch-guide-integration-handoff.md) separates
+The [TV_FGC integration handoff](watch-guide-integration-handoff.md) separates
 public Junes playback/schedule requirements from this account-owned workflow.
 No new Provider proxy is required to read the existing public channels, editions
 or eligible-live endpoints. This request/review capability is still needed to

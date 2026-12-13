@@ -1,4 +1,4 @@
-# Sengoku-Junes handoff for Watch Guide request limits
+# Sengoku-Junes handoff for TV_FGC request limits
 
 ## December 13 P0 mitigation for 600 expected viewers
 
@@ -26,7 +26,7 @@ all returned 200. This traffic was below the expected peak.
   requests, retaining fresh guide decisions and the four-connection cap.
 - **Backend** correlate the same UTC windows with database sessions, failed
   connections and query durations. Keep Dispatcher outbound throttles
-  separate from public Watch Guide responses.
+  separate from public TV_FGC responses.
 - **Frontend** prioritize the current game, respect server retry advice and
   stop expired playback even when the guide is unavailable. Check aggregate
   response codes, acquisition delays and playback recovery after deployment.

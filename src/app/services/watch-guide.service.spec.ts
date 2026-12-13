@@ -31,7 +31,7 @@ const stream: LiveStream = {
   evidence: 'curated', verifiedAt: '2026-12-12T18:04:59Z', expiresAt: '2026-12-12T18:06:15Z'
 };
 
-describe('Anonymous Watch Guide HTTP reads', () => {
+describe('Anonymous TV_FGC HTTP reads', () => {
   let service: WatchGuideService;
   let http: HttpTestingController;
   const original = { ...environment };

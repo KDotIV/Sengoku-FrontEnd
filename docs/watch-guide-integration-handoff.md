@@ -1,4 +1,4 @@
-# Watch Guide integration — Junes, Backend and Frontend handoff
+# TV_FGC integration — Junes, Backend and Frontend handoff
 
 ## Sunday, December 13
 
@@ -193,15 +193,17 @@ still require actual playback evidence.
 
 ### Viewer behavior
 
-- Home and main navigation open `/watch-guide`. The isolated `/watch-guide/preview`
-  remains available by direct URL. No preview schedules, IDs or video metadata
-  enter the connected experience.
+- The home card’s **Browse channels** link and main navigation open
+  **TV_FGC** at `/watch-guide`. The isolated
+  `/watch-guide/preview` remains available by direct URL. No preview schedules,
+  IDs or video metadata enter the connected experience.
 - Use the [Junes replay contract](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md).
   The anonymous game catalogue is shared with the VIP editor. All enabled
   channels stay visible in returned order. Numbers indicate display position.
   GET `/api/tv/channels/{gameId}/guide` supplies the per-channel state. There
   is no extra live query. The lineup shows current and upcoming programming.
-  Schedule opens the full upcoming list in local time without tuning away.
+  **Schedule** opens the full upcoming list in local time without tuning away.
+  **Back to TV_FGC** closes the schedule.
   A reservation alone cannot authorize playback. Failed reads remove playable media.
 - Resizing the viewer changes only its height. The full lineup stays below
   the divider and the page scrolls vertically. On narrow screens the schedule
@@ -228,7 +230,7 @@ still require actual playback evidence.
   audible playback, retry muted once. If playback is still blocked, offer Play.
   Keep the provider's pause, captions, volume and settings available. The footer
   shows the source, local airtime, sound toggle and Schedule. Show direct links
-  only for blocked, failed or undersized players. Watch Guide uses the official
+  only for blocked, failed or undersized players. TV_FGC uses the official
   [Twitch player](https://dev.twitch.tv/docs/embed/video-and-clips/)
   and the [YouTube IFrame API](https://developers.google.com/youtube/iframe_api_reference)
   with [privacy-enhanced embeds](https://support.google.com/youtube/answer/171780).
@@ -334,10 +336,10 @@ audio-only mode. See [YouTube's background player policy](https://developers.goo
 and [Twitch embed requirements](https://dev.twitch.tv/docs/embed/).
 
 - On a successful open, the original tab keeps the full lineup and removes
-  its player. Show player focuses the separate window. Play here, choosing a
-  channel in the lineup, Return to guide or closing the window brings playback
-  back to the guide. Leaving the original guide closes its window. A blocked
-  pop-up leaves the original player intact.
+  its player. **Show player** focuses the separate window. To resume playback
+  in the original tab, choose **Return to TV_FGC** in the pop-out, close it,
+  select **Play here** or choose a channel in the lineup. Leaving TV_FGC closes
+  its window. A blocked pop-up leaves the original player intact.
 - The compact route checks the anonymous catalogue, preserves the channel
   number and polls only the requested game's guide. It skips account startup.
   With the full guide hidden, this costs one routine read every 30 seconds,
@@ -640,7 +642,7 @@ Backend must publish durable submission/status and Admin review contracts, accep
 channel formats, ownership/visibility, duplicate and uncertain-response recovery,
 and concurrent decision behavior. A request must not call the Admin PUT, automatically
 create/enable a source or establish broadcast eligibility. Neither sibling currently
-provides that request/review API. This is separate from public Watch Guide reading.
+provides that request/review API. This is separate from public TV_FGC access.
 
 ## Deployment evidence and remaining activation
 

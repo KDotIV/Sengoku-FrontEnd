@@ -32,7 +32,7 @@ workstation. Historical `C:\Users\fiend\source` references describe another work
 | Sengoku-Backend | `190fa9b` | December 6 VIP proxy/Postman/required-definition fields; includes accepted completed-history commit `4405c3f` |
 | Sengoku-Junes | `c317e34` | December 6 private content-eligibility assets; follows implementation `f479859` |
 
-**Watch Guide completion recheck, later December 6:** frontend `3471501`, Backend
+**TV_FGC completion recheck, later December 6:** frontend `3471501`, Backend
 `4002d572`, Junes `738b743`. Backend has unrelated working-tree league/tooling edits;
 Junes has pending instruction/documentation and token-provider edits. None were
 changed. The committed Junes public-origin, schema-5 and authenticated registry-read
@@ -214,12 +214,12 @@ a reviewed dated tournament/podcast program. Program management, full guide
 snapshots, SignalR, EventSub, connected broadcast playback and replays remain separate future work.
 No form or rollout was requested or implemented by this context assessment.
 
-### Watch Guide design review — December 6
+### TV_FGC design review — December 6
 
 At the initial review, the owner confirmed that the public Junes API URL was not
 ready. The subsequent VIP editor implementation leaves `junesApiUrl` empty; it does
-not determine the design of the public Watch Guide. At that point there was no
-Watch Guide route or approved visual specification. The preview additions below
+not determine the design of the public TV_FGC page. At that point there was no
+TV_FGC route or approved visual specification. The preview additions below
 supersede that UI inventory; a live/editions client, connected broadcast player and
 SignalR client are still absent.
 
@@ -227,7 +227,7 @@ SignalR client are still absent.
 direction and selected blue cable-guide styling with arcade accents. A local,
 explicitly fictional preview now exists at `/watch-guide/preview`; it adds no
 broadcast client or live embed. See [the design draft](watch-guide-design-draft.md).
-The owner subsequently approved discoverability through **Watch Guide Preview** in
+The owner subsequently approved discoverability through **TV_FGC Preview** in
 the main navigation and a home-page feature below the existing three columns; both
 link to that same preview route and retain the fictional-data boundary.
 The [completion handoff](watch-guide-integration-handoff.md) now separates available
@@ -243,7 +243,7 @@ These define architectural behavior, not a wireframe or visual style. The Channe
 Surfer assessment describes timed YouTube playlists and official embeds; its
 recorded-program mechanism is not proof of current tournament broadcasting.
 
-**Initial owner clarification, December 6:** the Watch Guide has a static lineup
+**Initial owner clarification, December 6:** TV_FGC has a static lineup
 of game-specific channels. A Tekken channel contains Tekken tournaments, podcasts
 and content; City of the Wolves and Smash Ultimate retain their own channels and
 programming. The initial interpretation excluded a dominant player. The later

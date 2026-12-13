@@ -1,4 +1,4 @@
-# Watch Guide five-hour timeline — Frontend to Junes
+# TV_FGC five-hour timeline — Frontend to Junes
 
 December 13, 2026 · Junes acknowledged the [rolling week MVP task](../../Sengoku-Junes/docs/watch-guide-week.md).
 The [weekly read](../../Sengoku-Junes/docs/watch-guide-week.md#anonymous-read)
@@ -158,7 +158,7 @@ display after Junes publishes one, separately from actual provider playback.
 
 ## Local and remaining acceptance
 
-- Local December 13 checks passed the production build, 66 Watch Guide
+- Local December 13 checks passed the production build, 66 TV_FGC
   unit tests, 27 Chrome browser tests and 22 connected Firefox tests.
   Simulated data covered the date tabs, proportional slot widths,
   interrupted replays, reservations, empty days, pinned channel names

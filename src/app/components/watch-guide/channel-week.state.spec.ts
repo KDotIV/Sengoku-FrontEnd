@@ -8,7 +8,7 @@ import { ChannelWeekState } from './channel-week.state';
 import { ChannelLineupComponent } from './channel-lineup.component';
 import { channelListing } from './channel-listing';
 
-describe('Weekly Watch Guide schedule reads', () => {
+describe('Weekly TV_FGC schedule reads', () => {
   let state: ChannelWeekState;
   let http: HttpTestingController;
   let hidden = false;

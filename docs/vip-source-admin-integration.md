@@ -73,7 +73,7 @@ checks permit the two agreed BattleLedger HTTPS origins without credentials and
 deny CORS permission to an unapproved origin. No localhost origin was added.
 The Worker address is not a substitute, and QA is not an asserted production target.
 
-December 12 update. The VIP editor and connected Watch Guide now share
+December 12 update. The VIP editor and TV_FGC now share
 `WatchGuideService.channels()`. The production build sets `junesApiUrl` to the
 public QA HTTPS origin above. Development uses `/junes` through the GET-only
 [dev proxy](../proxy.development.cjs) which discards local headers and response
@@ -97,8 +97,8 @@ No new browser DTO or endpoint is needed for the existing VIP editor. Member
 submissions still need the separate [channel request contract](vip-source-request-handoff.md).
 Owners should verify the following in an authorized environment before deployed acceptance:
 
-1. Verify the deployed Admin picker loads the same public catalogue as Watch
-   Guide. Keep the request anonymous. Development already uses the GET-only proxy.
+1. Verify the deployed Admin picker loads the same public catalogue as TV_FGC.
+   Keep the request anonymous. Development already uses the GET-only proxy.
 2. Junes `738b743` records authenticated Provider-to-Junes registry GET and revoked
    session denials. This is non-browser read evidence; complete browser session,
    write/CSRF and persisted-version acceptance separately with server-only credentials.
@@ -135,5 +135,5 @@ lost-response recovery and anonymous/member/revoked access. Desktop and 390px mo
 screenshots were reviewed; the mobile check found no horizontal overflow.
 The build retains the existing BracketRunner player-card CSS budget warning.
 
-The public Watch Guide is separate from this editor. The owner's follow-up design
-review is recorded in [current integration context](current-integration-context.md#watch-guide-design-review--december-6).
+The public TV_FGC page is separate from this editor. The owner's follow-up design
+review is recorded in [current integration context](current-integration-context.md#tv_fgc-design-review--december-6).

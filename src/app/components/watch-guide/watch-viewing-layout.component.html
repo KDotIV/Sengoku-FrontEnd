@@ -5,7 +5,7 @@
 </div>
 <div class="watch-deck" [style.--stream-height]="streamHeight() + 'px'" [class.resizing]="resizing()">
   <div id="watch-stream-region" class="stream-pane"><ng-content select="[streamPane]" /></div>
-  <div class="splitter" role="separator" tabindex="0" aria-label="Resize stream and guide" aria-orientation="horizontal" aria-controls="watch-stream-region"
+  <div class="splitter" role="separator" tabindex="0" aria-label="Resize TV_FGC stream and lineup" aria-orientation="horizontal" aria-controls="watch-stream-region"
     [attr.aria-valuemin]="minStream()" [attr.aria-valuemax]="maxStream()" [attr.aria-valuenow]="streamHeight()" [attr.aria-valuetext]="valueText()"
     (pointerdown)="beginResize($event)" (pointermove)="resize($event)" (pointerup)="endResize($event)" (pointercancel)="endResize($event)" (lostpointercapture)="endResize($event)" (keydown)="resizeWithKeys($event)">
     <span class="grip" aria-hidden="true">═</span><span>DRAG TO RESIZE</span><span class="key-hint" aria-hidden="true">↑ ↓</span>

@@ -1,4 +1,4 @@
-# Watch Guide Twitch pilot — TNS Guilty Gear Strive #235
+# TV_FGC Twitch pilot — TNS Guilty Gear Strive #235
 
 **December 12, 2026 — continuous QA armed.** The [Junes schedule](../../Sengoku-Junes/docs/continuous-programming.md)
 retains the exact #235 window. The owner confirmed monitoring coverage and

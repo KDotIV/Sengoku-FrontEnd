@@ -2,7 +2,7 @@
 
 ## Start here
 
-- For December 12 and the connected Watch Guide, start with the
+- For December 12 and the connected TV_FGC page, start with the
   [MVP priorities](docs/mvp-priorities.md) and [playback handoff](docs/watch-guide-integration-handoff.md).
 - Read [current integration context](docs/current-integration-context.md) for the
   December 6, 2026 revision map, accepted handoffs, verified gaps and evidence limits.
@@ -259,10 +259,10 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   outside protected intervals.
   Respect replay offsets including zero, withdrawals at the same version, hidden
   tabs, expiry and read failures. Recovery links require a valid selection.
-  See [Watch Guide completion handoff](docs/watch-guide-integration-handoff.md) for
+  See [TV_FGC completion handoff](docs/watch-guide-integration-handoff.md) for
   current contracts, owner requests and evidence limits. Junes architecture/foundation and the linked
   Channel Surfer assessment define behavior, not an approved visual layout. See
-  [design context](docs/current-integration-context.md#watch-guide-design-review--december-6).
+  [design context](docs/current-integration-context.md#tv_fgc-design-review--december-6).
   The owner's latest layout puts the selected stream above a persistent lineup of
   game-specific channels (e.g. Tekken, City of the Wolves, Avatar Legends). The stream
   defaults to 66% of the available viewing height. Users adjust it with the
@@ -293,7 +293,7 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   Allow one player per guide. Verify the game against the enabled catalogue,
   poll only its guide in the compact window, and recheck before playing on
   return. Both windows stop requests and playback when individually hidden.
-- The first [Watch Guide design draft](docs/watch-guide-design-draft.md) lives at
+- The first [TV_FGC design draft](docs/watch-guide-design-draft.md) lives at
   `/watch-guide/preview`. The owner selected blue cable-guide styling with arcade
   accents. Its local fixture roster, display channel numbers and sample time slots
   are explicitly fictional presentation data, not an API contract or an approved

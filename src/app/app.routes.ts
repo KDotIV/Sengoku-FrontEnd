@@ -8,9 +8,9 @@ import { UserLoginComponent } from './components/user/user-login/user-login.comp
 import { LeagueRegisterComponent } from './components/leaderboard/league-register/league-register.component';
 
 export const routes: Routes = [
-  { path: 'watch-guide/preview', title: 'Watch Guide — Design Preview | BattleLedger', loadComponent: () => import('./components/watch-guide/watch-guide.component').then(m => m.WatchGuideComponent) },
-  { path: 'watch-guide/popout/:gameId', title: 'Watch Guide Player | BattleLedger', data: { playerOnly: true }, loadComponent: () => import('./components/watch-guide/channel-guide.component').then(m => m.ChannelGuideComponent) },
-  { path: 'watch-guide', title: 'Watch Guide | BattleLedger', loadComponent: () => import('./components/watch-guide/channel-guide.component').then(m => m.ChannelGuideComponent) },
+  { path: 'watch-guide/preview', title: 'TV_FGC — Design Preview | BattleLedger', loadComponent: () => import('./components/watch-guide/watch-guide.component').then(m => m.WatchGuideComponent) },
+  { path: 'watch-guide/popout/:gameId', title: 'TV_FGC Player | BattleLedger', data: { playerOnly: true }, loadComponent: () => import('./components/watch-guide/channel-guide.component').then(m => m.ChannelGuideComponent) },
+  { path: 'watch-guide', title: 'TV_FGC | BattleLedger', loadComponent: () => import('./components/watch-guide/channel-guide.component').then(m => m.ChannelGuideComponent) },
   { path: 'admin/vip-sources', loadComponent: () => import('./components/vip-admin/vip-admin.component').then(m => m.VipAdminComponent) },
   { path: 'leaderboards/:leagueId/register', component: LeagueRegisterComponent },
   { path: 'leaderboards/:leagueId', loadComponent: () => import('./components/leaderboard/league-details/league-details.component').then(m => m.LeagueDetailsComponent) },
