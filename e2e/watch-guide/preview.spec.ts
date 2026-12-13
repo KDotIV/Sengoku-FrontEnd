@@ -126,7 +126,10 @@ test('at 390px scrolls the schedule horizontally while game labels stay visible'
 
   const size = page.getByRole('slider', { name: 'Stream size', exact: true });
   for (const key of ['Home', 'End']) {
+    const target = Number(await size.getAttribute(key === 'Home' ? 'min' : 'max'));
     await size.press(key);
+    // The native slider changes before Angular renders the new grid height.
+    await expect(page.locator('.stream-pane')).toHaveCSS('height', target + 'px');
     const bounds = await page.locator('.watch-deck').boundingBox();
     const stream = await page.locator('.stream-pane').boundingBox();
     const schedule = await page.locator('.guide-pane').boundingBox();

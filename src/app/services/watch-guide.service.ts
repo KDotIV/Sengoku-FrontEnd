@@ -7,9 +7,9 @@ import { readChannelGuide } from './watch-guide-contract';
 import { ChannelGuide, GuideChannel } from './watch-guide.models';
 import { ChannelWeek, readChannelWeek } from './watch-week-contract';
 
-/** Keep schedule reads off until Junes releases the weekly projection. */
+/** Display-only schedules. The local proxy only supports catalogue and guide reads. */
 export const WATCH_WEEK_ENABLED = new InjectionToken<boolean>('WATCH_WEEK_ENABLED', {
-  providedIn: 'root', factory: () => false
+  providedIn: 'root', factory: () => environment.watchWeekEnabled
 });
 
 function channelsUrl(): string {

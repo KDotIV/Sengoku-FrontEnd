@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment-api';
 import { readChannelGuide } from './watch-guide-contract';
 import { ChannelGuide, LiveStream, ReplaySlot } from './watch-guide.models';
-import { WATCH_WEEK_ENABLED, WatchGuideService } from './watch-guide.service';
+import { WatchGuideService } from './watch-guide.service';
 import { weekFixture } from './watch-week.fixture';
 
 const empty: ChannelGuide = {
@@ -42,7 +42,7 @@ describe('Anonymous Watch Guide HTTP reads', () => {
   });
   afterEach(() => { Object.assign(environment, original); http.verify(); });
 
-  it('keeps the weekly schedule endpoint off by default, even when called directly', () => {
+  it('keeps weekly reads off for the development proxy, even when called directly', () => {
     expect(service.weekEnabled).toBeFalse();
     service.week(18).subscribe({ next: () => fail(), error: error => expect(error.message).toContain('disabled') });
     http.expectNone(() => true);
@@ -121,18 +121,18 @@ describe('Anonymous Watch Guide HTTP reads', () => {
   });
 });
 
-describe('Opt-in weekly schedule reads', () => {
+describe('Weekly schedule reads in enabled builds', () => {
   let service: WatchGuideService;
   let http: HttpTestingController;
+  const original = environment.watchWeekEnabled;
   const url = environment.junesApiUrl + '/api/tv/channels/18/schedule';
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [
-      provideHttpClient(), provideHttpClientTesting(), { provide: WATCH_WEEK_ENABLED, useValue: true }
-    ] });
+    environment.watchWeekEnabled = true;
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     service = TestBed.inject(WatchGuideService);
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => http.verify());
+  afterEach(() => { environment.watchWeekEnabled = original; http.verify(); });
 
   it('shares overlapping anonymous reads and fetches a fresh snapshot after completion', () => {
     expect(service.weekEnabled).toBeTrue();

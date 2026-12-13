@@ -4,14 +4,14 @@
 
 The [deployed viewer](watch-guide-sunday-pilot.md#deployed-viewer-before-staging)
 at `fde0779` passed anonymous standby checks before staging. Junes reports
-QA API and Worker `dbbd500` after the [weekly rollout](../../Sengoku-Junes/docs/watch-guide-week.md#qa-rollout-order).
+QA API `dbbd500` and Worker `bcdea58` after the [weekly rollout](../../Sengoku-Junes/docs/watch-guide-week.md#qa-rollout-order).
 4o4 starts at 4 PM Eastern with game `36963`. Check Fatal Fury bracket
 `1773359` at 6 PM Eastern, then Avatar at 7 PM.
 
-The [new five-hour timeline](watch-guide-timeline-handoff.md) passed an
-isolated check against real QA schedules. The default public frontend
-remains unchanged. Verify populated drafts, rollover and public capacity
-before broad rollout.
+The [five-hour timeline](watch-guide-timeline-handoff.md) shipped in
+`b15cb78` with guide-only listings. The public build now enables weekly
+listings for the demo after a populated QA check and Junes capacity review.
+Verify public rendering, Eastern rollover and actual playback separately.
 
 ## Connected frontend and QA handback — December 12, 2026
 

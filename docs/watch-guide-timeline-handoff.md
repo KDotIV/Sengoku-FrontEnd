@@ -2,8 +2,9 @@
 
 December 13, 2026 · Junes acknowledged the [rolling week MVP task](../../Sengoku-Junes/docs/watch-guide-week.md).
 The [weekly read](../../Sengoku-Junes/docs/watch-guide-week.md#anonymous-read)
-is deployed to Junes QA at `dbbd500`. An isolated browser verified it
-with the frontend candidate. Public frontend weekly reads remain off.
+is deployed to Junes QA with API `dbbd500` and Worker `bcdea58`.
+The public build enables weekly listings for the demo. Development
+keeps the catalogue and guide proxy unchanged.
 
 ## What the public guide supports
 
@@ -48,20 +49,24 @@ must never infer priority from a name or a tournament date.
 4. In-person US tournament recordings from the past seven days.
 5. Online US tournament recordings from the past seven days.
 
-The owner clarified these rules with Junes on December 13. The recording
-window is 168 elapsed hours from tournament completion. Junes separately
-enforces its first-airing limit. See [classification and eligibility](../../Sengoku-Junes/docs/watch-guide-week.md#weekly-planning-priorities).
-Existing QA rotation does not establish the new ranking or lock rules.
+The owner clarified these rules with Junes on December 13. A recording loses
+recent US priority after 168 hours from tournament completion. Other admitted,
+technically eligible recordings can fill remaining gaps. Junes bars starts
+more than 168 hours after the first actual airing. See
+[classification and eligibility](../../Sengoku-Junes/docs/watch-guide-week.md#weekly-planning-priorities).
 
 ## Frontend release boundary
 
-The [service](../src/app/services/watch-guide.service.ts) keeps
-`WATCH_WEEK_ENABLED` false. The public app uses the usual catalogue and
-guide reads only. No preview, test data or weekly fallback can start a player.
-The QA release passed the initial schedule and browser checks below.
-Confirm shared traffic capacity and obtain rollout approval before
-enabling the token in a public build. Keep the local proxy
-allowlist unchanged until the endpoint is available and approved there.
+The [service](../src/app/services/watch-guide.service.ts) reads
+`WATCH_WEEK_ENABLED` from the build environment. The owner requested the
+demo rollout after the populated QA check. Junes confirmed capacity for
+a monitored check at 19:37 UTC. This does not establish venue capacity.
+Only a fresh guide can start a player or a standby countdown.
+
+To return to guide-only listings, set `watchWeekEnabled` to `false` in
+[the public environment](../src/environments/environment-api.prod.ts)
+and redeploy. Verify one catalogue, eight guides and zero schedule requests
+on a fresh visit. The development build already uses this setting.
 
 When enabled, `GET /api/tv/channels/{gameId}/schedule` supplies one snapshot
 per listed game. The [queue](../src/app/components/watch-guide/channel-week.state.ts)
@@ -103,9 +108,17 @@ It opened in details while the empty guide kept the viewer on standby.
 There was no countdown, playing marker, player or media request. All
 six drafts and the other seven games had no listings in this sample.
 
-Future checks include a revision change, Eastern midnight, a populated
-draft with planned live coverage and the released frontend. Keep the
-weekly forecast separate from the current guide's playback commitments.
+**Populated opt-in, 19:33:55–19:34:01 UTC.** All 17 reads succeeded.
+Revision 2 supplied 398 distinct replays across eight channels. All 112
+channel, day and viewport comparisons passed. Each of 48 midnight crossings
+appeared once in the relevant window at both widths. The six draft days
+had two short gaps on December 19, four seconds for Fatal Fury and three
+for UMvC3. With all eight guides empty the player stayed on standby.
+There were no media requests. This was a separate browser session from
+the deployed guide-only `b15cb78` check at 18:52 UTC.
+
+Verify the public build, revisions during a visit, Eastern midnight and
+planned live coverage separately from playback.
 
 ## Local and remaining acceptance
 
