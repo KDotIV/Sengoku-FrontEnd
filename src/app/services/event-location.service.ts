@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { environment } from '../../environments/environment-api';
+import { PublicReads } from '../shared/public-reads';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
@@ -32,7 +33,8 @@ export class EventLocationService {
 
   private apiUrl = `${environment.apiUrl}/events/QueryEventsByLocation`;
 
-  constructor(private http: HttpClient) { }
+  private readonly reads: PublicReads;
+  constructor(http: HttpClient) { this.reads = new PublicReads(http, true); }
 
   // Utility function to safely parse date strings
   private parseDate(date: string | Date | null): Date | null {
@@ -74,7 +76,7 @@ export class EventLocationService {
       'Accept': 'application/json'
     });
   
-    return this.http.get<AddressEventResult[]>(this.apiUrl, {params, headers}).pipe(
+    return this.reads.get<AddressEventResult[]>(this.apiUrl, { params, headers, timeout: 30_000 }).pipe(
       map(response => {
         if(!Array.isArray(response)) {
           console.warn('Expected an events array, received:', response);

@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TournamentFinderComponent } from './tournament-finder.component';
@@ -53,22 +53,89 @@ describe('Tournament card game matching', () => {
   });
 });
 
-describe('Tournament finder game filters', () => {
-  it('sends both new IDs, renders their headers, and clears the visible checkboxes', async () => {
+describe('Tournament finder searches', () => {
+  let fixture: ComponentFixture<TournamentFinderComponent>;
+  let finder: TournamentFinderComponent;
+  let http: HttpTestingController;
+  const search = () => http.expectOne(req => req.url.endsWith('/events/QueryEventsByLocation'));
+
+  beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TournamentFinderComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()]
     }).compileComponents();
-    const fixture = TestBed.createComponent(TournamentFinderComponent);
-    const http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TournamentFinderComponent);
+    finder = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    finder.zipcode = '10001';
+  });
+  afterEach(() => http.verify());
+
+  it('keeps results on a rapid repeat and allows the same search after 400 ms', () => {
+    const clock = spyOn(performance, 'now').and.returnValue(0);
+    finder.selectedGames = [107706, 114292];
+    finder.searchEvents();
+    search().flush([event({})]);
+    clock.and.returnValue(399);
+    finder.selectedGames = [114292, 107706];
+    finder.searchEvents();
+    expect(finder.events.length).toBe(1);
+    expect(finder.loading).toBeFalse();
+    http.expectNone(() => true);
+    clock.and.returnValue(400);
+    finder.searchEvents();
+    search().flush([]);
+    expect(finder.events.length).toBe(0);
+  });
+
+  it('retains a pending identical request and cancels superseded searches and navigation', () => {
+    const clock = spyOn(performance, 'now').and.returnValue(0);
+    finder.searchEvents();
+    const original = search();
+    clock.and.returnValue(1500);
+    finder.searchEvents();
+    expect(original.cancelled).toBeFalse();
+    http.expectNone(() => true);
+    finder.selectedGames = [49783];
+    finder.searchEvents();
+    expect(original.cancelled).toBeTrue();
+    const filtered = search();
+    finder.searchRadius = ['default'];
+    finder.searchEvents();
+    expect(filtered.cancelled).toBeTrue();
+    const regional = search();
+    finder.zipcode = '10002';
+    finder.searchEvents();
+    expect(regional.cancelled).toBeTrue();
+    const latest = search();
+    expect(finder.loading).toBeTrue();
+    fixture.destroy();
+    expect(latest.cancelled).toBeTrue();
+  });
+
+  it('cancels on invalid input, allows immediate correction and explains a 429 without retrying', () => {
+    finder.searchEvents();
+    const original = search();
+    finder.zipcode = '1';
+    finder.searchEvents();
+    expect(original.cancelled).toBeTrue();
+    expect(finder.loading).toBeFalse();
+    expect(finder.errorMessage).toContain('valid');
+    finder.zipcode = '10001';
+    finder.searchEvents();
+    search().flush(null, { status: 429, statusText: 'Too Many Requests' });
+    expect(finder.loading).toBeFalse();
+    expect(finder.errorMessage).toContain('Too many requests');
+  });
+
+  it('sends both new IDs, renders their headers, and clears the visible checkboxes', () => {
     const root: HTMLElement = fixture.nativeElement;
     for (const id of [107706, 114292]) {
       root.querySelector<HTMLInputElement>(`#game-${id}`)!.click();
     }
-    fixture.componentInstance.zipcode = '10001';
-    fixture.componentInstance.searchEvents();
-    const request = http.expectOne(req => req.url.endsWith('/events/QueryEventsByLocation'));
+    finder.searchEvents();
+    const request = search();
     expect(request.request.params.getAll('GameIds')).toEqual(['107706', '114292']);
     request.flush([event({ gameId: 107706 }), event({ gameId: 114292 })]);
     fixture.detectChanges();
@@ -80,7 +147,6 @@ describe('Tournament finder game filters', () => {
     root.querySelector<HTMLButtonElement>('.games-checkboxes button')!.click();
     fixture.detectChanges();
     expect(root.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
-    expect(fixture.componentInstance.selectedGames).toEqual([]);
-    http.verify();
+    expect(finder.selectedGames).toEqual([]);
   });
 });

@@ -17,7 +17,7 @@
         <button type="button" [attr.aria-pressed]="view === 'catalogue'" (click)="view = 'catalogue'">Catalogue</button>
         <button type="button" [attr.aria-pressed]="view === 'subscriptions'" (click)="view = 'subscriptions'">My Subscriptions ({{ subscriptions.length }})</button>
       }
-      <button type="button" (click)="reload()" [disabled]="loading || subscribing">{{ selected ? 'Reload feed' : 'Reload feeds' }}</button>
+      <button type="button" (click)="reload()" [disabled]="loading || subscribing || reloadCooldown.active">{{ selected ? 'Reload feed' : 'Reload feeds' }}</button>
       @if (users.account()?.isAdmin) { <a routerLink="/feeds/admin">Admin: feeds &amp; calendar</a> }
     </div>
     @if (loading) { <p role="status">Loading feeds…</p> }

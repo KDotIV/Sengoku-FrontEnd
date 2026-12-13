@@ -58,7 +58,7 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   } else if (kind === 'unavailable') {
     title = 'Guide unavailable';
     label = 'Signal interrupted';
-    standby = { label: 'GUIDE UNAVAILABLE', description: 'We couldn’t check this channel. Retry now or wait for the next update.' };
+    standby = { label: 'GUIDE UNAVAILABLE', description: 'We couldn’t check this channel. The guide will try again automatically.' };
   } else if (!guide) {
     title = 'Checking channel…';
     label = 'Tuning in';

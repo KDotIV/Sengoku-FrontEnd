@@ -70,7 +70,7 @@
         @if (channelsBusy) { <p role="status">Loading game options…</p> }
         @if (channelsError) { <p role="status">{{ channelsError }}</p> }
         @if (channelsLoaded && !channels.length) { <p>No enabled games were returned. Unknown game remains available.</p> }
-        <button type="button" (click)="loadChannels()" [disabled]="channelsBusy">Reload game options</button>
+        <button type="button" (click)="reloadChannels()" [disabled]="channelsBusy || channelCooldown.active">Reload game options</button>
         @if (selected?.enabled) {
           <div class="danger">
             @if (disableConfirmation) {

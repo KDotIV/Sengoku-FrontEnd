@@ -68,6 +68,10 @@ describe('League schedule with announced dates', () => {
     expect(section.textContent).toContain('No tournaments with announced dates are available for this league yet.');
     expect(section.textContent).not.toContain('Tournament 1'); expect(section.textContent).not.toContain('Tournament 2');
     service.queryTournamentsByLeague.and.returnValue(of([tournament(2, null), tournament(3, new Date('2026-11-01T20:00:00Z'))]));
+    expect(refresh.disabled).toBeTrue();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(refresh.disabled).toBeFalse();
     refresh.click(); harness.detectChanges();
     expect(section.textContent).toContain('Tournament 3'); expect(section.textContent).not.toContain('Tournament 2');
     expect(service.queryTournamentsByLeague).toHaveBeenCalledTimes(3); expect(service.getStandings).toHaveBeenCalledTimes(1);

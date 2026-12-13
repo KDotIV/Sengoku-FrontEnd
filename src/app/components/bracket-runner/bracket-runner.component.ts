@@ -9,6 +9,7 @@ import { BracketSnapshotService, retryAfterAt, snapshotPollDelay } from '../../s
 import { BracketEventChoice, BracketPlayerChoice, BracketSnapshot, BracketWatchResult, SnapshotReply, validWatchId } from '../../services/bracket-snapshot.models';
 import { UserService } from '../../services/user.service';
 import { apiErrorMessage } from '../../shared/api-error';
+import { ReadCooldown } from '../../shared/public-reads';
 import { parseUtcDate } from '../../shared/utc-date';
 import { SnapshotViewComponent, poolLabel } from './snapshot-view.component';
 
@@ -35,6 +36,7 @@ export class BracketRunnerComponent {
   private retryAt = 0;
   private postRetryAt = 0;
   private readRetryAt = 0;
+  readonly checkCooldown = new ReadCooldown();
   now = Date.now();
   tournamentInput = '';
   events: BracketEventChoice[] = [];
@@ -77,6 +79,7 @@ export class BracketRunnerComponent {
       });
     });
     this.destroyRef.onDestroy(() => {
+      this.checkCooldown.reset();
       this.stopReads(); this.lookupRequest?.unsubscribe(); this.mutationRequest?.unsubscribe();
     });
   }
@@ -188,8 +191,12 @@ export class BracketRunnerComponent {
       }
     });
   }
-  checkSnapshot(): void {
+  checkSnapshot(manual = false): void {
     if (!this.watchId || this.reading || this.unavailable || Date.now() < this.readRetryAt) return;
+    if (manual) {
+      if (this.generating || this.checkCooldown.active) return;
+      this.checkCooldown.start();
+    }
     this.poll?.unsubscribe(); this.reading = true; this.readError = '';
     this.readRequest = this.runner.read(this.watchId).pipe(finalize(() => this.reading = false)).subscribe({
       next: reply => { this.accept(reply); this.recoveryRequired = false; this.schedule(); },
@@ -210,6 +217,7 @@ export class BracketRunnerComponent {
     catch { this.shareMessage = 'Copy the snapshot link from the field below.'; }
   }
   private openWatch(id: string | null): void {
+    this.checkCooldown.reset();
     this.stopReads(); this.mutationRequest?.unsubscribe();
     this.watchId = id?.toLowerCase() ?? ''; this.result = null; this.unavailable = false;
     this.readError = ''; this.mutationError = ''; this.shareMessage = ''; this.pool = 'current';

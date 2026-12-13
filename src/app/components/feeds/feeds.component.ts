@@ -6,6 +6,7 @@ import { FeedsService } from '../../services/feeds.service';
 import { UserService } from '../../services/user.service';
 import { EventFeedDefinition, EventFeedOptions, EventFeedSubscription, FeedSchedule } from '../../services/feeds.models';
 import { apiErrorMessage } from '../../shared/api-error';
+import { ReadCooldown } from '../../shared/public-reads';
 import { FEED_CHANNELS, FeedChannel } from './feed-channels';
 import { FeedPreviewComponent } from './feed-preview.component';
 import { FeedSubscriptionComponent } from './feed-subscription.component';
@@ -43,12 +44,14 @@ export class FeedsComponent {
   notice = '';
   recoveryRequired = false;
   private requests = new Subscription();
+  readonly reloadCooldown = new ReadCooldown();
 
   constructor() {
     effect(() => {
       const account = this.users.account();
       untracked(() => {
         this.requests.unsubscribe();
+        this.reloadCooldown.reset();
         this.requests = new Subscription();
         this.loading = this.subscribing = false;
         this.selected = null;
@@ -60,14 +63,19 @@ export class FeedsComponent {
         this.channel = 'discord';
         this.recoveryRequired = false;
         this.view = 'catalogue';
-        if (account) this.reload();
+        if (account) this.loadFeeds();
       });
     });
-    this.destroyRef.onDestroy(() => this.requests.unsubscribe());
+    this.destroyRef.onDestroy(() => { this.reloadCooldown.reset(); this.requests.unsubscribe(); });
   }
 
   reload(): void {
-    if (!this.users.account() || this.loading || this.subscribing) return;
+    if (!this.users.account() || this.loading || this.subscribing || this.reloadCooldown.active) return;
+    this.reloadCooldown.start();
+    this.loadFeeds();
+  }
+
+  private loadFeeds(): void {
     this.loading = true;
     this.error = '';
     this.requests.add(forkJoin({ options: this.feeds.getOptions(), definitions: this.feeds.listDefinitions(), subscriptions: this.feeds.listSubscriptions() })

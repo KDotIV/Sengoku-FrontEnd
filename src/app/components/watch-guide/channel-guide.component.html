@@ -1,7 +1,9 @@
 <section class="watch-guide" [class.compact]="viewer.compact" [attr.aria-labelledby]="viewer.compact ? null : 'watch-title'">
   @if (!viewer.compact) { <app-watch-guide-masthead /> }
   @if (viewer.message()) { <p class="popout-error" role="alert">{{ viewer.message() }}</p> }
-  @if (state.rosterStatus() === 'unavailable') {
+  @if (state.limited()) {
+    <div class="notice" role="status">Too many requests. The guide will refresh automatically when the wait ends.</div>
+  } @else if (state.rosterStatus() === 'unavailable') {
     <div class="notice" role="status">
       {{ channels().length ? 'Couldn’t refresh the channel list.' : 'The channel list is unavailable. We’ll keep trying.' }}
       <button type="button" (click)="state.retry()">Retry channels</button>
@@ -57,7 +59,7 @@
                     }
                   </select>
                 }
-                @if (item.kind === 'unavailable') {
+                @if (item.kind === 'unavailable' && !state.limited()) {
                   <button type="button" (click)="state.retry(item.id)">Retry guide</button>
                 }
                 @if (player(); as active) {
@@ -99,7 +101,7 @@
           (choose)="tune($event)" (schedule)="showSchedule($event)" />
       }
     </app-watch-viewing-layout>
-  } @else if (state.rosterStatus() !== 'unavailable') {
+  } @else if (!state.limited() && state.rosterStatus() !== 'unavailable') {
     <div class="notice" role="status">
       @if (state.rosterStatus() === 'loading') { Loading channels… }
       @else if (viewer.compact) { This channel is unavailable. }

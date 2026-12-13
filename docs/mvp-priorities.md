@@ -19,6 +19,19 @@ before activating discovery.
   also passed timed rejoin checks locally. See the
   [deployment results and limits](watch-guide-integration-handoff.md#december-12-deployment-results).
 
+## Request limits and monitoring
+
+December 12 follow-up against frontend `e3b9976`, Backend `717060e` and
+Junes `f9599ae`. The [continuous QA handoff](../../Sengoku-Junes/docs/continuous-programming.md)
+supersedes the earlier five-hour programming plan. These request limits are
+proposals. No discovery, API or Azure settings changed in this work.
+
+| Priority | Owner | Acceptance |
+| --- | --- | --- |
+| P0 | [Junes](junes-request-limits-handoff.md) and [Backend](backend-request-limits-handoff.md) | Measure 100 requests per IP per minute and 20 per second per API. Test a combined 60 per IP per minute for Junes catalogue and guide reads. Validate venue traffic before enforcement and expose `Retry-After` on 429s. |
+| P1 | Provider and Azure operations | Evaluate 30 expensive searches per IP per minute. Review WAF coverage, alerts and cost against observed traffic. |
+| P1 | Frontend | [Browser request controls](watch-guide-integration-handoff.md#frontend-request-controls) cover duplicate public reads, repeated interactions and guide recovery. Verify deployed responses after the API owners publish their limits. |
+
 ## P0 — release gates for Watch Guide
 
 | Order | Owner | Acceptance |

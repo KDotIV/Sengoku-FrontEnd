@@ -34,7 +34,12 @@ export class ChannelGuideComponent {
     return this.state.rows().map((row, index) => channelListing(row, index + this.state.channelIndex(),
       row.channel.gameId === selected ? this.state.live() : null));
   });
-  readonly selected = computed(() => this.channels().find(item => item.id === this.state.selected()?.channel.gameId));
+  readonly selected = computed(() => {
+    const row = this.state.selected();
+    if (!row) return undefined;
+    const index = this.state.rows().findIndex(item => item.channel.gameId === row.channel.gameId);
+    return channelListing(row, index + this.state.channelIndex(), this.state.live());
+  });
   readonly artwork = computed(() => {
     const channel = this.selected();
     if (!channel) return;

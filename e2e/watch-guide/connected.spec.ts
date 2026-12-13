@@ -251,6 +251,39 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   });
 }
 
+test('waits out a guide 429 despite repeated actions, then joins the newest programming', async ({ page }) => {
+  await page.clock.install();
+  const data = await setup(page);
+  data.guides.set(18, youtubeReplay(18));
+  await page.goto('/watch-guide');
+  const frame = page.locator('.stream-view iframe');
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  let rejected = 0;
+  await page.route('**/channels/18/guide', route => {
+    rejected++;
+    return route.fulfill({ status: 429, headers: { 'Retry-After': '10' }, json: {} });
+  });
+  const reconnect = () => page.evaluate(() => {
+    for (let i = 0; i < 10; i++) window.dispatchEvent(new Event('online'));
+  });
+  await reconnect();
+  await expect(page.getByRole('status').filter({ hasText: 'Too many requests' })).toBeVisible();
+  await expect(frame).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry guide' })).toHaveCount(0);
+  await expect.poll(() => data.reads.length).toBe(15);
+  await reconnect();
+  await page.clock.fastForward(7000);
+  expect(rejected).toBe(1);
+  expect(data.reads).toHaveLength(15);
+  await page.unroute('**/channels/18/guide');
+  data.guides.set(18, { ...live(18), version: 3, serverTime: '2026-12-12T18:05:30Z' });
+  await page.clock.fastForward(3000);
+  await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
+  await expect(page.getByText(/Too many requests/)).toHaveCount(0);
+  await expect.poll(() => data.reads.length).toBe(23);
+  expect(data.errors).toEqual([]);
+});
+
 test('moves only the selected channel to a pop-out and rejoins the current replay on return', async ({ page }) => {
   const data = await setup(page);
   const fixture = youtubeReplay(18);

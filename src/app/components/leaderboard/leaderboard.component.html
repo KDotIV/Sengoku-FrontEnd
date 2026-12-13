@@ -8,11 +8,11 @@
     @if (inputError) { <p id="league-id-error" role="alert">{{ inputError }}</p> }
   </form>
   <section aria-labelledby="catalogue-title" [attr.aria-busy]="catalogue.status === 'loading'">
-    <div class="section-heading"><h2 id="catalogue-title">League catalogue</h2><button type="button" (click)="loadLeagues()" [disabled]="catalogue.status === 'loading'">Refresh leagues</button></div>
+    <div class="section-heading"><h2 id="catalogue-title">League catalogue</h2><button type="button" (click)="loadLeagues()" [disabled]="catalogue.busy">Refresh leagues</button></div>
     @if (catalogue.status === 'loading') {
       <p role="status">Loading leagues…</p>
     } @else if (catalogue.status === 'error') {
-      <p role="alert">{{ catalogue.error }}</p><button type="button" (click)="loadLeagues()">Retry leagues</button>
+      <p role="alert">{{ catalogue.error }}</p><button type="button" (click)="loadLeagues()" [disabled]="catalogue.busy">Retry leagues</button>
     } @else if (catalogue.status === 'loaded' && !catalogue.data?.length) {
       <p role="status">No leagues are available yet. Check back later.</p>
     } @else if (catalogue.data?.length) {

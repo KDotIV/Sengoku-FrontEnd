@@ -1,9 +1,11 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule } from '@angular/common'; 
+import { Component, ChangeDetectionStrategy, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { EventLocationService, AddressEventResult } from '../../services/event-location.service';  // Adjust path as necessary
-import { catchError, EMPTY, tap } from 'rxjs';
+import { EventLocationService, AddressEventResult } from '../../services/event-location.service';
+import { finalize, Subscription } from 'rxjs';
 import { getTournamentCardHeader } from './tournament-games';
+import { apiErrorMessage } from '../../shared/api-error';
+import { repeatGuardMs } from '../../shared/public-reads';
 import { GAME_CATALOGUE } from '../../shared/game-catalogue';
 
 @Component({
@@ -14,7 +16,9 @@ import { GAME_CATALOGUE } from '../../shared/game-catalogue';
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./tournament-finder.component.css']
 })
-export class TournamentFinderComponent {
+export class TournamentFinderComponent implements OnDestroy {
+  private pending?: Subscription;
+  private lastSearch?: { key: string; started: number };
   title = 'Tournament Finder';
   zipcode: string = '';
   events: AddressEventResult[] = [];
@@ -31,6 +35,8 @@ export class TournamentFinderComponent {
 
   loading: boolean = false;
 
+  ngOnDestroy(): void { this.pending?.unsubscribe(); }
+
   toggleGameSelection(gameId: number, event: Event) {
     const inputElement = event.target as HTMLInputElement;
     const isChecked = inputElement.checked;
@@ -45,36 +51,30 @@ export class TournamentFinderComponent {
     this.selectedGames = [];
   }
   searchEvents(): void {
-    //Remove previous results first
-    this.events = [];
+    // Ignore repeat clicks without delaying a changed search or clearing its results.
+    const key = JSON.stringify([this.zipcode, [...this.selectedGames].sort((a, b) => a - b), this.searchRadius]);
+    const started = performance.now();
+    if (this.lastSearch?.key === key && (this.loading || started - this.lastSearch.started < repeatGuardMs)) return;
 
-    if (!this.zipcode || !/^\d{5}$/.test(this.zipcode)) {
+    this.pending?.unsubscribe();
+    this.events = [];
+    if (!/^\d{5}$/.test(this.zipcode)) {
+      this.lastSearch = undefined;
       this.errorMessage = 'Please enter a valid 5-digit zipcode.';
-      this.loading = false;
       return;
     }
+    this.lastSearch = { key, started };
     this.errorMessage = '';
     this.loading = true;
 
-    this.eventLocationService.queryEventsByLocation(this.zipcode, this.selectedGames, this.searchRadius)
-        .pipe(
-          tap((data: AddressEventResult[]) => {
-            this.events = data;
-            this.loading = false;
-            if(data.length === 0) {
-              this.errorMessage = 'No Events found for the given zipcode.';
-            } else {
-              this.errorMessage = '';
-            }
-          }),
-          catchError(error => {
-            console.error('Failed to load events', error);
-            this.events = [];
-            this.errorMessage = 'Failed to load events. Please try again later.';
-            this.loading = false;
-            return EMPTY;
-          })
-        ).subscribe();
+    this.pending = this.eventLocationService.queryEventsByLocation(this.zipcode, this.selectedGames, this.searchRadius)
+      .pipe(finalize(() => this.loading = false)).subscribe({
+        next: data => {
+          this.events = data;
+          if (!data.length) this.errorMessage = 'No Events found for the given zipcode.';
+        },
+        error: error => this.errorMessage = apiErrorMessage(error, 'Failed to load events. Please try again later.')
+      });
   }
 
   getTournamentCardStyle(event: AddressEventResult) {

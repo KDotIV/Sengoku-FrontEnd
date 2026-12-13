@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment-api';
 import { gameName } from '../shared/game-catalogue';
 import { dateOnly } from '../shared/date-only';
 import { parseUtcDate } from '../shared/utc-date';
+import { PublicReads } from '../shared/public-reads';
 import { UserService } from './user.service';
 import { LeagueByOrgData, LeagueDto, LeagueRegistration, LeagueScheduleDto, LeagueStandingsData, LeagueTournamentData } from './league.models';
 import { readLeagueStandings } from './league-standings';
@@ -28,17 +29,18 @@ function rows<T>(value: T[]): T[] {
 }
 @Injectable({ providedIn: 'root' })
 export class LeagueService {
-  constructor(private http: HttpClient, private users: UserService) {}
+  private readonly reads: PublicReads;
+  constructor(http: HttpClient, private users: UserService) { this.reads = new PublicReads(http); }
   private params(leagueIds: number[]): HttpParams { return new HttpParams({ fromObject: { leagueIds } }); }
   getLeagueById(leagueId: number): Observable<LeagueByOrgData | undefined> {
-    return this.http.get<LeagueDto[]>(`${environment.apiUrl}/leagues/GetLeaguesByLeagueIds`, { params: this.params([leagueId]) })
+    return this.reads.get<LeagueDto[]>(`${environment.apiUrl}/leagues/GetLeaguesByLeagueIds`, { params: this.params([leagueId]) })
       .pipe(map(result => rows(result).map(mapLeague).find(league => league.leagueId === leagueId)));
   }
   queryAvailableLeagues(): Observable<LeagueByOrgData[]> {
-    return this.http.get<LeagueDto[]>(`${environment.apiUrl}/leagues/GetAvailableLeagues`).pipe(map(result => rows(result).map(mapLeague)));
+    return this.reads.get<LeagueDto[]>(`${environment.apiUrl}/leagues/GetAvailableLeagues`).pipe(map(result => rows(result).map(mapLeague)));
   }
   queryTournamentsByLeague(leagueIds: number[]): Observable<LeagueTournamentData[]> {
-    return this.http.get<LeagueScheduleDto[]>(`${environment.apiUrl}/leagues/GetLeagueTournamentSchedule`, { params: this.params(leagueIds) }).pipe(
+    return this.reads.get<LeagueScheduleDto[]>(`${environment.apiUrl}/leagues/GetLeagueTournamentSchedule`, { params: this.params(leagueIds) }).pipe(
       map(result => rows(result).map(dto => {
         const startTime = timestamp(dto.startTime);
         return { ...dto, playerIds: dto.playerIds ?? [], viewershipUrls: dto.viewershipUrls ?? [], entrantsNum: dto.entrantsNum ?? null,
@@ -51,7 +53,7 @@ export class LeagueService {
     if (!Number.isSafeInteger(leagueId) || leagueId < 1 || leagueId > 2147483647) {
       return throwError(() => new Error('A positive league ID is required.'));
     }
-    return this.http.get<unknown>(`${environment.apiUrl}/leagues/${leagueId}/standings`)
+    return this.reads.get<unknown>(`${environment.apiUrl}/leagues/${leagueId}/standings`)
       .pipe(map(response => readLeagueStandings(response, leagueId)));
   }
   registration(leagueId: number): Observable<LeagueRegistration> {

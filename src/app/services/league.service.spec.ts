@@ -13,6 +13,19 @@ describe('League membership HTTP contract', () => {
     leagues = TestBed.inject(LeagueService); http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+  it('shares only identical pending public league reads and keeps refreshes fresh', () => {
+    const seen: number[] = [];
+    const load = (id: number) => leagues.getLeagueById(id).subscribe(item => seen.push(item!.leagueId));
+    load(71);
+    load(71);
+    load(72);
+    const path = url + '/leagues/GetLeaguesByLeagueIds?leagueIds=';
+    http.expectOne(path + '71').flush([{ leagueId: 71 }]);
+    http.expectOne(path + '72').flush([{ leagueId: 72 }]);
+    load(71);
+    http.expectOne(path + '71').flush([{ leagueId: 71 }]);
+    expect(seen).toEqual([71, 71, 72, 71]);
+  });
   it('shares game labels with finder/feed screens and retains unknown IDs in the fallback', () => {
     leagues.queryTournamentsByLeague([71]).subscribe(events => {
       expect(events.map(event => event.gameName)).toEqual(['Tekken 7', 'Tekken Tag Tournament 2', 'MARVEL Tōkon: Fighting Souls', 'Game 999']);

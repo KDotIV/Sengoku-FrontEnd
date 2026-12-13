@@ -3,7 +3,7 @@
   @if (routeError) { <h1>League unavailable</h1><p role="alert">{{ routeError }}</p> }
   @else if (league.status === 'loading') { <h1>League details</h1><p role="status">Loading league details…</p> }
   @else if (league.status === 'error') {
-    <h1>League details</h1><p role="alert">{{ league.error }}</p><button type="button" (click)="loadLeague()">Retry league details</button>
+    <h1>League details</h1><p role="alert">{{ league.error }}</p><button type="button" (click)="loadLeague()" [disabled]="league.busy">Retry league details</button>
   } @else if (league.status === 'loaded' && !league.data) {
     <h1>League not found</h1><p role="status">This league is unavailable. Return to the catalogue to find another league.</p>
   } @else if (league.data; as details) {
@@ -26,11 +26,11 @@
     </header>
     <div class="league-data-grid">
     <section class="schedule-container" aria-labelledby="schedule-title" [attr.aria-busy]="schedule.status === 'loading'">
-      <div class="section-heading"><h2 id="schedule-title">Schedule</h2><button type="button" (click)="loadSchedule()" [disabled]="schedule.status === 'loading'">Refresh schedule</button></div>
+      <div class="section-heading"><h2 id="schedule-title">Schedule</h2><button type="button" (click)="loadSchedule()" [disabled]="schedule.busy">Refresh schedule</button></div>
       <div class="section-scroll" tabindex="0" role="region" aria-label="Scheduled tournaments">
       <p class="muted">Bracket times are shown in your local time zone.</p>
       @if (schedule.status === 'loading') { <p role="status">Loading schedule…</p> }
-      @else if (schedule.status === 'error') { <p role="alert">{{ schedule.error }}</p><button type="button" (click)="loadSchedule()">Retry schedule</button> }
+      @else if (schedule.status === 'error') { <p role="alert">{{ schedule.error }}</p><button type="button" (click)="loadSchedule()" [disabled]="schedule.busy">Retry schedule</button> }
       @else if (schedule.status === 'loaded' && !schedule.data?.length) { <p role="status">No tournaments with announced dates are available for this league yet.</p> }
       @else if (schedule.data?.length) {
         <div class="table-wrapper" tabindex="0" role="region" aria-label="League schedule table">
@@ -52,10 +52,10 @@
       </div>
     </section>
     <section class="player-rankings-container" aria-labelledby="standings-title" [attr.aria-busy]="standings.status === 'loading'">
-      <div class="section-heading"><h2 id="standings-title">Standings</h2><button type="button" (click)="loadStandings()" [disabled]="standings.status === 'loading'">Refresh standings</button></div>
+      <div class="section-heading"><h2 id="standings-title">Standings</h2><button type="button" (click)="loadStandings()" [disabled]="standings.busy">Refresh standings</button></div>
       <div class="section-scroll" tabindex="0" role="region" aria-label="Published standings">
       @if (standings.status === 'loading') { <p role="status">Loading standings…</p> }
-      @else if (standings.status === 'error') { <p role="alert">{{ standings.error }}</p><button type="button" (click)="loadStandings()">Retry standings</button> }
+      @else if (standings.status === 'error') { <p role="alert">{{ standings.error }}</p><button type="button" (click)="loadStandings()" [disabled]="standings.busy">Retry standings</button> }
       @else if (standings.data; as publication) {
         @if (publication.revision === null) {
           <p class="publication-status" role="status">Awaiting publication. Standings have not been published for this league yet.</p>

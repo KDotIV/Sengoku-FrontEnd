@@ -6,7 +6,7 @@
     <section class="watch-tools" [class.projected]="projected" aria-label="Snapshot controls">
       <div class="actions">
         <button type="button" (click)="refresh()" [disabled]="!canRefresh">{{ generating ? 'Refreshing…' : cooldown ? 'Refresh available in ' + cooldown + 's' : 'Refresh snapshot' }}</button>
-        <button type="button" (click)="checkSnapshot()" [disabled]="reading || generating || unavailable || !!readWait">{{ reading ? 'Checking snapshot…' : readWait ? 'Check available in ' + readWait + 's' : 'Check saved snapshot' }}</button>
+        <button type="button" (click)="checkSnapshot(true)" [disabled]="reading || generating || unavailable || !!readWait || checkCooldown.active">{{ reading ? 'Checking snapshot…' : readWait ? 'Check available in ' + readWait + 's' : 'Check saved snapshot' }}</button>
         @if (!unavailable) { <button type="button" (click)="copyLink()">Copy share link</button> }
       </div>
       @if (!unavailable) {

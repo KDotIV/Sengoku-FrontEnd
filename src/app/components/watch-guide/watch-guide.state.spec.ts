@@ -44,6 +44,7 @@ describe('Connected Watch Guide state', () => {
   const catalogue = () => http.expectOne(url);
   const read = (gameId = 18) => http.expectOne(url + '/' + gameId + '/guide');
   const offline = { status: 503, statusText: 'Unavailable' };
+  const limited = { status: 429, statusText: 'Too Many Requests' };
   const visibility = (hide: boolean) => {
     hidden = hide;
     document.dispatchEvent(new Event('visibilitychange'));
@@ -67,6 +68,169 @@ describe('Connected Watch Guide state', () => {
       }
     }, { flush: false });
   }
+
+  it('coalesces concurrent retries and limits rapid repeats independently per resource', scenario(() => {
+    const initial = catalogue();
+    state.retry();
+    expect(initial.cancelled).toBeFalse();
+    initial.flush(lineup);
+    read().flush(null, offline);
+    read(27).flush(null, offline);
+    state.retry(18);
+    const pending = read();
+    state.retry(18);
+    expect(pending.cancelled).toBeFalse();
+    pending.flush(null, offline);
+    state.retry(27);
+    read(27).flush(empty(2, 27));
+    state.retry();
+    catalogue().flush(lineup);
+    tick(399);
+    state.retry(18);
+    state.retry();
+    http.expectNone(() => true);
+    tick(1);
+    state.retry(18);
+    read().flush(replay(5));
+    expect(state.media()?.offsetSeconds).toBe(5);
+  }));
+
+  it('keeps only the latest rapid replay selection and never plays a stale tune', scenario(() => {
+    const games = [...lineup, { gameId: 33, name: 'Test Three' }];
+    const recording = (gameId: number, seconds = 0) => {
+      const guide = replay(seconds);
+      guide.gameId = gameId;
+      guide.replay!.video.gameId = gameId;
+      return guide;
+    };
+    catalogue().flush(games);
+    for (const item of games) read(item.gameId).flush(recording(item.gameId));
+    state.select(27);
+    read(27).flush(recording(27, 1));
+    state.select(18);
+    state.select(33);
+    expect(state.selected()?.channel.gameId).toBe(33);
+    expect(state.media()).toBeNull();
+    tick(399);
+    http.expectNone(() => true);
+    tick(1);
+    read(33).flush(recording(33, 4));
+    expect(state.media()?.offsetSeconds).toBe(4);
+    state.select(18);
+    visibility(true);
+    tick(1000);
+    http.expectNone(() => true);
+  }));
+
+  it('keeps a pending tune off air when the scheduled poll starts first', scenario(() => {
+    catalogue().flush(lineup);
+    read().flush(replay());
+    const second = replay();
+    second.gameId = second.replay!.video.gameId = 27;
+    read(27).flush(second);
+    tick(29_800);
+    state.select(27);
+    read(27).flush(second);
+    state.select(18);
+    tick(200);
+    catalogue().flush(lineup);
+    const fresh = read();
+    tick(300);
+    expect(state.media()).toBeNull();
+    expect(fresh.cancelled).toBeFalse();
+    fresh.flush(live(31));
+    expect(state.media()?.kind).toBe('live');
+  }));
+
+  it('combines reconnect bursts without replacing a slow read and drops pending work on hide', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(replay());
+    const online = () => window.dispatchEvent(new Event('online'));
+    state.retry(18);
+    const slow = read();
+    for (let n = 0; n < 10; n++) online();
+    tick(399);
+    http.expectNone(() => true);
+    tick(1);
+    expect(slow.cancelled).toBeFalse();
+    catalogue().flush(lineup.slice(0, 1));
+    slow.flush(live(5));
+    expect(state.media()?.kind).toBe('live');
+    online();
+    visibility(true);
+    tick(400);
+    http.expectNone(() => true);
+  }));
+
+  it('issues one fresh read when a cooldown and a program end together', scenario(() => {
+    catalogue().flush(lineup);
+    read(27).flush(null, { ...limited, headers: { 'Retry-After': '3' } });
+    read().flush(replay(1797));
+    tick(3000);
+    expect(state.media()).toBeNull();
+    catalogue().flush(lineup);
+    read(27).flush(empty(3, 27));
+    read().flush(empty(1800));
+    expect(state.selected()?.guide?.kind).toBe('empty');
+  }));
+
+  it('honors the longest Junes 429 across reads, retries and reconnects, then recovers once', scenario(() => {
+    catalogue().flush(lineup);
+    read().flush(replay());
+    read(27).flush(empty(0, 27));
+    state.retry(18);
+    state.retry(27);
+    read().flush(null, { ...limited, headers: { 'Retry-After': '12' } });
+    read(27).flush(null, { ...limited, headers: { 'Retry-After': '3' } });
+    expect(state.limited()).toBeTrue();
+    expect(state.media()).toBeNull();
+    tick(5000);
+    state.retry();
+    state.retry(18);
+    window.dispatchEvent(new Event('online'));
+    tick(6999);
+    http.expectNone(() => true);
+    tick(1);
+    catalogue().flush(lineup);
+    read().flush(live(12));
+    read(27).flush(empty(12, 27));
+    expect(state.limited()).toBeFalse();
+    expect(state.media()?.kind).toBe('live');
+  }));
+
+  it('expires programming during a missing-header cooldown and does not wake a hidden viewer', scenario(() => {
+    catalogue().flush(lineup);
+    read().flush(replay(1797));
+    read(27).flush(null, limited);
+    expect(state.media()?.kind).toBe('replay');
+    tick(3000);
+    expect(state.media()).toBeNull();
+    visibility(true);
+    tick(5000);
+    visibility(false);
+    tick(51_999);
+    http.expectNone(() => true);
+    visibility(true);
+    tick(5000);
+    http.expectNone(() => true);
+    visibility(false);
+    catalogue().flush(lineup);
+    read().flush(empty(1870));
+    read(27).flush(empty(1870, 27));
+    expect(state.selected()?.guide?.kind).toBe('empty');
+    expect(state.limited()).toBeFalse();
+  }));
+
+  it('backs off after catalogue throttling and only rejoins the pop-out game', scenario(() => {
+    catalogue().flush(null, { ...limited, headers: { 'Retry-After': '8' } });
+    state.retry();
+    tick(7999);
+    http.expectNone(() => true);
+    tick(1);
+    catalogue().flush(lineup);
+    read().flush(replay(8));
+    expect(state.media()?.offsetSeconds).toBe(8);
+  }, '18'));
 
   it('refreshes only the pop-out channel and stops reads while hidden', scenario(() => {
     catalogue().flush([lineup[1], lineup[0]]);
@@ -151,6 +315,7 @@ describe('Connected Watch Guide state', () => {
     expect(state.media()?.identity).toBe(identity);
     expect(state.media()?.startedAt).toBe(-10_000);
     expect(state.media()?.offsetSeconds).toBe(40);
+    tick(400);
     state.retry(18);
     read().flush(empty(41));
     expect(state.media()).toBeNull();
@@ -192,19 +357,20 @@ describe('Connected Watch Guide state', () => {
     expect(state.selected()?.status).toBe('unavailable');
   }));
 
-  it('cancels superseded requests and ignores older revisions and times until stale', scenario(() => {
+  it('shares active reads, rejects older revisions and replaces a slow read at expiry', scenario(() => {
     catalogue().flush(lineup.slice(0, 1));
     const old = read();
     state.retry(18);
-    expect(old.cancelled).toBeTrue();
-    read().flush(replay(60));
+    expect(old.cancelled).toBeFalse();
+    old.flush(replay(60));
     state.retry(18);
     read().flush({ ...empty(61), version: 2 });
     expect(state.media()?.kind).toBe('replay');
+    tick(400);
     state.retry(18);
     read().flush(empty(59));
     expect(state.media()?.offsetSeconds).toBe(60);
-    tick(59_999);
+    tick(59_599);
     const slow = read();
     catalogue().flush(lineup.slice(0, 1));
     expect(state.media()).not.toBeNull();
@@ -277,6 +443,7 @@ describe('Connected Watch Guide state', () => {
     read().flush(replay(90));
     expect(state.media()?.offsetSeconds).toBe(90);
     window.dispatchEvent(new Event('online'));
+    tick(400);
     catalogue().flush(lineup.slice(0, 1));
     read().flush(empty(95));
     expect(state.media()).toBeNull();

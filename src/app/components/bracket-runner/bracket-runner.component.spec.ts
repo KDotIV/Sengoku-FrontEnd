@@ -171,6 +171,22 @@ describe('BracketRunner snapshot acceptance', () => {
     expect(fixture.componentInstance.result?.snapshot?.snapshotId).toBe(testSnapshot().snapshotId);
     http.expectNone(api + '/Snapshots');
   });
+  it('guards only manual checks and lets an uncertain write reconcile immediately', fakeAsync(() => {
+    const view = start(testWatch());
+    view.checkSnapshot(true);
+    http.expectOne(readUrl).flush(testWatch());
+    tick(399);
+    view.checkSnapshot(true);
+    http.expectNone(readUrl);
+    view.refresh(); csrf();
+    http.expectOne(api + '/Snapshots').error(new ProgressEvent('error'));
+    http.expectOne(readUrl).flush(testWatch());
+    expect(view.recoveryRequired).toBeFalse();
+    tick(1);
+    view.checkSnapshot(true);
+    http.expectOne(readUrl).flush(testWatch());
+    fixture.destroy();
+  }));
   it('keeps cards after an ambiguous refresh and reads before enabling another force POST', () => {
     const view = start(testWatch()); view.refresh(); csrf();
     http.expectOne(api + '/Snapshots').error(new ProgressEvent('error'));

@@ -41,6 +41,47 @@ describe('Anonymous Watch Guide HTTP reads', () => {
   });
   afterEach(() => { Object.assign(environment, original); http.verify(); });
 
+  it('shares the catalogue and each active game separately and discards completed responses', () => {
+    const url = environment.junesApiUrl + '/api/tv/channels';
+    const seen: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      service.channels().subscribe(data => seen.push(data[0].name));
+      service.guide(18).subscribe(data => seen.push(data.kind));
+    }
+    service.guide(27).subscribe(data => seen.push(String(data.gameId)));
+    http.expectOne(url).flush([{ gameId: 18, name: 'One' }]);
+    http.expectOne(url + '/18/guide').flush(replay);
+    http.expectOne(url + '/27/guide').flush({ ...empty, gameId: 27 });
+    service.guide(18).subscribe(data => seen.push(data.kind));
+    http.expectOne(url + '/18/guide').flush(empty);
+    expect(seen).toEqual(['One', 'One', 'replay', 'replay', '27', 'empty']);
+  });
+
+  it('shares a failed read and retains a new retry started in the error callback', () => {
+    const url = environment.junesApiUrl + '/api/tv/channels/18/guide';
+    const result: string[] = [];
+    const read = () => service.guide(18).subscribe(data => result.push(data.kind));
+    service.guide(18).subscribe({ error: () => read() });
+    service.guide(18).subscribe({ error: () => result.push('failed') });
+    http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
+    read();
+    http.expectOne(url).flush(empty);
+    expect(result).toEqual(['failed', 'empty', 'empty']);
+  });
+
+  it('cancels the public catalogue only after its final observer leaves', () => {
+    const url = environment.junesApiUrl + '/api/tv/channels';
+    const first = service.channels().subscribe();
+    const second = service.channels().subscribe();
+    const request = http.expectOne(url);
+    first.unsubscribe();
+    expect(request.cancelled).toBeFalse();
+    second.unsubscribe();
+    expect(request.cancelled).toBeTrue();
+    service.channels().subscribe();
+    http.expectOne(url).flush([]);
+  });
+
   it('uses the public HTTPS guide without a session, credentials, CSRF or a competing live read', () => {
     environment.junesApiUrl = 'https://junes.example.test';
     let received: ChannelGuide | undefined;

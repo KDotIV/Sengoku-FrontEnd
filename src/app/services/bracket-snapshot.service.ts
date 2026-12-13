@@ -4,19 +4,14 @@ import { Observable, catchError, defer, map, of, tap, throwError, timeout } from
 import { environment } from '../../environments/environment-api';
 import { normalizeSnapshotSlug } from '../shared/startgg-url';
 import { parseUtcDate } from '../shared/utc-date';
+import { retryAfterAt } from '../shared/public-reads';
 import { UserService } from './user.service';
 import { BracketLookupResult, BracketSelection, BracketWatchResult, SnapshotReply, terminalSnapshot, validWatchId } from './bracket-snapshot.models';
 
 const route = '/players/BracketRunner';
 const storageKey = 'sengoku.snapshot-selections.v1';
 
-export function retryAfterAt(error: unknown, now = Date.now()): number | null {
-  if (!(error instanceof HttpErrorResponse) || error.status !== 429) return null;
-  const value = error.headers.get('Retry-After');
-  if (value && /^\d+$/.test(value)) return now + Number(value) * 1000;
-  const date = value ? Date.parse(value) : NaN;
-  return Number.isFinite(date) ? Math.max(now, date) : now + 60_000;
-}
+export { retryAfterAt };
 
 export function snapshotPollDelay(result: BracketWatchResult, now = Date.now()): number | null {
   if (result.outcome === 'Refreshing') return 5000;

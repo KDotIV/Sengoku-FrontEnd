@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
@@ -25,6 +25,21 @@ describe('Feeds screen', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance, feeds, users };
   }
+  it('guards rapid manual reloads without blocking an account change', fakeAsync(() => {
+    const { fixture, component, feeds, users } = setup();
+    component.reload();
+    tick(399);
+    component.reload();
+    expect(feeds.listSubscriptions).toHaveBeenCalledTimes(2);
+    tick(1);
+    component.reload();
+    expect(feeds.listSubscriptions).toHaveBeenCalledTimes(3);
+    users.account.set({ ...users.account()!, userId: 8 });
+    fixture.detectChanges();
+    expect(feeds.listSubscriptions).toHaveBeenCalledTimes(4);
+    expect(component.reloadCooldown.active).toBeFalse();
+    fixture.destroy();
+  }));
   it('requires sign-in and never requests protected feeds anonymously', () => {
     const { fixture, feeds } = setup(false);
     expect(fixture.nativeElement.textContent).toContain('Sign in to Event Feeds');

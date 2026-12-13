@@ -1,9 +1,33 @@
 import { fakeAsync, tick } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { NEVER, of, Subject, throwError } from 'rxjs';
 import { LeagueLoadState } from './league-load-state';
 
 describe('Independent league request state', () => {
+  it('throttles rapid manual refreshes independently, honors Retry-After and resets for new routes', fakeAsync(() => {
+    const standings = new LeagueLoadState<number[]>(), schedule = new LeagueLoadState<number[]>();
+    standings.load(of([1]), 'Standings');
+    standings.load(of([2]), 'Standings');
+    tick(399);
+    standings.load(of([3]), 'Standings');
+    expect(standings.data).toEqual([2]);
+    expect(standings.busy).toBeTrue();
+    tick(1);
+    expect(standings.busy).toBeFalse();
+    standings.load(throwError(() => new HttpErrorResponse({
+      status: 429, headers: new HttpHeaders({ 'Retry-After': '2' })
+    })), 'Standings');
+    schedule.load(of([4]), 'Schedule');
+    expect(schedule.busy).toBeFalse();
+    tick(1999);
+    expect(standings.busy).toBeTrue();
+    tick(1);
+    expect(standings.busy).toBeFalse();
+    expect(standings.status).toBe('error');
+    standings.load(of([5]), 'Standings');
+    standings.reset();
+    expect(standings.busy).toBeFalse();
+  }));
   it('distinguishes pending, loaded-empty and error states, and clears an error on retry', () => {
     const state = new LeagueLoadState<number[]>(), pending = new Subject<number[]>();
     state.load(pending, 'Schedule'); expect(state.status).toBe('loading'); expect(state.data).toBeNull();
@@ -21,6 +45,7 @@ describe('Independent league request state', () => {
     const state = new LeagueLoadState<number[]>(); state.load(NEVER, 'Standings');
     tick(20_000); expect(state.status).toBe('error'); expect(state.error).toContain('took too long');
     state.load(of([1]), 'Standings'); expect(state.data).toEqual([1]);
+    state.reset();
   }));
   it('explains rate limiting without an automatic retry', () => {
     const state = new LeagueLoadState<number[]>();

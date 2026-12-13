@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { AccountIdentity, UserService } from '../../services/user.service';
@@ -31,6 +31,20 @@ describe('VIP source administration', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance, users, service };
   }
+
+  it('guards rapid game catalogue reloads independently from source reconciliation', fakeAsync(() => {
+    const { component, service, fixture } = setup();
+    component.reloadChannels();
+    tick(399);
+    component.reloadChannels();
+    expect(service.channels).toHaveBeenCalledTimes(2);
+    component.reload();
+    expect(service.list).toHaveBeenCalledTimes(2);
+    tick(1);
+    component.reloadChannels();
+    expect(service.channels).toHaveBeenCalledTimes(3);
+    fixture.destroy();
+  }));
 
   it('does not expose management or request protected data to anonymous and regular accounts', () => {
     const { fixture, component, users, service } = setup({ identity: null });

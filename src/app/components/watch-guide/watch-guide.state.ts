@@ -4,6 +4,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { Subscription } from 'rxjs';
 import { ChannelGuide, GuideChannel, LiveStream } from '../../services/watch-guide.models';
 import { WatchGuideService } from '../../services/watch-guide.service';
+import { repeatGuardMs } from '../../shared/public-reads';
 import { parseUtcDate } from '../../shared/utc-date';
 import type { WatchGuideMedia } from './watch-guide-player.component';
 import { WatchGuideWindow } from './watch-guide-window';
@@ -23,11 +24,21 @@ const staleMs = 60_000;
 const instant = (date: string) => parseUtcDate(date)!.getTime(); // Validated by the guide reader.
 export const liveSession = (item: LiveStream) => item.provider + ':' + item.sessionId;
 
-// A new request cancels an obsolete read but never extends an existing expiry.
+// Coalesce duplicate triggers without postponing a programming deadline.
 class Poll {
   request?: Subscription;
   private refresh?: number;
   private failures = 0;
+  private nextRetry = 0;
+
+  get busy(): boolean { return !!this.request && !this.request.closed; }
+
+  allowRetry(): boolean {
+    const now = performance.now();
+    if (this.busy || now < this.nextRetry) return false;
+    this.nextRetry = now + repeatGuardMs;
+    return true;
+  }
 
   cancel(): void {
     this.request?.unsubscribe();
@@ -44,6 +55,7 @@ class Poll {
 
 class ChannelPoll extends Poll {
   expiry?: number;
+  startedAt = -1;
   version = -1;
   serverTime = -1;
   requestedAt = -1;
@@ -67,9 +79,20 @@ export class WatchGuideState {
   private readonly roster = new Poll();
   private readonly polls = new Map<number, ChannelPoll>();
   private readonly selectedId = signal<number | null>(null);
+  private readonly pendingTune = signal<number | null>(null);
+  private tuneTimer?: number;
+  private nextTune = 0;
+  private resumeTimer?: number;
+  private nextResume = 0;
+  private limitTimer?: number;
+  readonly limited = signal(false);
   readonly rows = signal<GuideRow[]>([]);
   readonly rosterStatus = signal<Status>('loading');
-  readonly selected = computed(() => this.rows().find(row => row.channel.gameId === this.selectedId()) ?? null);
+  readonly selected = computed(() => {
+    const row = this.rows().find(row => row.channel.gameId === this.selectedId());
+    return row && this.pendingTune() === row.channel.gameId
+      ? { ...row, status: 'loading' as const, guide: null } : row ?? null;
+  });
   readonly live = computed(() => {
     const guide = this.selected()?.guide;
     if (guide?.kind !== 'live') return null;
@@ -97,8 +120,14 @@ export class WatchGuideState {
   });
 
   constructor() {
-    const visibility = () => this.document.hidden ? this.pause() : this.resume();
-    const reconnect = () => this.resume();
+    const visibility = () => this.document.hidden ? this.pause() : this.requestResume();
+    const reconnect = () => {
+      if (this.document.hidden || this.limited()) return;
+      // Connectivity events can arrive in bursts. A visibility restore or
+      // quota recovery already refreshes the whole lineup and cancels this.
+      clearTimeout(this.resumeTimer);
+      this.resumeTimer = window.setTimeout(() => this.requestResume(), repeatGuardMs);
+    };
     this.document.addEventListener('visibilitychange', visibility);
     window.addEventListener('online', reconnect);
     inject(DestroyRef).onDestroy(() => {
@@ -112,14 +141,31 @@ export class WatchGuideState {
   select(gameId: number): void {
     const poll = this.polls.get(gameId);
     if (!poll || this.selectedId() === gameId) return;
+    this.cancelTune();
     this.selectedId.set(gameId);
     // A replay on a different row may be almost a full poll interval behind.
     // Join it at a fresh offset, after checking for a withdrawal or live takeover.
     if (this.selected()?.guide?.kind === 'replay') {
-      poll.stop();
-      this.update(gameId, 'loading');
-      this.read(gameId);
+      // Keep the lineup intact while surfing. Only the final rapid choice
+      // needs another read, and it must not play from an old clock sample.
+      const wait = this.nextTune - performance.now();
+      const tune = () => {
+        this.cancelTune();
+        this.nextTune = performance.now() + repeatGuardMs;
+        this.update(gameId, 'loading');
+        this.read(gameId);
+      };
+      if (wait <= 0 || poll.busy) tune();
+      else {
+        this.pendingTune.set(gameId);
+        this.tuneTimer = window.setTimeout(tune, Math.ceil(wait));
+      }
     }
+  }
+
+  private cancelTune(): void {
+    clearTimeout(this.tuneTimer);
+    this.pendingTune.set(null);
   }
 
   selectLive(stream: LiveStream): void {
@@ -131,6 +177,7 @@ export class WatchGuideState {
   rejoin(gameId: number, preference?: string): void {
     const poll = this.polls.get(gameId);
     if (!poll) return;
+    this.cancelTune();
     this.selectedId.set(gameId);
     if (preference) poll.preference.set(preference);
     poll.stop();
@@ -146,6 +193,8 @@ export class WatchGuideState {
   }
 
   retry(gameId?: number): void {
+    const poll = gameId === undefined ? this.roster : this.polls.get(gameId);
+    if (this.document.hidden || this.limited() || !poll?.allowRetry()) return;
     if (gameId === undefined) this.readRoster();
     else this.read(gameId);
   }
@@ -157,19 +206,48 @@ export class WatchGuideState {
   }
 
   private pause(): void {
+    this.cancelTune();
+    clearTimeout(this.resumeTimer);
+    clearTimeout(this.limitTimer);
     this.roster.cancel();
     this.polls.forEach(poll => poll.stop());
     this.rows.update(rows => rows.map(({ channel }) => ({ channel, status: 'loading', guide: null })));
   }
 
-  private resume(): void {
+  private requestResume(): void {
     if (this.document.hidden) return;
+    clearTimeout(this.resumeTimer);
+    const wait = this.nextResume - performance.now();
+    if (wait > 0) {
+      this.resumeTimer = window.setTimeout(() => this.requestResume(), Math.ceil(wait));
+      return;
+    }
+    this.nextResume = performance.now() + repeatGuardMs;
+    this.resume();
+  }
+
+  // The catalogue and all games share one server cooldown. Keep independent
+  // media expiries running while waiting and recover with one visible refresh.
+  private waitingForQuota(): boolean {
+    const wait = this.api.retryInMs();
+    if (!wait) return false;
+    this.limited.set(true);
+    clearTimeout(this.limitTimer);
+    this.limitTimer = window.setTimeout(() => this.resume(), Math.min(wait, 2_147_483_647));
+    return true;
+  }
+
+  private resume(): void {
+    if (this.document.hidden || this.waitingForQuota()) return;
+    clearTimeout(this.limitTimer);
+    clearTimeout(this.resumeTimer);
+    this.limited.set(false);
     this.polls.forEach((_, id) => this.read(id));
     this.readRoster();
   }
 
   private readRoster(): void {
-    if (this.document.hidden) return;
+    if (this.document.hidden || this.roster.busy || this.waitingForQuota()) return;
     this.roster.cancel();
     this.roster.request = this.api.channels().subscribe({
       next: catalogue => {
@@ -182,6 +260,7 @@ export class WatchGuideState {
         const ids = new Set(channels.map(channel => channel.gameId));
         for (const [id, poll] of this.polls) {
           if (ids.has(id)) continue;
+          if (this.pendingTune() === id) this.cancelTune();
           poll.stop();
           this.polls.delete(id);
           if (id === this.selectedId()) this.selectedId.set(null);
@@ -201,16 +280,21 @@ export class WatchGuideState {
       },
       error: () => {
         this.rosterStatus.set('unavailable');
-        this.roster.schedule(() => this.readRoster(), true);
+        if (!this.waitingForQuota()) this.roster.schedule(() => this.readRoster(), true);
       }
     });
   }
 
   private read(id: number): void {
     const poll = this.polls.get(id);
-    if (!poll || this.document.hidden) return;
+    if (!poll || this.document.hidden || poll.busy || this.waitingForQuota()) return;
+    if (this.pendingTune() === id) {
+      this.update(id, 'loading');
+      this.cancelTune();
+    }
     poll.cancel();
     const start = performance.now();
+    poll.startedAt = start;
     poll.request = this.api.guide(id).subscribe({
       next: guide => {
         const time = instant(guide.serverTime);
@@ -245,6 +329,8 @@ export class WatchGuideState {
         this.update(id, 'ready', guide);
         poll.schedule(() => this.read(id), false, remaining);
         poll.expiry = window.setTimeout(() => {
+          // A read begun before the boundary cannot confirm the next program.
+          if (poll.startedAt < poll.expiresAt) poll.cancel();
           this.update(id, 'loading');
           this.read(id);
         }, remaining);
@@ -252,7 +338,7 @@ export class WatchGuideState {
       error: error => {
         clearTimeout(poll.expiry);
         this.update(id, 'unavailable');
-        poll.schedule(() => this.read(id), true);
+        if (!this.waitingForQuota()) poll.schedule(() => this.read(id), true);
         if (error instanceof HttpErrorResponse && error.status === 404) {
           if (this.selectedId() === id) this.selectedId.set(null);
           this.readRoster();

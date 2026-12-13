@@ -8,6 +8,7 @@ import { AdminReviewComponent } from '../feeds/admin/admin-review.component';
 import { VipSourcesService } from '../../services/vip-sources.service';
 import { VipSource, VipChannel } from '../../services/vip-sources.models';
 import { vipValidation } from './vip-validation';
+import { ReadCooldown } from '../../shared/public-reads';
 
 @Component({
   selector: 'app-vip-admin', imports: [FormsModule, RouterLink, AdminReviewComponent], providers: [FeedAdminAccess],
@@ -23,6 +24,7 @@ export class VipAdminComponent {
   channels: VipChannel[] = [];
   channelsLoaded = false;
   channelsBusy = false;
+  readonly channelCooldown = new ReadCooldown();
   channelsError = '';
   selected: VipSource | null = null;
   latest: VipSource | null = null;
@@ -46,6 +48,7 @@ export class VipAdminComponent {
       const account = this.access.users.account();
       untracked(() => {
         this.requests.unsubscribe(); this.requests = new Subscription();
+        this.channelCooldown.reset();
         this.items = []; this.channels = []; this.selected = this.latest = null;
         this.draft = this.empty(); this.query = this.error = this.notice = this.channelsError = '';
         this.busy = this.loaded = this.checking = this.reviewRequired = this.recovered = false;
@@ -54,7 +57,7 @@ export class VipAdminComponent {
         if (allowed && account) { this.reload(); this.loadChannels(); }
       });
     });
-    inject(DestroyRef).onDestroy(() => this.requests.unsubscribe());
+    inject(DestroyRef).onDestroy(() => { this.channelCooldown.reset(); this.requests.unsubscribe(); });
   }
   private empty(): VipSource {
     return { key: '', name: '', kind: 'twitch', externalId: '', timeZone: 'UTC', enabled: false, windows: [], version: 0 };
@@ -100,6 +103,11 @@ export class VipAdminComponent {
         if (!this.reviewRequired) this.loaded = false;
       }
     }));
+  }
+  reloadChannels(): void {
+    if (!this.access.allowed() || this.channelsBusy || this.channelCooldown.active) return;
+    this.channelCooldown.start();
+    this.loadChannels();
   }
   loadChannels(): void {
     if (!this.access.allowed() || this.channelsBusy) return;

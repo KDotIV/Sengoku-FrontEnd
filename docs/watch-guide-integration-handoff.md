@@ -75,7 +75,8 @@ separate #235 activation decision and possible replay overlap.
   survives background refreshes.
 - Poll the visible page every 30 seconds, with a hard deadline of 60 seconds
   or the next transition measured conservatively from request start. Refresh
-  immediately at transitions, reconnect, visibility restoration and player end.
+  at transitions, reconnect, visibility restoration and player end, subject to
+  the [request controls](#frontend-request-controls) below.
   Stop playback in hidden tabs. Respect equal-version withdrawals. A disabled
   channel triggers a catalogue refresh. Read failures back off from 5 to 60 seconds.
 - Start muted when the player is ready and more than half visible. Selecting a
@@ -108,9 +109,47 @@ separate #235 activation decision and possible replay overlap.
   published future recording. A reservation cannot predict a live broadcast.
   At the boundary, wait for a valid guide before playing anything.
 
+### Frontend request controls
+
+**Frontend changes after `e3b9976`.** The [Junes request limits](junes-request-limits-handoff.md)
+and [Provider request limits](backend-request-limits-handoff.md) require separate
+server implementation. Each browser window has its own request state, including
+the pop-out. These changes do not enforce a quota across tabs, users or IPs.
+
+- Only overlapping public GETs with the same URL and query share a network
+  request. The last unsubscribe cancels it. The [helper](../src/app/shared/public-reads.ts)
+  discards completed results, errors and cancellations. It never shares session,
+  protected or mutation requests. The existing snapshot cache remains separate.
+- Watch Guide keeps its normal 30-second cadence. First replay selection is
+  immediate. During rapid channel changes, the last choice in the next 400 ms
+  gets the fresh read. No old replay starts while waiting. Concurrent retries
+  share pending work, repeated retry clicks are limited per resource and
+  reconnect events settle for 400 ms. Visibility restoration, return from a
+  pop-out and program expiry still require a valid clock sample. Hiding or
+  leaving cancels queued work. Expiry always removes stale media.
+- A Junes HTTP 429 pauses new catalogue and guide reads in that window. The
+  longest outstanding `Retry-After` wins. For a missing, unreadable or invalid
+  header, wait 60 seconds. The visible guide refreshes automatically when the
+  wait expires. A failed read never becomes an empty channel. The VIP game
+  picker uses the same catalogue and retains explicit retry.
+- Tournament Finder and Home ignore repeat submissions for 400 ms. Finder
+  cancels superseded searches. A search 429 pauses further searches across
+  filters using the same delay rules. Search requires a new explicit submission.
+  League refresh controls wait independently and honor readable retry delays.
+  Manual checks of saved snapshots, feed reloads and VIP game option reloads
+  have a 400 ms guard. Account changes and uncertain writes still trigger their
+  dedicated recovery reads without replaying a write.
+- Synthetic browser tests simulate ten reconnect events, a rejected guide
+  read and a change from replay to live during the wait. Unit tests cover
+  cancellation, independent games, hidden windows, stale playback and concurrent
+  deadlines. These checks send no load to deployed services.
+
 ### Pop-out player
 
-**Local frontend change.** Pop out beside Fullscreen requests a resizable
+**Deployed in [`e3b9976`](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49030224991).**
+The live site loaded eight games and returned from the one-channel pop-out
+with external media blocked. The Azure default hostname redirected to
+BattleLedger. Pop out beside Fullscreen requests a resizable
 720×530 window at `/watch-guide/popout/:gameId`. The browser controls window
 placement and may open a tab. Keep the player visible. Each window independently
 stops playback and requests when hidden and refreshes on return. There is no
