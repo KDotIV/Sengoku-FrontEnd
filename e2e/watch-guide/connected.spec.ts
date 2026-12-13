@@ -173,7 +173,8 @@ async function popOut(page: Page, gameId: number) {
   await expect(popup.getByRole('navigation')).toHaveCount(0);
   await expect(popup.getByRole('slider')).toBeHidden();
   await expect(popup.locator('.lineup')).toHaveCount(0);
-  await expect(page.getByRole('slider')).toBeHidden();
+  await expect(page.getByRole('slider', { name: 'Stream size' })).toBeHidden();
+  await expect(page.getByRole('slider', { name: 'Schedule start time' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play here' })).toBeVisible();
   return popup;
 }
@@ -684,12 +685,127 @@ test('recovers an unavailable roster and keeps the 390px player and lineup withi
   const left = (await name.boundingBox())!.x;
   await scroller.evaluate(element => { element.scrollLeft = 500; });
   expect(Math.abs((await name.boundingBox())!.x - left)).toBeLessThan(2);
-  const next = page.locator('.next').first();
-  await expect.poll(async () => Math.abs((await next.boundingBox())!.x - left - (await name.boundingBox())!.width)).toBeLessThan(2);
+  expect(await scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(300);
+  await page.getByRole('button', { name: 'Return to now' }).click();
+  expect(await scroller.evaluate(element => element.scrollLeft)).toBe(0);
   await page.getByRole('button', { name: 'Schedule for Ultimate Marvel vs Capcom 3' }).click();
   await expect(page.getByRole('dialog')).toContainText('Invitational finals');
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.locator('.watch-guide').screenshot({ path: 'test-results/watch-guide/connected-mobile.png' });
+  expect(data.errors).toEqual([]);
+});
+
+for (const [timezoneId, localDay] of [['America/Los_Angeles', 'Sun, Dec 13'], ['Asia/Tokyo', 'Mon, Dec 14']]) {
+  test.describe(timezoneId, () => {
+    test.use({ timezoneId, locale: 'en-US' });
+    test('keeps Eastern dates and local airtimes on opposite sides of midnight', async ({ page }) => {
+      const data = await setup(page);
+      const serverTime = '2026-12-14T04:59:45Z';
+      for (const guide of data.guides.values()) guide.serverTime = serverTime;
+      await page.goto('/watch-guide');
+      const days = page.locator('.days button');
+      await expect(days.first()).toHaveAccessibleName('Sun, Dec 13');
+      await expect(page.locator('.range span')).toContainText(localDay);
+      await expect(days.last()).toHaveAccessibleName('Sat, Dec 19');
+      for (const guide of data.guides.values()) guide.serverTime = '2026-12-14T05:00:00Z';
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await expect(days.first()).toHaveAccessibleName('Mon, Dec 14');
+      await expect(days.last()).toHaveAccessibleName('Sun, Dec 20');
+      await expect(page.locator('.range span')).toContainText(localDay);
+      expect(data.errors).toEqual([]);
+    });
+  });
+}
+
+test('browses seven dates and five-hour slots on Junes time without changing the broadcast', async ({ page }) => {
+  const data = await setup(page);
+  const base = Date.parse('2026-12-13T19:00:00Z');
+  const stamp = (minutes: number) => new Date(base + minutes * 60000).toISOString();
+  const programs = [
+    ['Flow State #7', 'Flow State #6'], ['Fatal Fury #27', 'Fatal Fury #26'],
+    ['World Tour qualifier', 'Granblue finals'], ['Strive #234', 'Strive #233'],
+    ['Tōkon #15', 'Tōkon #12'], ['World Warrior', 'Street Fighter #46'],
+    ['Tekken 8 #145', 'Tekken 8 #144'], ['Season 8 Championship', 'Marvel finals']
+  ];
+  for (const [i, { gameId }] of roster.entries()) {
+    const guide = youtubeReplay(gameId);
+    const slot = (start: number, end: number, title: string) => ({
+      startsAt: stamp(start), endsAt: stamp(end),
+      video: { ...guide.replay!.video, title, durationSeconds: (end - start) * 60,
+        verifiedAt: stamp(-120), validUntil: stamp(1200) }
+    });
+    const boundary = [196, 198, 182, 192, 205, 180, 128, 245][i];
+    const current = slot(-30, boundary, programs[i][0]);
+    const next = slot(boundary, 350, programs[i][1]);
+    const slots = [current, next];
+    const reservations = [];
+    if (gameId === 114292) {
+      reservations.push({ startsAt: stamp(350), endsAt: stamp(380) });
+      slots.push(slot(650, 710, 'Monday morning pools'));
+    }
+    if (gameId === 43868) {
+      slots.pop();
+      reservations.push({ startsAt: stamp(210), endsAt: stamp(290) });
+    }
+    const onAir = gameId === 49783;
+    const liveNow = { ...live(gameId).live[0], verifiedAt: stamp(27), expiresAt: stamp(32), title: 'Break the Lake' };
+    data.guides.set(gameId, {
+      ...guide, startsAt: stamp(-30), endsAt: stamp(720), serverTime: stamp(30), publishedAt: stamp(-60),
+      slots, reservations, kind: onAir ? 'live' : 'replay', replay: onAir ? null : current,
+      live: onAir ? [liveNow] : [], nextTransitionAt: onAir ? liveNow.expiresAt : current.endsAt,
+      offsetSeconds: onAir ? null : 3600
+    });
+  }
+  await page.clock.setFixedTime(new Date('2030-01-01T00:00:00Z'));
+  await page.goto('/watch-guide');
+  const grid = page.locator('.lineup');
+  const dates = grid.locator('.days button');
+  const selected = page.locator('[data-game="49783"]');
+  const player = page.locator('.stream-view iframe');
+  await expect(selected).toHaveAttribute('aria-pressed', 'true');
+  await expect(player).toHaveAttribute('data-playing', 'true');
+  await player.evaluate(frame => frame.setAttribute('data-original', 'yes'));
+  const reads = data.reads.length;
+  await expect(dates).toHaveCount(7);
+  await expect(dates.first()).toContainText('Sun');
+  await expect(dates.last()).toContainText('Sat');
+  await expect(grid.locator('.hours span')).toHaveCount(6);
+  await expect(grid.locator('.marker i')).toHaveCount(1);
+  await expect(grid.locator('.interrupted')).toContainText('Tekken 8 #145');
+  await expect(grid.locator('.interrupted')).not.toHaveClass(/playing/);
+  const first = grid.locator('.row').first();
+  const second = first.locator('.slot').nth(1);
+  await expect(second).toContainText('Flow State #6');
+  const track = (await first.locator('.track').boundingBox())!;
+  const box = (await second.boundingBox())!;
+  expect((box.x - track.x) / track.width).toBeCloseTo(196 / 300, 2);
+  expect(box.width / track.width).toBeCloseTo(104 / 300, 2);
+  await grid.screenshot({ path: 'test-results/watch-guide/timeline-desktop.png' });
+  await second.click();
+  await expect(page.locator('dialog[open] .chosen')).toContainText('Flow State #6');
+  await page.keyboard.press('Escape');
+  await expect(second).toBeFocused();
+  await second.press('ArrowLeft');
+  await expect(first.locator('.slot').first()).toBeFocused();
+  await page.getByRole('button', { name: 'Next hour' }).click();
+  await expect(grid.locator('.marker')).toHaveCount(0);
+  await expect(first.locator('.reserved')).toContainText('Reserved window');
+  await dates.nth(1).click();
+  await expect(first).toContainText('Monday morning pools');
+  await dates.last().click();
+  await expect(grid.locator('.empty')).toHaveCount(8);
+  await page.getByRole('slider', { name: 'Schedule start time' }).press('End');
+  await expect(page.getByRole('button', { name: 'Next hour' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Return to now' }).click();
+  await expect(dates.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(selected).toHaveAttribute('aria-pressed', 'true');
+  await expect(player).toHaveAttribute('data-original', 'yes');
+  await expect(player).toHaveAttribute('data-playing', 'true');
+  expect(data.reads).toHaveLength(reads);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(grid.locator('.row')).toHaveCount(8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await grid.screenshot({ path: 'test-results/watch-guide/timeline-mobile.png' });
   expect(data.errors).toEqual([]);
 });

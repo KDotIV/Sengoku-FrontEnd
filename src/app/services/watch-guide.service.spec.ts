@@ -4,7 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment-api';
 import { readChannelGuide } from './watch-guide-contract';
 import { ChannelGuide, LiveStream, ReplaySlot } from './watch-guide.models';
-import { WatchGuideService } from './watch-guide.service';
+import { WATCH_WEEK_ENABLED, WatchGuideService } from './watch-guide.service';
+import { weekFixture } from './watch-week.fixture';
 
 const empty: ChannelGuide = {
   gameId: 18, version: 0, publishedAt: null, startsAt: null, endsAt: null, reservations: [], slots: [],
@@ -40,6 +41,12 @@ describe('Anonymous Watch Guide HTTP reads', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => { Object.assign(environment, original); http.verify(); });
+
+  it('keeps the weekly schedule endpoint off by default, even when called directly', () => {
+    expect(service.weekEnabled).toBeFalse();
+    service.week(18).subscribe({ next: () => fail(), error: error => expect(error.message).toContain('disabled') });
+    http.expectNone(() => true);
+  });
 
   it('shares the catalogue and each active game separately and discards completed responses', () => {
     const url = environment.junesApiUrl + '/api/tv/channels';
@@ -111,6 +118,67 @@ describe('Anonymous Watch Guide HTTP reads', () => {
     http.expectNone(() => true);
     service.guide(33945).subscribe({ next: () => fail(), error: error => expect(error.message).toContain('invalid') });
     http.expectOne('/junes/api/tv/channels/33945/guide').flush(empty);
+  });
+});
+
+describe('Opt-in weekly schedule reads', () => {
+  let service: WatchGuideService;
+  let http: HttpTestingController;
+  const url = environment.junesApiUrl + '/api/tv/channels/18/schedule';
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [
+      provideHttpClient(), provideHttpClientTesting(), { provide: WATCH_WEEK_ENABLED, useValue: true }
+    ] });
+    service = TestBed.inject(WatchGuideService);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('shares overlapping anonymous reads and fetches a fresh snapshot after completion', () => {
+    expect(service.weekEnabled).toBeTrue();
+    const revisions: number[] = [];
+    const read = () => service.week(18).subscribe(week => revisions.push(week.scheduleRevision));
+    read();
+    read();
+    const request = http.expectOne({ method: 'GET', url });
+    expect(request.request.withCredentials).toBeFalse();
+    expect(request.request.credentials).toBe('omit');
+    expect(request.request.headers.keys()).toEqual([]);
+    expect(request.request.timeout).toBe(10_000);
+    request.flush(weekFixture);
+    read();
+    const revision = weekFixture.scheduleRevision;
+    http.expectOne(url).flush({ ...weekFixture, scheduleRevision: revision + 1 });
+    expect(revisions).toEqual([revision, revision, revision + 1]);
+  });
+
+  it('rejects unsafe IDs before sending and validates the requested game on receipt', () => {
+    service.week(-1).subscribe({ next: () => fail(), error: error => expect(error.message).toContain('valid Junes channel') });
+    http.expectNone(() => true);
+    service.week(18).subscribe({ next: () => fail(), error: error => expect(error).toBeInstanceOf(Error) });
+    http.expectOne(url).flush({ ...weekFixture, gameId: 27 });
+  });
+
+  it('shares Retry-After with guide and catalogue reads in both directions', () => {
+    const clock = spyOn(performance, 'now').and.returnValue(100);
+    const statuses: number[] = [];
+    const error = (response: HttpErrorResponse) => statuses.push(response.status);
+    const limited = { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '2' } };
+    service.week(18).subscribe({ error });
+    http.expectOne(url).flush(null, limited);
+    clock.and.returnValue(2099);
+    service.guide(18).subscribe({ error });
+    service.channels().subscribe({ error });
+    http.expectNone(() => true);
+    clock.and.returnValue(2100);
+    service.channels().subscribe({ error });
+    http.expectOne(environment.junesApiUrl + '/api/tv/channels').flush(null, limited);
+    service.week(18).subscribe({ error });
+    http.expectNone(() => true);
+    expect(statuses).toEqual([429, 429, 429, 429, 429]);
+    clock.and.returnValue(4100);
+    service.week(18).subscribe();
+    http.expectOne(url).flush(weekFixture);
   });
 });
 

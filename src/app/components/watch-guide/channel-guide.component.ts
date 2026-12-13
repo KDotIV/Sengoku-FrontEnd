@@ -1,4 +1,4 @@
-import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { gameById } from '../../shared/game-catalogue';
 import { WatchGuideMastheadComponent } from './watch-guide-masthead.component';
@@ -8,6 +8,7 @@ import { WatchGuidePlayerComponent } from './watch-guide-player.component';
 import { liveSession, WatchGuideState } from './watch-guide.state';
 import { ViewerPreferences, WatchGuideWindow } from './watch-guide-window';
 import { ChannelLineupComponent } from './channel-lineup.component';
+import { ChannelWeekState } from './channel-week.state';
 import { channelListing, liveName, providerName } from './channel-listing';
 import type { LiveStream } from '../../services/watch-guide.models';
 
@@ -15,7 +16,7 @@ import type { LiveStream } from '../../services/watch-guide.models';
   selector: 'app-channel-guide',
   imports: [RouterLink, WatchGuideMastheadComponent, WatchViewingLayoutComponent,
     WatchStreamViewComponent, WatchGuidePlayerComponent, ChannelLineupComponent],
-  providers: [WatchGuideState, WatchGuideWindow],
+  providers: [WatchGuideState, WatchGuideWindow, ChannelWeekState],
   templateUrl: './channel-guide.component.html',
   styleUrls: ['./watch-guide.component.css', './channel-guide.component.css', './watch-guide-window.css']
 })
@@ -27,12 +28,15 @@ export class ChannelGuideComponent {
   /** Undefined is the initial muted autoplay, before a viewer has chosen audio. */
   readonly mutePreference = signal(this.viewer.initial.muted);
   readonly state = inject(WatchGuideState);
+  private readonly weeks = inject(ChannelWeekState);
   readonly providerName = providerName;
   readonly liveName = liveName;
   readonly channels = computed(() => {
     const selected = this.state.selected()?.channel.gameId;
+    const listings = this.weeks.listings();
     return this.state.rows().map((row, index) => channelListing(row, index + this.state.channelIndex(),
-      row.channel.gameId === selected ? this.state.live() : null));
+      row.channel.gameId === selected ? this.state.live() : null,
+      this.weeks.enabled ? listings.get(row.channel.gameId) ?? { status: 'loading', plan: [] } : undefined));
   });
   readonly selected = computed(() => {
     const row = this.state.selected();
@@ -47,10 +51,16 @@ export class ChannelGuideComponent {
     return image?.startsWith('/TournamentCards/') ? image : undefined;
   });
   private readonly detailId = signal<number | null>(null);
+  readonly detailKey = signal<string | undefined>(undefined);
   readonly detail = computed(() => this.channels().find(item => item.id === this.detailId()));
 
   constructor() {
     if (this.viewer.compact) effect(() => this.viewer.sync(this.preferences()));
+    else if (this.weeks.enabled) effect(() => {
+      const ids = this.state.rows().map(row => row.channel.gameId);
+      const selected = this.state.selected()?.channel.gameId;
+      untracked(() => this.weeks.show(ids, selected, () => this.state.retry()));
+    });
   }
 
   private preferences(): ViewerPreferences {
@@ -88,8 +98,15 @@ export class ChannelGuideComponent {
     this.screen()?.nativeElement.scrollIntoView({ block: 'nearest' });
   }
 
-  showSchedule(id: number): void {
+  showSchedule(id: number, key?: string): void {
     this.detailId.set(id);
-    this.schedule().nativeElement.showModal();
+    this.detailKey.set(key);
+    const dialog = this.schedule().nativeElement;
+    dialog.showModal();
+    requestAnimationFrame(() => {
+      if (!dialog.open) return;
+      dialog.scrollTop = 0;
+      dialog.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
+    });
   }
 }

@@ -1,0 +1,132 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { environment } from '../../../environments/environment-api';
+import { WATCH_WEEK_ENABLED } from '../../services/watch-guide.service';
+import { weekFixture } from '../../services/watch-week.fixture';
+import { ChannelWeekState } from './channel-week.state';
+import { ChannelLineupComponent } from './channel-lineup.component';
+import { channelListing } from './channel-listing';
+
+describe('Weekly schedule with the opt-in Junes contract', () => {
+  let state: ChannelWeekState;
+  let http: HttpTestingController;
+  let hidden = false;
+  const endpoint = (id = 18) => environment.junesApiUrl + '/api/tv/channels/' + id + '/schedule';
+  const read = (id = 18) => http.expectOne(endpoint(id));
+  function scenario(check: () => void) {
+    return fakeAsync(() => {
+      const start = Date.now();
+      hidden = false;
+      spyOnProperty(document, 'hidden').and.callFake(() => hidden);
+      spyOn(performance, 'now').and.callFake(() => Date.now() - start);
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
+        ChannelWeekState, { provide: WATCH_WEEK_ENABLED, useValue: true }] });
+      state = TestBed.inject(ChannelWeekState);
+      http = TestBed.inject(HttpTestingController);
+      check();
+      state.show([]);
+      http.verify();
+      TestBed.resetTestingModule();
+    }, { flush: false });
+  }
+
+  it('deduplicates overnight airings, replaces cancellations and ignores older revisions', scenario(() => {
+    state.show([18]);
+    tick();
+    read().flush(weekFixture);
+    const current = () => state.listings().get(18)!;
+    expect(current().plan.filter(p => p.title === 'Coastal Classic finals').length).toBe(1);
+    expect(current().plan.filter(p => p.title === 'Harbor Cup finals').length).toBe(2);
+    state.show([18], 18);
+    tick(299_999);
+    http.expectNone(endpoint());
+    tick(1);
+    const replacement = structuredClone(weekFixture);
+    replacement.scheduleRevision++;
+    replacement.serverTime = weekFixture.nextRefreshAt;
+    replacement.nextRefreshAt = '2026-11-01T05:25:00Z';
+    replacement.days[0].programs = replacement.days[0].programs.filter(p => p.kind !== 'plannedLive');
+    read().flush(replacement);
+    expect(current().plan.some(p => p.title === 'Night League final')).toBeFalse();
+    tick(300_000);
+    read().flush(weekFixture);
+    expect(current().week).toBeUndefined();
+    expect(current().status).toBe('unavailable');
+  }));
+
+  it('honors quota across games and retries an unavailable schedule without showing false gaps', scenario(() => {
+    const roster = jasmine.createSpy();
+    state.show([27, 18], 18, roster);
+    tick();
+    read().flush(null, { status: 429, statusText: 'Limited', headers: { 'Retry-After': '10' } });
+    tick(9999);
+    http.expectNone(() => true);
+    tick(1);
+    read().flush(weekFixture);
+    tick(400);
+    read(27).flush(null, { status: 503, statusText: 'Unavailable', headers: { 'Retry-After': '50' } });
+    expect(state.listings().get(27)?.status).toBe('unavailable');
+    tick(49_999);
+    http.expectNone(() => true);
+    tick(1);
+    read(27).flush(null, { status: 404, statusText: 'Missing' });
+    expect(state.listings().get(27)?.status).toBe('missing');
+    expect(roster).toHaveBeenCalledTimes(1);
+  }));
+
+  it('cancels reads while hidden, refreshing once on resume and removing disabled rows', scenario(() => {
+    state.show([18]);
+    tick();
+    const first = read();
+    hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(first.cancelled).toBeTrue();
+    tick(300_000);
+    http.expectNone(() => true);
+    hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    tick();
+    read().flush(weekFixture);
+    expect(state.listings().get(18)?.status).toBe('ready');
+    state.show([]);
+    expect(state.listings().size).toBe(0);
+  }));
+
+  it('shows expected live over the fallback, locked and draft days, without tuning a player', scenario(() => {
+    state.show([18]);
+    tick();
+    read().flush(weekFixture);
+    const fixture = TestBed.createComponent(ChannelLineupComponent);
+    const root: HTMLElement = fixture.nativeElement;
+    const available = state.listings().get(18)!;
+    const listing = channelListing({ channel: { gameId: 18, name: 'Marvel' },
+      status: 'unavailable', guide: null }, 0, null, available);
+    fixture.componentRef.setInput('channels', [listing]);
+    const tune = jasmine.createSpy();
+    fixture.componentInstance.choose.subscribe(tune);
+    fixture.detectChanges();
+    const days = root.querySelectorAll<HTMLButtonElement>('.days button');
+    expect(days.length).toBe(7);
+    expect(days[0].textContent).toContain('Locked');
+    expect(days[1].textContent).toContain('Expected');
+    expect(root.querySelector('.track.overlay .planned')?.textContent).toContain('Night League final');
+    expect(root.querySelector('.track.overlay')?.textContent).toContain('Metro Open top eight');
+    expect(root.querySelector('.reserved')?.textContent).toContain('Studio break');
+    expect(root.querySelector('.channel-name')?.textContent).toContain('Signal interrupted');
+    root.querySelector<HTMLButtonElement>('.planned')!.click();
+    days[1].click();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Coastal Classic finals');
+    expect(root.textContent).toContain('Full replay coverage');
+    days[2].click();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Reserved day');
+    days[4].click();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('No programs in this window');
+    expect(tune).not.toHaveBeenCalled();
+    http.expectNone(() => true);
+    fixture.destroy();
+  }));
+});

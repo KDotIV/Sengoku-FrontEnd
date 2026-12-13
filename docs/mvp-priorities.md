@@ -1,8 +1,7 @@
 # BattleLedger MVP priorities
 
-**December 12, 2026 · Ready for Sunday's preflight.** No frontend contract
-change is pending. The first decision is whether the shared database and
-operator coverage are ready for the [December 13 pilot](watch-guide-sunday-pilot.md).
+**December 13, 2026 · Early viewer preflight passed.** Confirm shared database
+capacity and operator coverage before [Sunday's staging](watch-guide-sunday-pilot.md).
 Live playback, takeover and timed return still need on-air evidence.
 
 ## P0 — release gates for Watch Guide
@@ -16,7 +15,7 @@ records matched. Real media was blocked during that deployed check.
 | --- | --- | --- |
 | Sunday before 3 PM | Owner, Backend and Junes | Confirm monitoring and stop coverage, [database headroom](junes-request-limits-handoff.md#sunday-database-readiness), no recurring guide failures and healthy hosts. |
 | Sunday 3 PM | Junes and Frontend | [Check all eight baselines](watch-guide-sunday-pilot.md#preflight) before staging, then verify published slots, clocks and the roster. |
-| Sunday 4 PM and 7 PM | Frontend and Junes | Watch 4o4 SNK Sundays, then TNS Avatar #8. [Match the live session](watch-guide-sunday-pilot.md#on-air-checks), confirm moving video, audio, fullscreen, pop-out and mobile fallback. Record replay interruption and timed return separately. |
+| Sunday 4 PM, 6 PM and 7 PM | Frontend and Junes | Check all eight channels at launch. Watch 4o4 Fatal Fury bracket `1773359` at 6 PM, then TNS Avatar #8. [Match the live session](watch-guide-sunday-pilot.md#on-air-checks), confirm moving video, audio, fullscreen, pop-out and mobile fallback. Record replay interruption and timed return separately. |
 | Midnight into Monday and across the run | Frontend and Junes | [Record each game's entry, transition and midnight revision](watch-guide-sunday-pilot.md#record-results). Verify a newly discovered recording reaches air. Confirm final standby after the December 20 cutoff and any final recording. |
 | Monday 7:30–11:59 PM | Owner, Junes and Frontend | Follow the separate [Strive #235 checklist](watch-guide-twitch-pilot.md) for the exact Twitch feed, active set, selected player and session expiry. |
 
@@ -24,6 +23,16 @@ Keep missing live coverage **unobserved**. The [continuous run](../../Sengoku-Ju
 does not schedule a podcast. Junes confirmed [per-video YouTube eligibility](watch-guide-integration-handoff.md#december-12-pilot-baseline).
 An unscheduled arrival can take one 30-second poll plus request time to appear.
 Faster detection would require a [Junes notification contract](watch-guide-integration-handoff.md#junes-handoff-for-immediate-live-interruptions).
+
+## Seven-day Watch Guide acceptance
+
+The [timeline handoff](watch-guide-timeline-handoff.md) tracks five-hour
+windows across seven Eastern dates. Junes owns the current lock, the six
+expected days, ranking and schedule publication. Frontend can display
+published guide slots today. The [isolated opt-in check](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026)
+passed with the deployed Junes QA API. The six draft days were empty.
+Verify populated drafts and rollover, confirm shared capacity and approve
+the public frontend rollout separately.
 
 ## Single frontend and production release
 

@@ -1,5 +1,18 @@
 # Watch Guide integration — Junes, Backend and Frontend handoff
 
+## Sunday, December 13
+
+The [deployed viewer](watch-guide-sunday-pilot.md#deployed-viewer-before-staging)
+at `fde0779` passed anonymous standby checks before staging. Junes reports
+QA API and Worker `dbbd500` after the [weekly rollout](../../Sengoku-Junes/docs/watch-guide-week.md#qa-rollout-order).
+4o4 starts at 4 PM Eastern with game `36963`. Check Fatal Fury bracket
+`1773359` at 6 PM Eastern, then Avatar at 7 PM.
+
+The [new five-hour timeline](watch-guide-timeline-handoff.md) passed an
+isolated check against real QA schedules. The default public frontend
+remains unchanged. Verify populated drafts, rollover and public capacity
+before broad rollout.
+
 ## Connected frontend and QA handback — December 12, 2026
 
 **Frontend `3767261` deployed.** The [main rollout](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49063472543)

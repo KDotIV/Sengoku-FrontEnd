@@ -98,7 +98,7 @@
       </ng-container>
       @if (!viewer.compact) {
         <app-channel-lineup guidePane [channels]="channels()" [selectedId]="selected()?.id"
-          (choose)="tune($event)" (schedule)="showSchedule($event)" />
+          (choose)="tune($event)" (schedule)="showSchedule($event.id, $event.key)" />
       }
     </app-watch-viewing-layout>
   } @else if (!state.limited() && state.rosterStatus() !== 'unavailable') {
@@ -114,7 +114,7 @@
   @if (!viewer.compact) {
     <footer class="guide-footer">
       <strong>GOOD GAMES.<br>GREAT TELEVISION.</strong>
-      <p>All times are local to you. Live coverage can interrupt a scheduled replay.</p>
+      <p>Schedule days follow Eastern time. Airtimes are local to you. Live coverage can interrupt a replay.</p>
       <a routerLink="/">BACK TO BATTLELEDGER <span aria-hidden="true">↗</span></a>
     </footer>
   }
@@ -130,11 +130,24 @@
       <p class="eyebrow">CURRENT STATUS · {{ item.label }}</p>
       <strong>{{ item.title }}</strong>
       @if (item.when) { <p class="dialog-meta">{{ item.when }}</p> }
-      @if (item.available) {
-        <h3>Coming up</h3>
-        @for (slot of item.upcoming; track slot.start) {
-          <article>
-            <p class="eyebrow">{{ slot.label }}</p>
+      @if (item.weekly && !item.weekly.week) {
+        <p>{{ item.weekly.status === 'loading' ? 'Loading schedule…' : 'Weekly schedule unavailable.' }}</p>
+      } @else if (item.available || item.weekly?.week) {
+        @if (item.interrupted; as slot) {
+          <article [class.chosen]="slot.key === detailKey()">
+            <p class="eyebrow">Live coverage takes priority · {{ slot.label }}</p>
+            <strong>{{ slot.title }}</strong>
+            <p class="dialog-meta">{{ slot.when }}</p>
+          </article>
+        }
+        <h3>{{ item.weekly ? 'Broadcast schedule' : 'Coming up' }}</h3>
+        @for (slot of item.upcoming; track slot.key) {
+          <article [class.chosen]="slot.key === detailKey()">
+            <p class="eyebrow">{{ slot.label }}
+              @if (item.weekly?.week) {
+                · {{ slot.start < item.todayEnds ? 'Locked day' : 'Expected · subject to change' }}
+              }
+            </p>
             <strong>{{ slot.title }}</strong>
             <p class="dialog-meta">{{ slot.when }}</p>
           </article>

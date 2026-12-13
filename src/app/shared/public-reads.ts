@@ -21,13 +21,17 @@ export class ReadCooldown {
 
 export function retryAfterAt(error: unknown, now = Date.now()): number | null {
   if (!(error instanceof HttpErrorResponse) || error.status !== 429) return null;
-  const value = error.headers.get('Retry-After')?.trim();
+  return retryDeadline(error.headers, now) ?? now + 60_000;
+}
+
+export function retryDeadline(headers: HttpHeaders, now: number): number | null {
+  const value = headers.get('Retry-After')?.trim();
   if (value && /^\d+$/.test(value)) {
     const until = now + Number(value) * 1000;
     if (Number.isSafeInteger(until)) return until;
   }
   const date = value?.endsWith('GMT') ? Date.parse(value) : NaN;
-  return Number.isFinite(date) ? Math.max(now, date) : now + 60_000;
+  return Number.isFinite(date) ? Math.max(now, date) : null;
 }
 
 type ReadOptions = {

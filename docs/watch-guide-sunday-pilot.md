@@ -1,6 +1,6 @@
 # Watch Guide pilot · Sunday, December 13, 2026
 
-**Status on December 12 — ready for preflight.** Live acceptance is open.
+**December 13 — early viewer checks passed.** Staging and on-air checks remain open.
 Use [BattleLedger Watch Guide](https://battleledger.io/watch-guide) with
 the [Junes continuous QA schedule](../../Sengoku-Junes/docs/continuous-programming.md#eastern-dates-in-2026).
 Times below are Eastern Standard Time. Record observations in UTC.
@@ -11,7 +11,8 @@ The owner and Junes operator control monitoring, programming and emergency stops
 | EST | UTC | What to check |
 | --- | --- | --- |
 | 3 PM | Dec 13, 20:00 | Check the eight guides before staging. Verify the published slots and roster after Junes stages them. |
-| 4 PM | Dec 13, 21:00 | Continuous programming starts. Tune to Fatal Fury for 4o4 SNK Sundays, game `73221`, Start.gg parent `983206`. |
+| 4 PM | Dec 13, 21:00 | Check the initial programming on all eight channels. 4o4 SNK Sundays parent `983206` opens with game `36963`. |
+| 6 PM | Dec 13, 23:00 | Tune to Fatal Fury for 4o4 SNK Sundays, game `73221`, bracket `1773359` in parent `983206`. |
 | 7 PM | Dec 14, 00:00 | Tune to Avatar Legends for Flow State #8, game `114292`, parent `981818`. |
 | Midnight into Monday | Dec 14, 05:00 | Compare all eight channels across the first Eastern date change. Follow the fresh guide without restarting the schedule. |
 
@@ -21,6 +22,43 @@ If nothing qualifies, verify the returned replay or standby and leave the
 live check **unobserved**. Keep [Monday's Strive #235 checks](watch-guide-twitch-pilot.md)
 separate, including its specific Twitch identity and 7:30–11:59 PM EST window.
 
+## Deployed viewer before staging
+
+On December 13, [Azure run 49064786307](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/49064786307)
+was the successful deployment for `main` at `fde0779`. The Azure hostname
+redirected to `https://battleledger.io/watch-guide` with HTTP 301. This checks
+one effective origin. Both `main-G4MB4SND.js` and `chunk-CmyoveiL.js` served
+by BattleLedger matched the local build by SHA-256.
+
+| UTC, December 13 | Anonymous browser | Result |
+| --- | --- | --- |
+| 16:00:11 | Chrome 159, Home card | Connected guide opened. All eight rows showed standby. |
+| 16:01:18 | Chrome 159, navigation | All eight selections passed at 1440×960 and 390×844 after rendering. |
+| 16:02:27 | Playwright Firefox 159, navigation | All eight selections passed at both widths. |
+| 16:03:30 | Chrome 159, touch emulation | All eight selections and Schedule taps passed at 390×844. No physical phone was tested. |
+
+Each visit made one catalogue read and eight guide reads against Junes QA.
+All 36 returned 200 without cookies or authorization and allowed the BattleLedger
+origin. The guides returned `no-store` and all nine routes exposed `Retry-After`.
+Game `18` was v2 and the other seven games below were v1. Every guide returned
+`empty`, with zero recordings, reservations and live items, and no transition
+or offset. No media requests, guide errors, 429s or uncaught page errors occurred.
+Provider returned the expected signed-out session 401. A separate Provider read
+was cancelled during navigation in one Chrome visit. Both later visits completed
+the league reads with 200.
+
+At maximum viewer size, all eight rows remained in page flow. On narrow screens
+the channel labels stayed pinned through 223px of schedule scrolling. Fatal Fury
+and Avatar showed empty schedules. Opening and closing Schedule, entering and
+leaving standby fullscreen, and returning Home passed. No countdown or player
+appeared without programming.
+
+**Local simulation, 16:06 UTC.** All 19 connected Chrome tests passed on
+`fde0779` with intercepted guide and player responses. These covered 429
+recovery, autoplay, pop-out, hiding, live interruption, expiry and timed rejoin.
+See also the [December 12 tests](watch-guide-integration-handoff.md#december-12-pilot-baseline).
+Actual provider playback and transitions still require on-air evidence.
+
 ## Preflight
 
 - [ ] **Owner and operations, before 3 PM.** Reconfirm monitoring coverage,
@@ -29,7 +67,7 @@ separate, including its specific Twitch identity and 7:30–11:59 PM EST window.
   the four-connection API pool, new connection failures, guide latency and
   5xx responses, alert coverage and both hosts' readiness. Escalate recurring
   failures before proceeding.
-- [ ] **Frontend, before staging.** Record the effective origin, deployed
+- [x] **Frontend, before staging.** Record the effective origin, deployed
   bundle and browser. Compare the catalogue and eight successful anonymous
   guides with the [December 12 baseline](watch-guide-integration-handoff.md#december-12-pilot-baseline).
   Expect game `18` at version 2, the other seven at version 1, and no early

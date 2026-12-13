@@ -1,35 +1,105 @@
 <section class="lineup" aria-labelledby="lineup-title">
+  @let range = window();
   <div class="bar">
     <h2 id="lineup-title">CHANNEL LINEUP</h2>
     <span class="count">{{ channels().length }} {{ channels().length === 1 ? 'GAME' : 'GAMES' }}</span>
+    <span class="zone">EASTERN DATES</span>
     <div role="group" aria-label="Highlight programs">
       @for (category of highlights; track category) {
         <button type="button" [attr.aria-pressed]="highlight === category" (click)="highlight = category">{{ category }}</button>
       }
     </div>
   </div>
-  <div class="scrollbox" tabindex="0" aria-label="Game channels and schedules" (keydown)="navigate($event)">
-    <div class="head" aria-hidden="true"><span>CHANNEL</span><span>NOW</span><span>COMING UP · LOCAL TIME</span></div>
-    @for (item of channels(); track item.id) {
-      <div class="row" [class.quiet]="highlight !== 'All' && highlight.toLowerCase() !== item.kind">
-        <button type="button" class="channel-name" tabindex="-1" [attr.aria-pressed]="selectedId() === item.id"
-          (click)="choose.emit(item.id)"><b>{{ item.number }}</b>{{ item.name }}</button>
-        <button type="button" class="program" [attr.data-game]="item.id" [attr.data-row]="$index"
-          [attr.aria-label]="item.name + ', ' + item.label + ', ' + item.title"
-          [attr.aria-pressed]="selectedId() === item.id" (click)="choose.emit(item.id)">
-          <small [class.live]="item.kind === 'live'">{{ item.label }}</small>
-          <strong>{{ item.title }}</strong>
+  @if (range) {
+    <div class="days" role="group" aria-label="Seven-day schedule, Eastern dates">
+      @for (day of days(); track day.at) {
+        <button type="button" [attr.aria-pressed]="day.selected"
+          [attr.aria-label]="day.label + (day.status === 'locked' ? ', locked' : day.status ? ', expected' : '')"
+          [title]="day.label" (click)="move(day.jump)">
+          <span>{{ day.name }}</span> <b>{{ day.number }}</b>
+          <small>{{ day.status ? (day.status === 'locked' ? 'Locked' : 'Expected') : day.weekly ? 'Unavailable' :
+            day.count ? day.count + (day.count === 1 ? ' channel' : ' channels') : 'No listings' }}</small>
         </button>
-        <button type="button" class="next" [attr.data-row]="$index" [disabled]="!item.available"
-          [attr.aria-label]="'Schedule for ' + item.name" (click)="schedule.emit(item.id)">
-          @if (item.upcoming[0]; as next) {
-            <span><small>{{ next.label }} · {{ next.when }}</small><strong>{{ next.title }}</strong></span>
-          } @else {
-            <span>{{ item.available ? 'No upcoming slots' : '—' }}</span>
-          }
-          @if (item.available) { <b aria-hidden="true">↗</b> }
-        </button>
+      }
+    </div>
+    <div class="controls">
+      <span class="clock">Now · {{ range.clock }}</span>
+      <label class="range">
+        <input #hours type="range" aria-label="Schedule start time" [min]="range.day.min" [max]="range.day.max"
+          step="3600000" [value]="range.start" [attr.aria-valuetext]="range.dates + ', ' + range.times"
+          [disabled]="range.day.min === range.day.max" (input)="move(hours.valueAsNumber)" />
+        <span>{{ range.dates }} · {{ range.times }}</span>
+      </label>
+      <div role="group" aria-label="Five-hour schedule">
+        <button type="button" aria-label="Previous hour" [disabled]="range.start <= range.earliest" (click)="move(range.start - 3600000)">‹</button>
+        <button type="button" aria-label="Return to now" (click)="move(null)">Now</button>
+        <button type="button" aria-label="Next hour" [disabled]="range.start >= range.latest" (click)="move(range.start + 3600000)">›</button>
       </div>
+    </div>
+  }
+  <div #scroller class="scrollbox" tabindex="0" aria-label="Game channels and schedules" (keydown)="navigate($event)">
+    <div class="grid" [class.offsets]="range?.offsetChanges">
+      <div class="head">
+        <span class="pinned">CHANNEL · LOCAL TIME</span>
+        <div class="hours">
+          @if (range) {
+            @for (tick of range.ticks; track tick.at) { <span>{{ tick.label }}</span> }
+          }
+        </div>
+      </div>
+      @for (row of rows(); track row.item.id; let index = $index) {
+        @let item = row.item;
+        <div class="row" [class.selected]="selectedId() === item.id"
+          [class.quiet]="highlight !== 'All' && highlight.toLowerCase() !== item.kind">
+          <div class="pinned">
+            <button type="button" class="channel-name program" [attr.data-game]="item.id" [attr.data-row]="index"
+              [attr.aria-label]="item.name + ', ' + item.label + ', ' + item.title"
+              [attr.aria-pressed]="selectedId() === item.id" (click)="choose.emit(item.id)">
+              <b>{{ item.number }}</b>
+              <span>{{ item.name }}
+                <small [class.live]="item.kind === 'live'">{{ range?.marker === null ? 'Now · ' : '' }}{{ item.label }}</small>
+                <span [class.sr-only]="item.kind !== 'live'" class="title">{{ item.title }}</span>
+                @if (row.coverage) { <small class="coverage">{{ row.coverage }}</small> }
+              </span>
+            </button>
+            <button type="button" class="details" [attr.data-row]="index" [disabled]="!item.available && !row.day"
+              [attr.aria-label]="'Schedule for ' + item.name" [title]="'Schedule for ' + item.name"
+              (click)="schedule.emit({ id: item.id })">↗</button>
+          </div>
+          <div class="track" [class.overlay]="row.overlay">
+            @for (block of row.blocks; track block.slot.key) {
+              @let slot = block.slot;
+              <button class="slot" type="button" [attr.data-row]="index" [attr.data-start]="slot.start"
+                [class.planned]="slot.planned"
+                [class.reserved]="slot.reserved" [class.interrupted]="block.interrupted" [class.playing]="block.playing"
+                [style.left.%]="block.left" [style.width.%]="block.width"
+                [title]="slot.label + ' · ' + slot.title + ' · ' + slot.when"
+                [attr.aria-label]="item.name + ', ' + slot.label + ', ' + slot.title + ', ' + slot.when"
+                (click)="schedule.emit({ id: item.id, key: slot.key })">
+                <span><strong>@if (slot.planned) { Expected live · }{{ slot.title }}</strong><small>{{ slot.airtime }}</small></span>
+              </button>
+            } @empty {
+              <span class="empty">{{ row.empty }}</span>
+            }
+          </div>
+        </div>
+      }
+      @if (range && range.marker !== null) {
+        <div class="marker" aria-hidden="true"><i [style.left.%]="range.marker"></i></div>
+      }
+    </div>
+  </div>
+  <div class="legend">
+    <span>Replay</span><span>Reserved</span><span>Live now</span>
+    <span>Unpublished</span>
+    @if (range && days()[0].status) {
+      <span class="expected">Expected live</span>
+      @if (range.days[0].selected && days()[0].status === 'locked') {
+        <b>Today’s schedule locked</b>
+      }
+      @if (range.end > range.days[0].until) {
+        <b>Expected · Subject to change</b>
+      }
     }
   </div>
 </section>

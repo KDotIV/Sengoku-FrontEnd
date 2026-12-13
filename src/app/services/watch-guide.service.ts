@@ -1,10 +1,16 @@
 import { HttpBackend, HttpClient, HttpXhrBackend } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, InjectionToken } from '@angular/core';
 import { defer, map, Observable } from 'rxjs';
 import { environment } from '../../environments/environment-api';
 import { PublicReads } from '../shared/public-reads';
 import { readChannelGuide } from './watch-guide-contract';
 import { ChannelGuide, GuideChannel } from './watch-guide.models';
+import { ChannelWeek, readChannelWeek } from './watch-week-contract';
+
+/** Keep schedule reads off until Junes releases the weekly projection. */
+export const WATCH_WEEK_ENABLED = new InjectionToken<boolean>('WATCH_WEEK_ENABLED', {
+  providedIn: 'root', factory: () => false
+});
 
 function channelsUrl(): string {
   const origin = environment.junesApiUrl;
@@ -25,6 +31,7 @@ function gameIdValid(id: number): boolean {
 /** Anonymous, read-only Junes endpoints shared by the viewer and the VIP game picker. */
 @Injectable({ providedIn: 'root' })
 export class WatchGuideService {
+  readonly weekEnabled = inject(WATCH_WEEK_ENABLED);
   private readonly reads = new PublicReads(inject(HttpClient), true);
   // XHR has no credentials: 'omit' option. The development proxy strips same-origin cookies.
   private readonly options = {
@@ -50,5 +57,13 @@ export class WatchGuideService {
       if (!gameIdValid(gameId)) throw new Error('Choose a valid Junes channel.');
       return this.reads.get<unknown>(channelsUrl() + '/' + gameId + '/guide', this.options);
     }).pipe(map(value => readChannelGuide(value, gameId)));
+  }
+
+  week(gameId: number): Observable<ChannelWeek> {
+    return defer(() => {
+      if (!this.weekEnabled) throw new Error('Weekly schedules are disabled.');
+      if (!gameIdValid(gameId)) throw new Error('Choose a valid Junes channel.');
+      return this.reads.get<unknown>(channelsUrl() + '/' + gameId + '/schedule', this.options);
+    }).pipe(map(value => readChannelWeek(value, gameId)));
   }
 }
