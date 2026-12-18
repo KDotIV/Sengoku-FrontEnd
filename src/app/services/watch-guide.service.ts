@@ -55,7 +55,7 @@ export class WatchGuideService {
   guide(gameId: number): Observable<ChannelGuide> {
     return defer(() => {
       if (!gameIdValid(gameId)) throw new Error('Choose a valid Junes channel.');
-      return this.reads.get<unknown>(channelsUrl() + '/' + gameId + '/guide', this.options);
+      return this.reads.get<unknown>(channelsUrl() + '/' + gameId + '/guide?missedStart=1', this.options);
     }).pipe(map(value => readChannelGuide(value, gameId)));
   }
 

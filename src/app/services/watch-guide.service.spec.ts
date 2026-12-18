@@ -57,15 +57,15 @@ describe('Anonymous TV_FGC HTTP reads', () => {
     }
     service.guide(27).subscribe(data => seen.push(String(data.gameId)));
     http.expectOne(url).flush([{ gameId: 18, name: 'One' }]);
-    http.expectOne(url + '/18/guide').flush(replay);
-    http.expectOne(url + '/27/guide').flush({ ...empty, gameId: 27 });
+    http.expectOne(url + '/18/guide?missedStart=1').flush(replay);
+    http.expectOne(url + '/27/guide?missedStart=1').flush({ ...empty, gameId: 27 });
     service.guide(18).subscribe(data => seen.push(data.kind));
-    http.expectOne(url + '/18/guide').flush(empty);
+    http.expectOne(url + '/18/guide?missedStart=1').flush(empty);
     expect(seen).toEqual(['One', 'One', 'replay', 'replay', '27', 'empty']);
   });
 
   it('shares a failed read and retains a new retry started in the error callback', () => {
-    const url = environment.junesApiUrl + '/api/tv/channels/18/guide';
+    const url = environment.junesApiUrl + '/api/tv/channels/18/guide?missedStart=1';
     const result: string[] = [];
     const read = () => service.guide(18).subscribe(data => result.push(data.kind));
     service.guide(18).subscribe({ error: () => read() });
@@ -93,7 +93,7 @@ describe('Anonymous TV_FGC HTTP reads', () => {
     environment.junesApiUrl = 'https://junes.example.test';
     let received: ChannelGuide | undefined;
     service.guide(18).subscribe(guide => received = guide);
-    const request = http.expectOne('https://junes.example.test/api/tv/channels/18/guide');
+    const request = http.expectOne('https://junes.example.test/api/tv/channels/18/guide?missedStart=1');
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBeFalse();
     expect(request.request.credentials).toBe('omit');
@@ -105,7 +105,7 @@ describe('Anonymous TV_FGC HTTP reads', () => {
   it('accepts only the development proxy exception and propagates a disabled channel as 404', () => {
     environment.junesApiUrl = '/junes';
     service.guide(18).subscribe({ next: () => fail(), error: (error: HttpErrorResponse) => expect(error.status).toBe(404) });
-    http.expectOne('/junes/api/tv/channels/18/guide').flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne('/junes/api/tv/channels/18/guide?missedStart=1').flush(null, { status: 404, statusText: 'Not Found' });
     environment.production = true;
     service.channels().subscribe({ next: () => fail(), error: error => expect(error.message).toContain('Junes API address') });
     http.expectNone(() => true);
@@ -117,7 +117,7 @@ describe('Anonymous TV_FGC HTTP reads', () => {
     }
     http.expectNone(() => true);
     service.guide(33945).subscribe({ next: () => fail(), error: error => expect(error.message).toContain('invalid') });
-    http.expectOne('/junes/api/tv/channels/33945/guide').flush(empty);
+    http.expectOne('/junes/api/tv/channels/33945/guide?missedStart=1').flush(empty);
   });
 });
 
@@ -197,6 +197,109 @@ describe('Public channel guide responses', () => {
     nextTransitionAt: interval.endsAt
   };
   const ownedLive = { ...reserved, kind: 'live' as const, live: [stream], nextTransitionAt: stream.expiresAt };
+
+  describe('missed starts', () => {
+    const since = '2026-12-12T18:09:00Z';
+    const serverTime = '2026-12-12T18:09:20.123456Z';
+    const decision = { airingId: liveWindow.airingId, since, revision: 1, selection: 'backup-replay' } as const;
+    const fragment = { ...slot, sourceStartsAt: slot.startsAt, startsAt: since, endsAt: liveWindow.endsAt };
+    const backup: ChannelGuide = {
+      ...replay, liveWindow, serverTime, missedStart: decision, slots: [fragment], replay: structuredClone(fragment),
+      reservations: [], offsetSeconds: 560, startsAt: since, endsAt: fragment.endsAt, nextTransitionAt: fragment.endsAt
+    };
+    const alternate = {
+      ...stream, key: 'alternate', broadcasterId: '900000004', title: 'Other finals',
+      verifiedAt: since, expiresAt: '2026-12-12T18:09:45Z'
+    };
+    const backupLive: ChannelGuide = {
+      ...ownedLive, live: [alternate], serverTime, nextTransitionAt: alternate.expiresAt,
+      missedStart: { ...decision, revision: 2, selection: 'backup-live' }
+    };
+
+    it('requires the sole current recording fragment at grace and preserves its original clock', () => {
+      expect(readChannelGuide({ ...backup, serverTime: since, offsetSeconds: 540 }, 18).liveWindow).toEqual(liveWindow);
+      expect(readChannelGuide(backup, 18).replay?.sourceStartsAt).toBe(slot.startsAt);
+      const later = {
+        ...fragment, startsAt: serverTime, sourceStartsAt: serverTime, endsAt: '2026-12-12T18:09:50.123456Z',
+        video: { ...slot.video, durationSeconds: 30 }
+      };
+      const brief = { ...backup, slots: [later], replay: later, offsetSeconds: 0, startsAt: later.startsAt,
+        endsAt: later.endsAt, nextTransitionAt: later.endsAt };
+      expect(readChannelGuide(brief, 18).offsetSeconds).toBe(0);
+      // A microsecond before the next full second still belongs to the preceding offset.
+      const almost = { ...brief, serverTime: '2026-12-12T18:09:21.123455Z' };
+      expect(readChannelGuide(almost, 18).offsetSeconds).toBe(0);
+      invalid({ ...almost, offsetSeconds: 1 });
+      invalid({ ...brief, nextTransitionAt: interval.endsAt });
+      invalid({ ...brief, serverTime: later.endsAt });
+    });
+
+    it('rejects a missing or unrelated lock, premature permission and invalid revisions', () => {
+      for (const change of [
+        { liveWindow: null }, { missedStart: null }, { missedStart: undefined },
+        { liveWindow: { ...liveWindow, startsAt: '2026-12-12T18:04:00.0000001Z' } },
+        { liveWindow: { ...liveWindow, startsAt: '2026-12-12T18:09:45Z' } }
+      ]) invalid({ ...backup, ...change });
+      for (const change of [
+        { airingId: liveWindow.programId }, { since: '2026-12-12T18:08:59.999999Z' },
+        { since: '2026-12-12T18:09:20.123457Z' }, { since: '2026-12-12T18:09:00' },
+        { revision: 0 }, { revision: 2 }, { revision: 3 }, { revision: 4 }, { revision: '1' },
+        { selection: 'standby' }, { selection: 'original' }, { selection: 'backup-live' },
+        { live: [alternate] }
+      ]) invalid({ ...backup, missedStart: { ...decision, ...change } });
+      invalid({ ...replay, missedStart: decision });
+      invalid({ ...empty, serverTime, missedStart: { ...decision, selection: 'standby' } });
+    });
+
+    it('rejects extra media, fabricated fragment boundaries, stale evidence and incorrect offsets', () => {
+      for (const change of [
+        { live: [alternate] }, { slots: [] }, { slots: [fragment, fragment] }, { reservations: [interval] },
+        { replay: null }, { offsetSeconds: 20 }, { nextTransitionAt: slot.endsAt }, { startsAt: interval.startsAt },
+        { endsAt: slot.endsAt }, { version: 0 }, { publishedAt: null }, { publishedAt: fragment.endsAt },
+        { replay: { ...fragment, video: { ...slot.video, videoId: '7654' } } }
+      ]) invalid({ ...backup, ...change });
+      for (const change of [
+        { sourceStartsAt: null }, { startsAt: interval.startsAt }, { startsAt: '2026-12-12T18:09:01Z' },
+        { endsAt: '2026-12-12T18:09:59Z' }, { endsAt: slot.endsAt }, { video: { ...slot.video, gameId: 49783 } },
+        { video: { ...slot.video, validUntil: interval.endsAt } }
+      ]) {
+        const bad = { ...fragment, ...change };
+        invalid({ ...backup, startsAt: bad.startsAt, endsAt: bad.endsAt, nextTransitionAt: bad.endsAt,
+          slots: [bad], replay: bad });
+      }
+    });
+
+    it('allows protected standby at any revision, a verified live backup and late original', () => {
+      for (const revision of [1, 2, 3]) {
+        const standby = { ...reserved, serverTime, missedStart: { ...decision, revision, selection: 'standby' } };
+        expect(readChannelGuide(standby, 18).kind).toBe('reserved');
+        invalid({ ...standby, live: [alternate] });
+        invalid({ ...standby, missedStart: { ...decision, revision } });
+      }
+      expect(readChannelGuide(backupLive, 18).live[0]).toEqual(alternate);
+      const original: LiveStream = { ...alternate, provider: 'youtube', key: 'synthetic_2', sessionId: 'synthetic_2',
+        broadcasterId: 'UC' + 'A'.repeat(22), evidence: 'startgg-active-set', expiresAt: '2026-12-12T18:12:00Z' };
+      const reclaimed = { ...backupLive, live: [original], nextTransitionAt: liveWindow.endsAt,
+        missedStart: { ...decision, revision: 3, selection: 'original' } };
+      expect(readChannelGuide(reclaimed, 18).live[0]).toEqual(original);
+      invalid({ ...reclaimed, nextTransitionAt: original.expiresAt });
+    });
+
+    it('requires the correct live role, a verified account, and a single unexpired proof', () => {
+      for (const change of [
+        { revision: 1 }, { selection: 'original' }, { selection: 'standby' }, { revision: 3 }, { selection: 'live' }
+      ]) invalid({ ...backupLive, missedStart: { ...backupLive.missedStart, ...change } });
+      for (const change of [
+        { broadcasterId: null }, { evidence: 'unknown' }, { verifiedAt: '2026-12-12T18:09:20.123457Z' },
+        { verifiedAt: '2026-12-12T18:06:44Z' }, { expiresAt: serverTime }
+      ]) invalid({ ...backupLive, live: [{ ...alternate, ...change }] });
+      invalid({ ...backupLive, live: [] });
+      invalid({ ...backupLive, live: [alternate, stream] });
+      invalid({ ...backupLive, slots: [fragment] });
+      invalid({ ...backupLive, reservations: [] });
+      invalid({ ...backupLive, replay: fragment, offsetSeconds: 560 });
+    });
+  });
 
   it('accepts exclusive ownership from the start, with or without a live session and no replay publication', () => {
     expect(readChannelGuide({ ...reserved, serverTime: interval.startsAt }, 18).kind).toBe('reserved');

@@ -1,6 +1,6 @@
 import { parseUtcDate } from '../shared/utc-date';
 import { validateLiveWindow } from './watch-week-contract';
-import { ChannelGuide, GuideProvider, isPlaybackId, LiveStream, ReplaySlot, ReservedSlot } from './watch-guide.models';
+import { ChannelGuide, GuideProvider, isPlaybackId, LiveStream, MissedStart, ReplaySlot, ReservedSlot } from './watch-guide.models';
 
 function invalid(): never {
   throw new Error('The channel guide response was invalid.');
@@ -12,6 +12,14 @@ function instant(value: unknown): number {
   // Reject impossible dates that JS would otherwise normalize into the following month.
   if (!date || date.toISOString().slice(0, 19) !== value.slice(0, 19)) return invalid();
   return date.getTime();
+}
+
+// Junes compares .NET timestamps before rounding the replay offset down to seconds.
+// Preserve the fractional millisecond for grace, proof and exact-second boundaries.
+export function elapsedMs(from: string, to: string): number {
+  const ms = instant(to) - instant(from);
+  const fraction = (value: string) => Number('0.' + (value.match(/\.\d{3}(\d{1,4})/)?.[1] ?? '0'));
+  return ms + (fraction(to) - fraction(from));
 }
 
 function broadcaster(provider: GuideProvider, id: string): boolean {
@@ -74,6 +82,31 @@ function validatePlan(guide: ChannelGuide, now: number): void {
   }
 }
 
+function validateReplay(guide: ChannelGuide, slot: ReplaySlot | undefined, transition: number | null): void {
+  const replay = guide.replay;
+  if (!slot || !replay || !replay.video || typeof replay.video !== 'object' ||
+      replay.startsAt !== slot.startsAt || replay.endsAt !== slot.endsAt ||
+      (replay.sourceStartsAt ?? null) !== (slot.sourceStartsAt ?? null) ||
+      transition !== instant(slot.endsAt) ||
+      guide.offsetSeconds !== Math.floor(elapsedMs(slot.sourceStartsAt ?? slot.startsAt, guide.serverTime) / 1000) ||
+      Object.entries(slot.video).some(([key, field]) => Reflect.get(replay.video, key) !== field)) return invalid();
+}
+
+function validateMissedStart(guide: ChannelGuide, missed: MissedStart): void {
+  const owner = guide.liveWindow;
+  if (!owner || !missed || Object.keys(missed).length !== 4 || missed.airingId !== owner.airingId ||
+      ![1, 2, 3].includes(missed.revision) || elapsedMs(owner.startsAt, missed.since) < 300_000 ||
+      elapsedMs(missed.since, guide.serverTime) < 0) return invalid();
+  if (guide.kind === 'reserved' && missed.selection === 'standby') return;
+  if (guide.kind === 'replay' && missed.revision === 1 && missed.selection === 'backup-replay') return;
+  const stream = guide.live[0];
+  if (guide.kind !== 'live' || !stream ||
+      !((missed.revision === 2 && missed.selection === 'backup-live') ||
+        (missed.revision === 3 && missed.selection === 'original')) ||
+      !stream.broadcasterId || !['curated', 'startgg-active-set', 'vip-category'].includes(stream.evidence) ||
+      elapsedMs(stream.verifiedAt, guide.serverTime) < 0 || elapsedMs(stream.verifiedAt, stream.expiresAt) > 180_000) return invalid();
+}
+
 /** Validate Junes' selection against its own clock and plan. Never infer a fallback on a bad read. */
 export function readChannelGuide(value: unknown, requestedGameId: number): ChannelGuide {
   const guide = value as ChannelGuide | null;
@@ -83,14 +116,28 @@ export function readChannelGuide(value: unknown, requestedGameId: number): Chann
   const now = instant(guide.serverTime);
   const transition = guide.nextTransitionAt === null ? null : instant(guide.nextTransitionAt);
   if (transition !== null && transition <= now) return invalid();
-  const { kind, live, replay, offsetSeconds } = guide;
+  const { kind, live, replay, offsetSeconds, missedStart } = guide;
   if (kind !== 'replay' && (replay !== null || offsetSeconds !== null)) return invalid();
   const owner = guide.liveWindow;
+  if (owner != null) validateLiveWindow(owner, now);
+  if (missedStart !== undefined) validateMissedStart(guide, missedStart);
   let boundary = Infinity;
   if (owner != null) {
-    validateLiveWindow(owner, now);
     const start = instant(owner.startsAt), end = instant(owner.endsAt);
     if (start <= now) {
+      // Only this explicit exception may expose a recording during a protected window.
+      if (missedStart?.selection === 'backup-replay') {
+        validatePlan(guide, now);
+        const [slot] = guide.slots;
+        if (guide.slots.length !== 1 || live.length || guide.reservations.length || !slot.sourceStartsAt ||
+            guide.startsAt !== slot.startsAt || guide.endsAt !== slot.endsAt ||
+            elapsedMs(slot.startsAt, guide.serverTime) < 0 ||
+            elapsedMs(slot.sourceStartsAt, slot.startsAt) !== Math.max(0, elapsedMs(slot.sourceStartsAt, missedStart.since)) ||
+            elapsedMs(slot.sourceStartsAt, slot.endsAt) !== Math.min(slot.video.durationSeconds * 1000,
+              elapsedMs(slot.sourceStartsAt, owner.endsAt))) return invalid();
+        validateReplay(guide, slot, transition);
+        return guide;
+      }
       // A protected slot can exist even before the first replay publication.
       const [hold] = guide.reservations;
       if (instant(guide.startsAt) !== start || instant(guide.endsAt) !== end ||
@@ -117,12 +164,7 @@ export function readChannelGuide(value: unknown, requestedGameId: number): Chann
   const reservation = guide.reservations.find(current);
   const slot = guide.slots.find(current);
   if (kind === 'replay') {
-    if (!slot || !replay || !replay.video || typeof replay.video !== 'object' ||
-        replay.startsAt !== slot.startsAt || replay.endsAt !== slot.endsAt ||
-        (replay.sourceStartsAt ?? null) !== (slot.sourceStartsAt ?? null) ||
-        transition !== Date.parse(slot.endsAt) ||
-        offsetSeconds !== Math.floor((now - instant(slot.sourceStartsAt ?? slot.startsAt)) / 1000) ||
-        Object.entries(slot.video).some(([key, field]) => Reflect.get(replay.video, key) !== field)) return invalid();
+    validateReplay(guide, slot, transition);
   } else if (kind === 'reserved') {
     if (!reservation || transition !== Math.min(boundary, Date.parse(reservation.endsAt))) return invalid();
   } else if (kind !== 'empty' || slot || reservation ||

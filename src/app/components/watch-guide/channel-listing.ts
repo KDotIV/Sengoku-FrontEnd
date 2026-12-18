@@ -93,18 +93,25 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   const owner = row.owner ?? (window && Date.parse(window.startsAt) <= now ? window : undefined);
   const kind = owner && !guide ? 'reserved' : guide?.kind ?? row.status;
   const live = guide?.live ?? [];
-  const stream = selectedLive ?? (live.length === 1 ? live[0] : null);
+  const stream = live.length === 1 ? live[0] : selectedLive;
+  const selection = guide?.missedStart?.selection;
+  const backup = selection === 'backup-live' ? 'Backup live' : selection === 'backup-replay' ? 'Backup replay' : null;
   const plan = guide ? [...guide.slots, ...guide.reservations].map(slotListing)
     .filter(slot => slot.end > now).sort((a, b) => a.start - b.start) : [];
   const scheduled = plan.find(slot => slot.start <= now);
-  const current = owner ? slotListing(owner) : kind === 'replay' || kind === 'reserved' ? scheduled : null;
+  const reservation = owner ? slotListing(owner) : null;
+  // A backup replay has its own clipped interval. A backup live feed has no published start time.
+  const current = reservation && !backup ? reservation : kind === 'replay' || kind === 'reserved' ? scheduled : null;
   const when = current?.when ?? '';
   const airtime = current ? time.formatRange(current.start, current.end) : '';
   const reserved = kind === 'reserved';
   let title: string, label: string, standby: StandbyMessage | null = null;
   if (kind === 'live') {
-    title = owner?.title ?? (stream ? liveName(stream) : live.length + ' live broadcasts');
-    label = stream ? 'Live · ' + providerName(stream.provider) : 'Live';
+    title = owner && !backup ? owner.title : stream ? liveName(stream) : live.length + ' live broadcasts';
+    label = stream ? (backup ?? 'Live') + ' · ' + providerName(stream.provider) : 'Live';
+  } else if (guide?.replay && (!owner || selection === 'backup-replay')) {
+    title = guide.replay.video.title;
+    label = (backup ?? 'Replay') + ' · ' + providerName(guide.replay.video.provider);
   } else if (owner) {
     title = owner.title;
     label = 'Reserved';
@@ -112,9 +119,6 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
       label: 'BROADCAST STANDBY', testPattern: true,
       description: 'This time is reserved for ' + title + '. Coverage will start here when available.'
     };
-  } else if (guide?.replay) {
-    title = guide.replay.video.title;
-    label = 'Replay · ' + providerName(guide.replay.video.provider);
   } else if (kind === 'unavailable') {
     title = 'Channel unavailable';
     label = 'Signal interrupted';
@@ -149,9 +153,9 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   if (owner) {
     const active = display.find(slot => slot.key === owner.airingId);
     if (active) {
-      active.confirmed = kind === 'live';
+      active.confirmed = kind === 'live' && !backup;
       active.reserved = !active.confirmed;
-      active.label = active.confirmed ? 'Live now' : 'Reserved · Standby';
+      active.label = active.confirmed ? 'Live now' : 'Reserved · ' + (backup ?? 'Standby');
     }
   } else if (kind === 'live') {
     // Unscheduled live has no program end. Suppress the displaced item without
@@ -167,7 +171,7 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   return {
     id: row.channel.gameId, name: row.channel.name, number: String(index + 1).padStart(2, '0'),
     kind, title, label, when, airtime, standby, upcoming, live, stream, available: !!guide || !!owner, owner,
-    plan: display, weekly, todayEnds,
+    plan: display, weekly, todayEnds, backupFor: backup ? reservation : null,
     serverTime: useWeekClock ? weekTime : now > 0 ? now : null,
     observedAt: useWeekClock ? weekly?.observedAt : row.observedAt
   };

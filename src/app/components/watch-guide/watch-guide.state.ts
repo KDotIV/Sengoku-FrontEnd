@@ -185,6 +185,22 @@ export class WatchGuideState {
   });
 
   constructor() {
+    const disconnect = this.viewer.onRestriction((id, data) => {
+      const poll = this.polls.get(id);
+      if (!poll || !poll.locks.merge(data, poll.now, poll.busy)) return;
+      if (poll.now < 0) return;
+      this.armBoundary(id, poll);
+      const row = this.rows().find(item => item.channel.gameId === id);
+      const owner = poll.owner;
+      if (!owner || !row) return;
+      const progress = poll.locks.restriction(owner)?.progress;
+      if (row.owner !== owner || (row.guide && row.guide.kind !== 'reserved' && progress &&
+          (progress.standby || progress.revision !== row.guide.missedStart?.revision))) {
+        // The paired window can invalidate playback, never authorize it. Keep
+        // the current poll and expiry so a message adds no network traffic.
+        this.update(id, 'loading');
+      }
+    });
     if (!this.viewer.compact) {
       try { this.savedId = Number(localStorage.getItem(lastChannelKey)) || undefined; }
       catch { /* Storage is optional in private or restricted browsers. */ }
@@ -199,6 +215,7 @@ export class WatchGuideState {
     this.document.addEventListener('visibilitychange', visibility);
     window.addEventListener('online', reconnect);
     inject(DestroyRef).onDestroy(() => {
+      disconnect();
       this.document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('online', reconnect);
       this.pause();
@@ -446,7 +463,9 @@ export class WatchGuideState {
     const row = this.rows().find(item => item.channel.gameId === id);
     const owner = poll.owner;
     if (!row || (!changed && owner === row.owner)) return;
-    if (owner !== row.owner || (owner && row.guide && !poll.locks.accepts(owner, row.guide))) {
+    // An unchanged lock already vetted the current guide. A weekly refresh
+    // is not new playback evidence and must not replay a revision decision.
+    if (owner !== row.owner) {
       clearTimeout(poll.expiry);
       this.update(id, 'loading');
       this.enqueue(id);
@@ -527,6 +546,7 @@ export class WatchGuideState {
           return;
         }
         poll.version = guide.version;
+        if (owner && guide.missedStart) this.viewer.shareRestriction(id, poll.locks.restriction(owner));
         // API order carries no rank. Keep the viewer's choice while eligible,
         // otherwise choose deterministically, independent of response order.
         if (!guide.live.some(item => liveSession(item) === poll.preference())) {

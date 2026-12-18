@@ -155,6 +155,7 @@ async function setup(page: Page) {
     }
     const match = path.match(/^\/junes\/api\/tv\/channels\/(\d+)\/guide$/);
     if (!match) { data.errors.push(path); return route.abort(); }
+    expect(url.search).toBe('?missedStart=1');
     const gameId = Number(match[1]);
     if (request.frame().page() === page) data.reads.push(gameId);
     else data.popupReads.push(gameId);
@@ -164,13 +165,14 @@ async function setup(page: Page) {
   return data;
 }
 
-async function popOut(page: Page, gameId: number) {
+async function popOut(page: Page, gameId: number, initial: 'playing' | 'reserved' = 'playing') {
   const opened = page.context().waitForEvent('page');
   await page.getByRole('button', { name: 'Pop out', exact: true }).click();
   const popup = await opened;
   await expect(popup).toHaveURL(new RegExp(`/watch-guide/popout/${gameId}(?:[?#]|$)`));
   await expect(popup).toHaveTitle('TV_FGC Player | BattleLedger');
-  await expect(popup.locator('app-watch-guide-player iframe')).toHaveAttribute('data-playing', 'true');
+  if (initial === 'reserved') await expect(popup.locator('.on-air strong')).toHaveText('Reserved');
+  else await expect(popup.locator('app-watch-guide-player iframe')).toHaveAttribute('data-playing', 'true');
   await expect(page.locator('app-watch-guide-player iframe')).toHaveCount(0);
   await expect(popup.getByRole('navigation')).toHaveCount(0);
   await expect(popup.getByRole('slider')).toBeHidden();
@@ -307,7 +309,7 @@ test('waits out a guide 429 and recovers only the selected and newly visible cha
   const initial = roster.map(item => item.gameId);
   expect(data.reads).toEqual(initial);
   let rejected = 0;
-  await page.route('**/channels/18/guide', route => {
+  await page.route('**/channels/18/guide?missedStart=1', route => {
     rejected++;
     return route.fulfill({ status: 429, headers: { 'Retry-After': '10' }, json: {} });
   });
@@ -323,7 +325,7 @@ test('waits out a guide 429 and recovers only the selected and newly visible cha
   await page.clock.fastForward(7000);
   expect(rejected).toBe(1);
   expect(data.reads).toEqual(initial);
-  await page.unroute('**/channels/18/guide');
+  await page.unroute('**/channels/18/guide?missedStart=1');
   data.guides.set(18, { ...live(18), version: 3, serverTime: '2026-12-12T18:05:30Z' });
   await page.clock.fastForward(3000);
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
@@ -773,6 +775,130 @@ for (const { gameId, detached } of [{ gameId: 114292, detached: false }, { gameI
   });
 }
 
+for (const detached of [false, true]) {
+  test(`follows missed-start revisions at one guide version in the ${detached ? 'pop-out and handback' : 'main viewer and reload'}`, async ({ page }) => {
+    const data = await setup(page);
+    data.channels = [roster[0]];
+    const { gameId } = roster[0];
+    const reservation = { startsAt: '2026-12-12T18:00:00Z', endsAt: '2026-12-12T19:00:00Z' };
+    const windowSlot = liveWindow(reservation);
+    const miss = { airingId: windowSlot.airingId, since: '2026-12-12T18:05:05Z' };
+    const recording = youtubeReplay(gameId);
+    const reserved: ChannelGuide = {
+      ...empty(gameId), ...reservation, version: recording.version, publishedAt: recording.publishedAt,
+      reservations: [reservation], liveWindow: windowSlot, kind: 'reserved', nextTransitionAt: reservation.endsAt
+    };
+    const replaySlot = { ...recording.replay!, sourceStartsAt: recording.replay!.startsAt, startsAt: miss.since };
+    const replayBackup: ChannelGuide = {
+      ...reserved, kind: 'replay', serverTime: '2026-12-12T18:05:15Z', offsetSeconds: 315,
+      startsAt: replaySlot.startsAt, endsAt: replaySlot.endsAt, nextTransitionAt: replaySlot.endsAt,
+      reservations: [], slots: [replaySlot], replay: replaySlot,
+      missedStart: { ...miss, revision: 1, selection: 'backup-replay' }
+    };
+    const alternate = { ...live(gameId).live[0], title: 'Alternate tournament', evidence: 'startgg-active-set',
+      broadcasterId: '12345', verifiedAt: '2026-12-12T18:05:20Z' };
+    const liveBackup: ChannelGuide = {
+      ...reserved, kind: 'live', serverTime: '2026-12-12T18:05:25Z', nextTransitionAt: alternate.expiresAt,
+      live: [alternate], missedStart: { ...miss, revision: 2, selection: 'backup-live' }
+    };
+    const original = { ...alternate, title: windowSlot.title, broadcasterId: '67890', key: 'originalchannel', sessionId: '1002' };
+    const reclaim: ChannelGuide = {
+      ...liveBackup, serverTime: '2026-12-12T18:05:45Z', live: [original],
+      missedStart: { ...miss, revision: 3, selection: 'original' }
+    };
+    data.guides.set(gameId, reserved);
+    await page.goto('/watch-guide');
+    await expect(page.locator('.on-air strong')).toHaveText('Reserved');
+    data.guides.set(gameId, { ...reserved, serverTime: '2026-12-12T18:05:02Z' });
+    const viewer = detached ? await popOut(page, gameId, 'reserved') : page;
+    const stream = viewer.locator('.stream-view');
+    const frame = stream.locator('iframe');
+    const heading = stream.locator('.stream-identity h2');
+    const reads = detached ? data.popupReads : data.reads;
+    expect(reads).toEqual([gameId]);
+    const afterGuide = async (target: Page) => {
+      const response = await target.waitForResponse(`**/channels/${gameId}/guide?missedStart=1`);
+      await response.finished();
+      // A rejected update can leave the prior standby label unchanged. Allow
+      // the new response to render before checking for an unauthorized player.
+      await target.evaluate(() => new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    };
+    const refresh = async (guide: ChannelGuide) => {
+      const count = reads.length;
+      data.guides.set(gameId, guide);
+      const rendered = afterGuide(viewer);
+      await viewer.evaluate(() => window.dispatchEvent(new Event('online')));
+      await rendered;
+      expect(reads).toHaveLength(count + 1);
+    };
+    const standby = async (target: Page) => {
+      await expect(target.locator('.on-air strong')).toHaveText('Reserved');
+      await expect(target.locator('.stream-identity h2')).toHaveText(windowSlot.title);
+      await expect(target.locator('.stream-view :is(iframe, a, select, [role="timer"])')).toHaveCount(0);
+    };
+    const playing = async (title: string, id: string) => {
+      await expect(heading).toHaveText(title);
+      await expect(frame).toHaveCount(1);
+      await expect(frame).toHaveAttribute('data-media', id);
+      await expect(frame).toHaveAttribute('data-playing', 'true');
+      await expect(frame).toHaveAttribute('data-muted', 'true');
+      if (detached) await expect(page.locator('.stream-view iframe')).toHaveCount(0);
+    };
+    await standby(viewer);
+    await refresh(replayBackup);
+    await playing(replaySlot.video.title, replaySlot.video.videoId);
+    await expect(stream.locator('.on-air strong')).toHaveText('Backup replay · YouTube');
+    // Ten seconds after authorization, join 315 seconds into the underlying recording.
+    await expect(frame).toHaveAttribute('data-position', /^31[5-9]$/);
+    await refresh(liveBackup);
+    await playing(alternate.title, alternate.key);
+    await expect(stream.locator('.on-air strong')).toHaveText('Backup live · Twitch');
+    await expect(frame).not.toHaveAttribute('data-position', /.+/);
+    if (!detached) {
+      await expect(page.locator('.track .slot.planned strong')).toHaveText(windowSlot.title);
+      await expect(page.locator('.track .confirmed')).toHaveCount(0);
+    }
+    await stream.getByRole('button', { name: 'Schedule', exact: true }).click();
+    const details = viewer.getByRole('dialog');
+    await expect(details).toContainText(windowSlot.title);
+    await expect(details).toContainText(alternate.title);
+    await viewer.keyboard.press('Escape');
+    await refresh({ ...reserved, serverTime: '2026-12-12T18:05:30Z',
+      missedStart: { ...miss, revision: 2, selection: 'standby' } });
+    await standby(viewer);
+    // A newer clock cannot reopen recording eligibility after the live backup is pinned.
+    await refresh({ ...replayBackup, serverTime: '2026-12-12T18:05:35Z', offsetSeconds: 335 });
+    await standby(viewer);
+    await refresh({ ...liveBackup, serverTime: '2026-12-12T18:05:40Z' });
+    await playing(alternate.title, alternate.key);
+    await refresh(reclaim);
+    await playing(original.title, original.key);
+    await expect(stream.locator('.on-air strong')).toHaveText('Live · Twitch');
+    expect(reads).toHaveLength(7);
+
+    // A fresh parent read or reload must remember the highest revision, even if
+    // the popup was the only surface that observed the original's return.
+    data.guides.set(gameId, { ...liveBackup, serverTime: '2026-12-12T18:05:50Z' });
+    const returned = afterGuide(page);
+    if (detached) {
+      const closed = viewer.waitForEvent('close');
+      await viewer.getByRole('button', { name: 'Return to TV_FGC', exact: true }).click();
+      await closed;
+    } else await page.reload();
+    await returned;
+    expect(data.reads).toHaveLength(detached ? 2 : 8);
+    await standby(page);
+    if (!detached) {
+      await refresh({ ...reclaim, serverTime: '2026-12-12T18:05:55Z', missedStart: undefined });
+      await standby(page);
+      await refresh({ ...reclaim, serverTime: '2026-12-12T18:06:00Z' });
+      await playing(original.title, original.key);
+    }
+    expect(data.errors).toEqual([]);
+  });
+}
+
 test('keeps one player through same-version commentary, a live break and timed replay rejoin', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 760 });
   const data = await setup(page);
@@ -785,7 +911,7 @@ test('keeps one player through same-version commentary, a live break and timed r
   await frame.evaluate(el => el.dataset['original'] = 'yes');
   const refresh = async (guide: ChannelGuide) => {
     data.guides.set(18, guide);
-    const response = page.waitForResponse('**/channels/18/guide');
+    const response = page.waitForResponse('**/channels/18/guide?missedStart=1');
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await (await response).finished();
   };

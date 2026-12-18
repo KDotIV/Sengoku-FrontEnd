@@ -1,5 +1,11 @@
 # TV_FGC integration — Junes, Backend and Frontend handoff
 
+## December 18 · Missed starts
+
+The [missed-start exception](watch-guide-missed-start.md) applies only to
+an airing that has never gone live. Only an explicit Junes guide decision
+can open a backup. The exclusive rules below still cover every other case.
+
 ## Sunday, December 13
 
 ### Exclusive live windows

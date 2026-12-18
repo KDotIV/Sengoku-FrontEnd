@@ -36,6 +36,14 @@ export interface ReplaySlot extends ReservedSlot {
 }
 export type LiveWindow = WeekProgram & { kind: 'plannedLive' };
 
+/** A selection for this one reserved airing. Revision is independent of the plan version. */
+export interface MissedStart {
+  airingId: string;
+  since: string;
+  revision: 1 | 2 | 3;
+  selection: 'backup-replay' | 'backup-live' | 'original' | 'standby';
+}
+
 /** Server-selected programming. A version can remain unchanged when eligibility changes. */
 export interface ChannelGuide {
   gameId: number;
@@ -45,6 +53,7 @@ export interface ChannelGuide {
   endsAt: string | null;
   reservations: ReservedSlot[];
   liveWindow?: LiveWindow | null;
+  missedStart?: MissedStart;
   slots: ReplaySlot[];
   serverTime: string;
   kind: 'live' | 'reserved' | 'replay' | 'empty';

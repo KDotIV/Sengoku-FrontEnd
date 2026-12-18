@@ -50,9 +50,10 @@ describe('Connected TV_FGC state', () => {
   let state: WatchGuideState;
   let http: HttpTestingController;
   let hidden: boolean;
+  let receiveRestriction: (id: number, data: unknown) => void;
   const url = environment.junesApiUrl + '/api/tv/channels';
   const catalogue = () => http.expectOne(url);
-  const read = (gameId = 18) => http.expectOne(url + '/' + gameId + '/guide');
+  const read = (gameId = 18) => http.expectOne(url + '/' + gameId + '/guide?missedStart=1');
   const offline = { status: 503, statusText: 'Unavailable' };
   const limited = { status: 429, statusText: 'Too Many Requests' };
   const visibility = (hide: boolean) => {
@@ -70,7 +71,11 @@ describe('Connected TV_FGC state', () => {
       spyOn(Storage.prototype, 'setItem');
       spyOn(Storage.prototype, 'removeItem');
       TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), WatchGuideState,
-        { provide: WatchGuideWindow, useValue: { compact: gameId !== undefined, gameId, initial: {} } }] });
+        { provide: WatchGuideWindow, useValue: { compact: gameId !== undefined, gameId, initial: {},
+          onRestriction: (receive: typeof receiveRestriction) => {
+            receiveRestriction = receive;
+            return () => {};
+          }, shareRestriction: () => {} } }] });
       http = TestBed.inject(HttpTestingController);
       state = TestBed.inject(WatchGuideState);
       try {
@@ -397,6 +402,79 @@ describe('Connected TV_FGC state', () => {
       http.expectNone(() => true);
     }
   }));
+
+  it('stops an unprotected player on a paired restriction, then waits for its own matching response', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush(replay());
+    expect(state.media()?.kind).toBe('replay');
+    tick(1000);
+    state.retry(18);
+    const pending = read();
+    const reservation = { startsAt: at(-300), endsAt: at(600) };
+    const active = { ...owner, ...reservation };
+    const source = { ...stream, broadcasterId: '555' };
+    const progress = { revision: 2, since: at(0), serverTime: at(1), standby: false, backup: source };
+    receiveRestriction(18, { owner: active, progress });
+    expect(state.media()).toBeNull();
+    expect(state.selected()?.owner).toEqual(active);
+    http.expectNone(() => true);
+    pending.flush({ ...live(1, [source]), ...reservation, liveWindow: active, reservations: [reservation],
+      missedStart: { airingId: active.airingId, revision: 2, since: at(0), selection: 'backup-live' } });
+    expect(state.media()?.id).toBe(source.key);
+    receiveRestriction(18, { owner: active, progress: { ...progress, serverTime: at(2), standby: true } });
+    expect(state.media()).toBeNull();
+    http.expectNone(() => true);
+  }));
+
+  for (const compact of [false, true]) {
+    it('keeps missed-start progress across week updates, hidden resume, expiry and failure in ' +
+        (compact ? 'the pop-out' : 'the guide'), scenario(() => {
+      catalogue().flush(lineup.slice(0, 1));
+      const active = { ...owner, startsAt: at(-300), endsAt: at(600) };
+      const miss = { airingId: owner.airingId, since: at(0) };
+      const reservation = { startsAt: active.startsAt, endsAt: active.endsAt };
+      const source = replay(1, -1500);
+      source.replay!.video.verifiedAt = at(-1600);
+      const fragment = { ...source.replay!, startsAt: miss.since, sourceStartsAt: source.startsAt };
+      const recording: ChannelGuide = {
+        ...source, startsAt: fragment.startsAt, slots: [fragment], replay: fragment, liveWindow: active,
+        missedStart: { ...miss, revision: 1, selection: 'backup-replay' }
+      };
+      read().flush(recording);
+      expect(state.media()?.offsetSeconds).toBe(1501);
+      expect(state.media()?.startedAt).toBe(-1_501_000);
+      const week = structuredClone(weekFixture);
+      week.days[0].programs = [active, { ...owner, startsAt: at(700), endsAt: at(780),
+        airingId: '00000001-0001-4000-8000-000000000009' }];
+      state.rememberWeek({ ...week, serverTime: at(1) }, performance.now());
+      expect(state.media()?.kind).toBe('replay');
+      http.expectNone(() => true);
+      const alternate = { ...stream, broadcasterId: '555', expiresAt: at(8), verifiedAt: at(1) };
+      const backup: ChannelGuide = { ...live(2, [alternate]), ...reservation, liveWindow: active,
+        reservations: [reservation], missedStart: { ...miss, revision: 2, selection: 'backup-live' } };
+      tick(1000);
+      state.retry(18);
+      read().flush(backup);
+      expect(state.media()?.kind).toBe('live');
+      tick(6000);
+      expect(state.media()).toBeNull();
+      read().flush(null, offline);
+      visibility(true);
+      tick(1000);
+      visibility(false);
+      if (compact) catalogue().flush(lineup.slice(0, 1));
+      read().flush({ ...recording, serverTime: at(9), offsetSeconds: 1509 });
+      expect(state.media()).toBeNull();
+      expect(state.selected()?.owner).toEqual(active);
+      const reclaim = { ...alternate, key: 'original', broadcasterId: '666', expiresAt: at(32) };
+      tick(1000);
+      state.retry(18);
+      read().flush({ ...backup, live: [reclaim], serverTime: at(10), nextTransitionAt: reclaim.expiresAt,
+        missedStart: { ...miss, revision: 3, selection: 'original' } });
+      expect(state.media()?.id).toBe('original');
+      expect(state.media()?.kind).toBe('live');
+    }, compact ? '18' : undefined));
+  }
 
   it('vetoes stale and rival guides inside a weekly lock, never playing from weekly metadata', scenario(() => {
     catalogue().flush(lineup.slice(0, 1));

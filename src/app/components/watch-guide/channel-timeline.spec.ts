@@ -124,3 +124,79 @@ describe('Channel timeline', () => {
     expect(weekly.plan[1].confirmed).toBeFalse();
   });
 });
+
+describe('Missed-start channel listings', () => {
+  const week = structuredClone(weekFixture);
+  const owner = { ...week.days[0].programs[2], kind: 'plannedLive' as const };
+  const { startsAt, endsAt, airingId } = owner;
+  const since = '2026-11-01T05:35:00Z';
+  const held: ChannelGuide = { ...standby, kind: 'reserved', liveWindow: owner, startsAt, endsAt,
+    reservations: [{ startsAt, endsAt }], nextTransitionAt: endsAt, serverTime: '2026-11-01T05:40:00Z' };
+  const weekly = { week, plan: weekListings(week), status: 'ready' as const, observedAt: 0 };
+  const withWeek = (guide: ChannelGuide) => channelListing({
+    channel, guide, owner, windows: [owner], observedAt: 100, status: 'ready'
+  }, 0, null, weekly);
+
+  it('shows the clipped recording in the viewer while preserving the whole original slot in the week', () => {
+    const fragment = {
+      sourceStartsAt: '2026-11-01T05:00:00Z', startsAt: since, endsAt: '2026-11-01T05:55:00Z',
+      video: { provider: 'youtube' as const, gameId: 18, tournamentId: 123, videoId: 'abcdefghijk',
+        broadcasterId: 'UCabcdefghijklmnopqrstuv', title: 'Earlier finals', durationSeconds: 3300, available: true,
+        verifiedAt: '2026-11-01T04:30:00Z', validUntil: '2026-11-01T07:00:00Z' }
+    };
+    const guide: ChannelGuide = { ...held, kind: 'replay', publishedAt: '2026-11-01T04:45:00Z',
+      startsAt: fragment.startsAt, endsAt: fragment.endsAt, slots: [fragment], replay: fragment,
+      reservations: [], offsetSeconds: 2400, nextTransitionAt: fragment.endsAt,
+      missedStart: { airingId, since, revision: 1, selection: 'backup-replay' } };
+    const normal = listing({ ...guide, liveWindow: null, missedStart: undefined });
+    for (const item of [listing(guide), withWeek(guide)]) {
+      expect(item.title).toBe(fragment.video.title);
+      expect(item.label).toBe('Backup replay · YouTube');
+      expect(item.standby).toBeNull();
+      expect(item.when).toBe(normal.when);
+      expect(item.airtime).toBe(normal.airtime);
+      expect(item.backupFor?.title).toBe(owner.title);
+      expect(item.plan[0]).toEqual(jasmine.objectContaining({
+        key: airingId, title: owner.title, start: Date.parse(startsAt), end: Date.parse(endsAt),
+        label: 'Reserved · Backup replay', planned: true, reserved: true, confirmed: false
+      }));
+      expect(item.plan.some(slot => slot.title === fragment.video.title)).toBeFalse();
+    }
+  });
+
+  it('shows backup title changes without confirming the scheduled event until it reclaims', () => {
+    const stream = { provider: 'twitch' as const, key: 'alt_feed', title: 'Regional top eight',
+      sessionId: '111', broadcasterId: '222', evidence: 'curated',
+      verifiedAt: held.serverTime, expiresAt: '2026-11-01T05:42:00Z' };
+    for (const title of [stream.title, 'Regional commentary', null]) {
+      const item = withWeek({ ...held, kind: 'live', live: [{ ...stream, title }], nextTransitionAt: stream.expiresAt,
+        missedStart: { airingId, since, revision: 2, selection: 'backup-live' } });
+      expect(item.label).toBe('Backup live · Twitch');
+      expect(item.title).toBe(title ?? stream.key);
+      expect(item.when).toBe('');
+      expect(item.standby).toBeNull();
+      expect(item.plan[0]).toEqual(jasmine.objectContaining({
+        title: owner.title, label: 'Reserved · Backup live', reserved: true, confirmed: false
+      }));
+    }
+    const original = withWeek({ ...held, kind: 'live', nextTransitionAt: stream.expiresAt,
+      live: [{ ...stream, key: 'main_feed', sessionId: '333', broadcasterId: '444', title: 'Commentary' }],
+      missedStart: { airingId, since, revision: 3, selection: 'original' } });
+    expect(original.title).toBe(owner.title);
+    expect(original.label).toBe('Live · Twitch');
+    expect(original.backupFor).toBeNull();
+    expect(original.plan[0].confirmed).toBeTrue();
+    expect(weekly.plan.find(slot => slot.key === airingId)?.label).toBe('Expected live');
+  });
+
+  it('keeps the reservation on standby at every revision without advertising a replay', () => {
+    for (const revision of [1, 2, 3] as const) {
+      const item = withWeek({ ...held, missedStart: { airingId, since, revision, selection: 'standby' } });
+      expect(item.title).toBe(owner.title);
+      expect(item.backupFor).toBeNull();
+      expect(item.standby?.label).toBe('BROADCAST STANDBY');
+      expect(item.standby?.nextReplay).toBeUndefined();
+      expect(item.plan[0].label).toBe('Reserved · Standby');
+    }
+  });
+});

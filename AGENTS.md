@@ -284,6 +284,12 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   source, recording or countdown. Only a fresh guide may start or restore
   playback, including at the end of a lock. See the
   [timeline handoff](docs/watch-guide-timeline-handoff.md#exclusive-programming).
+- The [December 18 missed-start exception](docs/watch-guide-missed-start.md)
+  applies only when Junes explicitly authorizes backup coverage for a slot
+  the original has never claimed. Both viewers use `/guide?missedStart=1`.
+  Preserve the original listing and the highest revision through the slot.
+  After a live backup is pinned, only the original can replace it. Once the
+  original claims the slot, keep its exclusive protection through the end.
 - Preserve [paced public reads](docs/watch-guide-integration-handoff.md#frontend-request-controls).
   Refresh selected, visible and open-detail games, defer offscreen work,
   reuse valid weekly snapshots and honor shared cooldowns. Keep synthetic

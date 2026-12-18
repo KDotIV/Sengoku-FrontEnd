@@ -25,6 +25,15 @@ describe('Eastern live window locks', () => {
   const live = (stream = twitch): ChannelGuide => ({
     ...reserved, kind: 'live', live: [stream], nextTransitionAt: stream.expiresAt
   });
+  const alternate = { ...twitch, broadcasterId: '1234', key: 'alternate' };
+  const original = { ...twitch, broadcasterId: '5678' };
+  const since = '2026-12-14T04:35:00Z';
+  const decision = (revision: 1 | 2 | 3, seconds: number, feed?: LiveStream): ChannelGuide => ({
+    ...(feed ? live(feed) : reserved),
+    serverTime: new Date(now + seconds * 1000).toISOString(),
+    missedStart: { airingId: owner.airingId, revision, since,
+      selection: !feed ? 'standby' : revision === 2 ? 'backup-live' : 'original' }
+  });
   let storage: Map<string, string>;
   let locks: LiveWindowLocks;
 
@@ -93,6 +102,73 @@ describe('Eastern live window locks', () => {
     expect(reload.accepts(owner, live({ ...twitch, sessionId: 'session-2' }))).toBeTrue();
     expect(reload.accepts(owner, live({ ...twitch, key: 'other' }))).toBeFalse();
     expect(reload.accepts(owner, live(youtube))).toBeFalse();
+  });
+
+  it('pins alternate session, account and key through standby and ignores equal-time contradictions', () => {
+    locks.remember(now, [owner]);
+    expect(locks.accepts(owner, decision(2, 0, alternate))).toBeTrue();
+    expect(locks.accepts(owner, decision(2, 1))).toBeTrue();
+    expect(locks.accepts(owner, decision(2, 1, alternate))).toBeFalse();
+    for (const change of [{key: 'substitute'}, {sessionId: 'different'}, {broadcasterId: '9876'}]) {
+      expect(locks.accepts(owner, decision(2, 2, { ...alternate, ...change }))).toBeFalse();
+    }
+    const renewed = decision(2, 3, { ...alternate, title: 'Commentary' });
+    expect(locks.accepts(owner, { ...renewed, missedStart: {
+      ...renewed.missedStart!, since: '2026-12-14T04:35:01Z'
+    } })).toBeFalse();
+    expect(locks.accepts(owner, renewed)).toBeTrue();
+    expect(locks.accepts(owner, decision(1, 4))).toBeFalse();
+    expect(locks.accepts(owner, decision(3, 2, original))).toBeFalse();
+    expect(locks.accepts(owner, decision(3, 4, original))).toBeTrue();
+    expect(locks.accepts(owner, decision(3, 5))).toBeTrue();
+    expect(locks.accepts(owner, decision(3, 6, alternate))).toBeFalse();
+    expect(locks.accepts(owner, decision(3, 7, { ...original, broadcasterId: '555' }))).toBeFalse();
+    expect(locks.accepts(owner, decision(3, 8, original))).toBeTrue();
+  });
+
+  it('carries only restrictions through reload and between the paired viewers, expiring at the owner end', () => {
+    locks.remember(now, [owner]);
+    expect(locks.accepts(owner, decision(2, 1, alternate))).toBeTrue();
+    const child = new LiveWindowLocks(18);
+    child.remember(now, []);
+    expect(child.accepts(owner, decision(2, 2, { ...alternate, sessionId: 'different' }))).toBeFalse();
+    expect(child.accepts(owner, decision(3, 3))).toBeTrue();
+    const saved = child.restriction(child.windows[0])!;
+    expect(locks.merge({ ...saved, owner: next }, now, false)).toBeFalse();
+    expect(locks.merge(saved, now, false)).toBeTrue();
+    expect(locks.accepts(owner, decision(2, 4, alternate))).toBeFalse();
+    expect(locks.accepts(owner, { ...live(), serverTime: decision(3, 5).serverTime })).toBeFalse();
+    expect(locks.accepts(owner, decision(3, 6, original))).toBeTrue();
+    const reload = new LiveWindowLocks(18);
+    reload.remember(now, []);
+    expect(reload.accepts(owner, decision(3, 7, alternate))).toBeFalse();
+    expect(reload.accepts(owner, decision(3, 7, { ...original, sessionId: 'renewed' }))).toBeTrue();
+    expect(reload.remember(Date.parse(interval.endsAt), [])).toBeTrue();
+    expect(storage.size).toBe(0);
+  });
+
+  it('protects an airing first seen by a pop-out and confirms a shared batch only once', () => {
+    const child = new LiveWindowLocks(18);
+    child.remember(now, [owner]);
+    const guide = decision(2, 2, alternate);
+    expect(child.accepts(owner, guide)).toBeTrue();
+    const message = child.restriction(child.windows[0]);
+    storage.clear(); // Session storage is independent after the pop-out opens.
+    expect(locks.merge(message, now, true)).toBeTrue();
+    expect(locks.windows).toEqual([owner]);
+    expect(locks.accepts(owner, decision(2, 2))).toBeFalse();
+    expect(locks.accepts(owner, decision(2, 2, original))).toBeFalse();
+    expect(locks.accepts(owner, guide)).toBeTrue();
+    expect(locks.accepts(owner, guide)).toBeFalse();
+    expect(locks.accepts(owner, decision(1, 3))).toBeFalse();
+  });
+
+  it('never opens a backup after an ordinary claim and allows an immediate skip to original', () => {
+    locks.remember(now, [owner]);
+    expect(locks.accepts(owner, live(original))).toBeTrue();
+    expect(locks.accepts(owner, decision(2, 1, alternate))).toBeFalse();
+    expect(locks.accepts(owner, decision(3, 2, original))).toBeTrue();
+    expect(locks.accepts(owner, decision(2, 3, alternate))).toBeFalse();
   });
 
   it('ignores malformed storage and tolerates blocked reads and writes', () => {

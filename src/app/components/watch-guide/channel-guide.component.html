@@ -131,6 +131,10 @@
       <p class="eyebrow">CURRENT STATUS · {{ item.label }}</p>
       <strong>{{ item.title }}</strong>
       @if (item.when) { <p class="dialog-meta">{{ item.when }}</p> }
+      @if (item.backupFor; as event) {
+        <p class="live-note">We’ll switch to {{ event.title }} if it goes live during its scheduled slot.</p>
+        @if (!item.weekly) { <p class="dialog-meta">{{ event.when }}</p> }
+      }
       @if (item.weekly && !item.weekly.week) {
         <p>{{ item.weekly.status === 'loading' ? 'Loading schedule…' : 'Weekly schedule unavailable.' }}</p>
       }
@@ -145,7 +149,7 @@
             </p>
             <strong>{{ slot.title }}</strong>
             <p class="dialog-meta">{{ slot.when }}</p>
-            @if (slot.planned) {
+            @if (slot.planned && slot.key !== item.backupFor?.key) {
               <p class="live-note">This time is reserved for the event. The channel stays on standby if the feed goes offline.</p>
             }
           </article>

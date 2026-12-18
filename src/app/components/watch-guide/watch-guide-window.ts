@@ -6,7 +6,7 @@ export interface ViewerPreferences {
   session?: string;
 }
 
-/** One visible player per guide. The two windows exchange preferences, never playable media. */
+/** One visible player per guide. Exchange preferences and vetoes, never playable media. */
 @Injectable()
 export class WatchGuideWindow {
   private readonly route = inject(ActivatedRoute).snapshot;
@@ -17,11 +17,32 @@ export class WatchGuideWindow {
   readonly detached = signal(false);
   readonly message = signal('');
   private child?: Window;
+  private childGame?: number;
   private monitor?: number;
   private disconnect?: () => void;
   private preferences: ViewerPreferences = {};
   private readonly opener = this.compact ? this.guideOpener() : null;
   readonly initial = this.initialPreferences();
+
+  onRestriction(accept: (id: number, data: unknown) => void): () => void {
+    const receive = (event: MessageEvent) => {
+      const partner = this.compact ? this.opener : this.child;
+      const game = this.compact ? Number(this.gameId) : this.childGame;
+      if (partner && game && event.origin === location.origin && event.source === partner &&
+          event.data?.type === 'watch-guide-restriction' && event.data.gameId === game) {
+        accept(game, event.data.lock);
+      }
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }
+
+  shareRestriction(gameId: number, lock: unknown): void {
+    const target = this.compact ? this.opener : this.child;
+    if (target && !target.closed && (this.compact ? Number(this.gameId) : this.childGame) === gameId) {
+      target.postMessage({ type: 'watch-guide-restriction', gameId, lock }, location.origin);
+    }
+  }
 
   constructor() {
     const cleanup = () => this.close();
@@ -69,6 +90,7 @@ export class WatchGuideWindow {
       this.message.set('Allow pop-ups for BattleLedger and try again.');
       return;
     }
+    this.childGame = gameId;
     this.preferences = preferences;
     this.detached.set(true);
     const receive = (event: MessageEvent) => {
@@ -102,6 +124,7 @@ export class WatchGuideWindow {
     this.disconnect = undefined;
     if (this.child && !this.child.closed) this.child.close();
     this.child = undefined;
+    this.childGame = undefined;
     this.detached.set(false);
     return this.preferences;
   }
