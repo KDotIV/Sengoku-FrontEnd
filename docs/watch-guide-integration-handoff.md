@@ -684,15 +684,39 @@ host `origin` for IFrame API integration. Handle embedding denial 101/150, missi
 Referer/equivalent client identity 153 and `onAutoplayBlocked`; retain a visible
 manual-play/fallback path. See the [official IFrame API reference](https://developers.google.com/youtube/iframe_api_reference), checked December 6, 2026.
 
-The preview's `minStream=200` includes toolbar/footer, so it cannot guarantee a 200px
-media viewport. A 390px phone cannot fit a 400px-wide Twitch embed after page margins.
-Before playback, make splitter limits provider-aware using actual media space. Where
-an embed cannot fit, offer an open-on-provider fallback without forcing page overflow
-or shrinking controls. Preserve aspect ratio/letterboxing; never stretch/crop broadcasts.
+### Mobile player
 
-Fullscreen stays scoped to the selected stream, with visible exit, Escape, external-exit
-sync and denial handling; add real iframe/SDK/Permissions Policy acceptance. Preserve
-keyboard/pointer resizing, visible focus, reduced motion and usable labels at zoom/mobile sizes.
+On the connected guide, a 402 CSS pixel phone previously left 370 pixels for the
+player after margins and borders. The stream now uses the full width through the
+760px breakpoint. The lineup keeps its gutters and horizontal schedule scrolling.
+Both the guide and pop-out reserve the selected provider's minimum video height
+plus room for controls. The actual player box still decides whether an embed fits.
+The preview has no provider and keeps its original sizing.
+
+At less than 400 usable pixels wide, Twitch shows **Rotate to watch** and a
+direct link. Rotating or widening the window loads the eligible player when it
+fits. YouTube can still play in portrait down to its own minimum. Mobile browsers
+may require a tap. Keep the official controls visible and offer **Play** when
+autoplay is blocked.
+
+If native fullscreen is unavailable, **Expand** fills the browser viewport.
+A rejected fullscreen request also uses this layout. **Exit expanded view** or
+Escape restores the inline view. Schedule can open above the expanded player.
+Resizing within the allowed dimensions keeps the same embed.
+
+For local synthetic checks, run `npm run test:e2e:watch-guide -- --grep mobile`
+with Chrome or set `WATCH_GUIDE_BROWSER=webkit` with Playwright WebKit installed.
+Both passed with intercepted guide responses and simulated players.
+
+| Touch viewport in CSS pixels | Local acceptance |
+| --- | --- |
+| 402×874 and 400×640 | One Twitch replay frame survived both resize limits, expansion without native fullscreen, Schedule and return. |
+| 390×844 → 844×390 → portrait | Twitch live loaded on rotation. The in-page view handled a rejected fullscreen request. Selecting YouTube after returning to portrait loaded one live player. |
+| 375×667 | A tap on Play started the YouTube replay after blocked autoplay at the smallest split. |
+
+Physical iPhone verification remains open. Check moving Twitch and YouTube video,
+a tap to start if required, sound, rotation and return from expanded view during
+an approved broadcast. Record any pre-roll separately from program playback.
 
 ## Acceptance matrix and handback
 

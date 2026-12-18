@@ -1,5 +1,18 @@
 .compact { display:flex; flex-direction:column; height:100dvh; overflow:auto; }
 .compact .mini { flex:1; min-height:240px; }
+/* Give only the connected stream the page gutters. Pop-outs already use the full window. */
+.watch-guide:not(.compact) app-watch-stream-view { margin-inline: calc(-1 * var(--page-gutter, 0px)); }
+/* Mobile WebKit can paint a light system picker behind the cream text. */
+.now-controls select {
+  appearance: none;
+  color-scheme: dark;
+  padding-inline-end: 22px;
+  background: #183e83 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff7d4' stroke-width='2'/%3E%3C/svg%3E") right 6px center / 10px no-repeat;
+}
+@media (max-width: 760px) {
+  .now-controls :is(button, select) { min-height:44px; min-width:44px; }
+  .now-controls .sound { min-width:44px; }
+}
 .compact .notice { flex-shrink:0; min-height:0; padding:8px; gap:8px; font-size:13px; }
 .compact > .window-action { align-self:center; margin:12px; }
 .window-action,.away-bar button {
@@ -20,6 +33,6 @@
 .away-bar .bring-back { background:#f6d87c; color:#112044; border-color:#ffefb5; }
 .popout-error { padding:10px 14px; color:white; background:#641e31; }
 @media(max-width:600px) {
-  .window-action { min-width:40px; padding:8px; font-size:16px; }
+  .window-action { min-width:44px; padding:8px; font-size:16px; }
   .action-text { display:none; }
 }

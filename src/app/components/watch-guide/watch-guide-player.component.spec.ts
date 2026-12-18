@@ -152,9 +152,12 @@ describe('TV_FGC player', () => {
   it('measures the usable frame and keeps an external link when it cannot fit', fakeAsync(() => {
     size.width = 390;
     show(twitch);
-    expect(root.textContent).toContain('This player needs more space');
+    expect(root.textContent).toContain('Rotate to watch');
     expect(root.textContent).toContain('Open on Twitch');
-    size.width = 405;
+    size.width = 399;
+    show(twitch);
+    expect(TwitchPlayer.instances.length).toBe(0);
+    size.width = 400;
     size.height = 299;
     show(twitch);
     expect(TwitchPlayer.instances.length).toBe(0);

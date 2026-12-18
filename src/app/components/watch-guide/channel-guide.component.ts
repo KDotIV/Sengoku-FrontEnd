@@ -4,7 +4,7 @@ import { gameById } from '../../shared/game-catalogue';
 import { WatchGuideMastheadComponent } from './watch-guide-masthead.component';
 import { WatchStreamViewComponent } from './watch-stream-view.component';
 import { WatchViewingLayoutComponent } from './watch-viewing-layout.component';
-import { WatchGuidePlayerComponent } from './watch-guide-player.component';
+import { PLAYER_MINIMUM, WatchGuidePlayerComponent } from './watch-guide-player.component';
 import { liveSession, WatchGuideState } from './watch-guide.state';
 import { ViewerPreferences, WatchGuideWindow } from './watch-guide-window';
 import { ChannelLineupComponent } from './channel-lineup.component';
@@ -28,6 +28,11 @@ export class ChannelGuideComponent {
   /** Undefined is the initial muted autoplay, before a viewer has chosen audio. */
   readonly mutePreference = signal(this.viewer.initial.muted);
   readonly state = inject(WatchGuideState);
+  readonly minStream = computed(() => {
+    const media = this.state.media();
+    // Reserve the toolbar (70px), footer (48px), borders and a little rounding room.
+    return media ? PLAYER_MINIMUM[media.provider].height + 128 : 310;
+  });
   private readonly weeks = inject(ChannelWeekState);
   readonly providerName = providerName;
   readonly liveName = liveName;

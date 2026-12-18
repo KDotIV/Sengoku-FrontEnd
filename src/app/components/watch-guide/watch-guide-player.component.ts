@@ -4,10 +4,17 @@ import { createPlayer, loadPlayerSdk, PlayerControls, providerLink, WatchGuideMe
 
 export type { WatchGuideMedia } from './watch-guide-player-sdk';
 
+// Minimum visible viewport of each official embed, in CSS pixels.
+export const PLAYER_MINIMUM = {
+  twitch: { width: 400, height: 300 },
+  youtube: { width: 200, height: 200 }
+} as const;
+
 type PlayerState = 'loading' | 'ready' | 'starting' | 'playing' | 'paused' | 'blocked' | 'delayed' | 'failed' | 'small' | 'invalid';
 
 @Component({
   selector: 'app-watch-guide-player',
+  host: { '[style.min-height.px]': 'minimum()?.height' },
   templateUrl: './watch-guide-player.component.html',
   styleUrl: './watch-guide-player.component.css'
 })
@@ -28,6 +35,7 @@ export class WatchGuidePlayerComponent implements OnChanges, AfterViewInit, OnDe
         !Number.isSafeInteger(offsetSeconds) || offsetSeconds < 0) return null;
     return providerLink(media);
   });
+  readonly minimum = computed(() => this.link() ? PLAYER_MINIMUM[this.media().provider] : null);
 
   @ViewChild('mount') private mount!: ElementRef<HTMLElement>;
   private observer?: ResizeObserver;
@@ -68,14 +76,17 @@ export class WatchGuidePlayerComponent implements OnChanges, AfterViewInit, OnDe
   private syncPlayer(): void {
     const media = this.media();
     const box = this.mount.nativeElement.getBoundingClientRect();
-    const fits = media.provider === 'twitch' ? box.width >= 400 && box.height >= 300 :
-      box.width >= 200 && box.height >= 200;
-    if (!this.link() || !fits) {
+    const minimum = this.minimum();
+    if (!minimum || box.width < minimum.width || box.height < minimum.height) {
       this.stop();
-      this.state.set(this.link() ? 'small' : 'invalid');
+      this.state.set(minimum ? 'small' : 'invalid');
       return;
     }
 
+    // Rotating can move the navigation out of page flow, past the visible player.
+    if (this.state() === 'small' && this.visible) {
+      this.mount.nativeElement.scrollIntoView({ block: 'center', inline: 'nearest' });
+    }
     // A new clock sample for this slot must not replace the frame or cancel a pause.
     const old = this.current;
     if (old && old.identity === media.identity && old.provider === media.provider &&

@@ -10,8 +10,8 @@ export class WatchViewingLayoutComponent {
   readonly minStream = input(200);
   private readonly preferredShare = signal(.66);
   private readonly available = signal(this.viewportSpace());
-  // Keep the original resize range, leaving room for the start of the lineup.
-  readonly maxStream = computed(() => this.available() - 220);
+  // A short viewport can scroll down to the lineup. Keep a usable resize range.
+  readonly maxStream = computed(() => Math.max(this.minStream() + 60, this.available() - 220));
   readonly streamHeight = computed(() => this.clampHeight(this.available() * this.preferredShare()));
   readonly streamPercent = computed(() => Math.round(this.streamHeight() / this.available() * 100));
   readonly valueText = computed(() => `Stream height ${this.streamHeight()} pixels`);

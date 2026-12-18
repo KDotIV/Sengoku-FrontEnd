@@ -10,7 +10,8 @@
     </div>
   }
   @if (channels().length || viewer.detached()) {
-    <app-watch-viewing-layout [minStream]="310" [class.mini]="viewer.compact" [class.away]="viewer.detached()">
+    <app-watch-viewing-layout [minStream]="minStream()" [class.mini]="viewer.compact" [class.away]="viewer.detached()"
+      [style.min-height.px]="viewer.compact ? minStream() : null">
       <ng-container streamPane>
         @if (viewer.detached()) {
           <div class="away-bar">

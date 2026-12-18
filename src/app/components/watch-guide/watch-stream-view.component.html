@@ -1,4 +1,5 @@
-<section #streamView class="stream-view" [attr.aria-label]="preview() ? 'Selected stream preview' : 'Selected channel'">
+<section #streamView class="stream-view" [class.connected]="!preview()" [class.expanded]="expanded()"
+  [attr.aria-label]="preview() ? 'Selected stream preview' : 'Selected channel'">
   <header class="stream-toolbar">
     <span class="channel-number">CH <b>{{ number() }}</b></span>
     <div class="stream-identity" aria-live="polite" aria-atomic="true">
@@ -7,7 +8,7 @@
     </div>
     <ng-content select="[windowAction]" />
     <button type="button" class="fullscreen-button" [disabled]="fullscreenPending()" (click)="toggleFullscreen()">
-      <span aria-hidden="true">{{ fullscreen() ? '↙' : '⛶' }}</span>{{ fullscreen() ? 'Exit fullscreen' : 'Fullscreen' }}
+      <span aria-hidden="true">{{ fullscreen() ? '↙' : '⛶' }}</span>{{ fullscreenLabel() }}
     </button>
   </header>
   @if (standby(); as message) {

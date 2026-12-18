@@ -692,7 +692,8 @@ app-tournament-finder :is(.game-third-strike, .game-sc2, .game-melee) .event-car
   app-root nav .first-of-type { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   app-root nav .last-of-type { flex-direction: row; flex-wrap: wrap; margin-top: 0; padding-top: 10px; }
   app-root nav a { min-height: 40px; padding: 8px; overflow-wrap: anywhere; }
-  app-root > main { width: auto; margin: 0 14px; padding: 14px 0 40px; }
+  app-root > main { --page-gutter: 14px; width: auto; margin: 0 var(--page-gutter); padding: 14px 0 40px; }
   app-root h1, app-root h2, app-root button { overflow-wrap: anywhere; }
 }
+html:has(app-watch-stream-view .stream-view.expanded) { overflow: hidden; }
 .session-notice { padding: 14px; margin-bottom: 20px; border: 1px solid var(--silver); line-height: 1.5; }

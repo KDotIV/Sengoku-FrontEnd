@@ -3,7 +3,10 @@
   @if (state() === 'small' || state() === 'invalid' || state() === 'failed') {
     <div class="notice" role="status">
       @switch (state()) {
-        @case ('small') { This player needs more space. Try fullscreen or a larger view. }
+        @case ('small') {
+          <strong>Rotate to watch</strong>
+          <span>Turn your phone sideways or widen this window to watch {{ provider() }} here.</span>
+        }
         @case ('invalid') { This program has no valid player link. }
         @case ('failed') {
           {{ error() }}

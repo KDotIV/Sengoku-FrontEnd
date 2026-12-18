@@ -445,6 +445,8 @@ test('keeps recovery controls reachable in the pop-out and brings playback back 
   await popup.setViewportSize({ width: 390, height: 450 });
   await expect(popup.getByText('Open on Twitch')).toBeVisible();
   await expect(popup.getByRole('button', { name: 'Return to TV_FGC' })).toBeInViewport();
+  await popup.setViewportSize({ width: 400, height: 450 });
+  await expect(popup.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
   await popup.setViewportSize({ width: 720, height: 530 });
   await expect(popup.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
   data.rosterError = true;
@@ -459,6 +461,122 @@ test('keeps recovery controls reachable in the pop-out and brings playback back 
   await expect(page.locator('.stream-view iframe')).toHaveAttribute('data-media', 'abcdefghijk');
   await expect(page.locator('.stream-view iframe')).toHaveAttribute('data-playing', 'true');
   expect(data.errors).toEqual([]);
+});
+
+test.describe('phone layout', () => {
+  test.use({ hasTouch: true, isMobile: process.env['WATCH_GUIDE_BROWSER'] !== 'firefox', deviceScaleFactor: 3 });
+
+  test('keeps a mobile Twitch replay mounted across resizing and expansion without native fullscreen', async ({ page }) => {
+    const data = await setup(page);
+    data.guides.set(114292, replay(114292));
+    await page.setViewportSize({ width: 402, height: 874 });
+    await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+    await page.goto('/watch-guide');
+    const view = page.locator('.stream-view');
+    const frame = view.locator('iframe');
+    await view.scrollIntoViewIfNeeded();
+    await expect(frame).toHaveAttribute('data-playing', 'true');
+    await expect(frame).toHaveAttribute('data-attempts', 'muted');
+    await frame.evaluate(el => el.dataset['original'] = 'yes');
+    await view.screenshot({ path: 'test-results/watch-guide/mobile-twitch-402.png', scale: 'css' });
+    const divider = page.getByRole('separator', { name: 'Resize TV_FGC stream and lineup' });
+    for (const viewport of [{ width: 402, height: 874 }, { width: 400, height: 640 }]) {
+      await page.setViewportSize(viewport);
+      for (const key of ['Home', 'End']) {
+        await divider.press(key);
+        await expect(frame).toHaveCSS('width', viewport.width + 'px');
+        expect((await frame.boundingBox())!.height).toBeGreaterThanOrEqual(300);
+        await expect(frame).toHaveAttribute('data-original', 'yes');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+    }
+    await view.getByRole('button', { name: 'Expand', exact: true }).click();
+    await expect(view).toHaveClass(/expanded/);
+    await expect(frame).toBeInViewport({ ratio: .99 });
+    // The page stays mounted behind the viewer, but focus cannot move there.
+    const backgroundLink = page.locator('app-root > header nav a').first();
+    await backgroundLink.evaluate(link => link.focus({ preventScroll: true }));
+    await expect(backgroundLink).not.toBeFocused();
+    await view.getByRole('button', { name: 'Schedule', exact: true }).click();
+    await expect(page.getByRole('dialog')).toContainText('Invitational finals');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(view.getByRole('button', { name: 'Exit expanded view' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(view).not.toHaveClass(/expanded/);
+    await backgroundLink.evaluate(link => link.focus({ preventScroll: true }));
+    await expect(backgroundLink).toBeFocused();
+    await expect(frame).toHaveAttribute('data-original', 'yes');
+    await expect(frame).toHaveAttribute('data-playing', 'true');
+    await expect(view.locator('.fullscreen-message')).toHaveCount(0);
+    expect(data.reads.filter(id => id === 114292)).toHaveLength(1);
+    expect(data.errors).toEqual([]);
+  });
+
+  test('starts mobile Twitch live after rotation and expands if fullscreen is rejected', async ({ page }) => {
+    const data = await setup(page);
+    data.guides.set(114292, live(114292));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      Object.defineProperty(document, 'fullscreenEnabled', { value: true });
+      Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+        value: () => Promise.reject(new DOMException('Synthetic fullscreen denial', 'NotAllowedError'))
+      });
+    });
+    await page.goto('/watch-guide');
+    const view = page.locator('.stream-view');
+    const frame = view.locator('iframe');
+    await expect(view).toContainText('Rotate');
+    await expect(view.getByRole('link', { name: 'Open on Twitch' })).toHaveAttribute('href', 'https://www.twitch.tv/fixturechannel');
+    await expect(frame).toHaveCount(0);
+    await view.scrollIntoViewIfNeeded();
+    await view.screenshot({ path: 'test-results/watch-guide/mobile-rotate-390.png', scale: 'css' });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
+    await expect(frame).toHaveAttribute('data-playing', 'true');
+    await view.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+    await expect(view).toHaveClass(/expanded/);
+    await view.screenshot({ path: 'test-results/watch-guide/mobile-expanded-844.png', scale: 'css' });
+    expect((await frame.boundingBox())!.height).toBeGreaterThanOrEqual(300);
+    await expect(view.locator('.fullscreen-message')).toHaveCount(0);
+    await view.getByRole('button', { name: 'Exit expanded view' }).click();
+    await expect(view).not.toHaveClass(/expanded/);
+    await expect(frame).toBeInViewport({ ratio: .99 });
+    await expect(frame).toHaveAttribute('data-playing', 'true');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(view).toContainText('Rotate to watch');
+    await view.getByRole('combobox', { name: 'Choose live broadcast' }).selectOption('1');
+    await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+    await expect(frame).toHaveAttribute('data-playing', 'true');
+    await expect(view.locator('iframe')).toHaveCount(1);
+    await expect(view).not.toContainText('Rotate to watch');
+    expect(data.errors).toEqual([]);
+  });
+
+  test('keeps YouTube usable at the smallest mobile split when autoplay needs a tap', async ({ page }) => {
+    const data = await setup(page);
+    data.guides.set(114292, youtubeReplay(114292));
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.dataset['block'] = 'all';
+    }));
+    await page.goto('/watch-guide');
+    const view = page.locator('.stream-view');
+    const frame = view.locator('iframe');
+    await page.getByRole('separator', { name: 'Resize TV_FGC stream and lineup' }).press('Home');
+    await view.scrollIntoViewIfNeeded();
+    const play = view.getByRole('button', { name: 'Play', exact: true });
+    await expect(play).toBeInViewport();
+    await view.screenshot({ path: 'test-results/watch-guide/mobile-youtube-375.png', scale: 'css' });
+    const size = (await frame.boundingBox())!;
+    expect(size.width).toBeGreaterThanOrEqual(200);
+    expect(size.height).toBeGreaterThanOrEqual(200);
+    await page.locator('html').evaluate(el => delete el.dataset['block']);
+    await play.tap();
+    await expect(frame).toHaveAttribute('data-media', 'abcdefghijk');
+    await expect(frame).toHaveAttribute('data-playing', 'true');
+    expect(data.errors).toEqual([]);
+  });
 });
 
 test('autoplays a replay muted, enables sound on channel selection and stops for a reservation', async ({ page }) => {
@@ -486,8 +604,9 @@ test('autoplays a replay muted, enables sound on channel selection and stops for
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
   await page.getByRole('separator', { name: 'Resize TV_FGC stream and lineup' }).press('Home');
-  await expect(frame).toHaveCount(0);
-  await expect(page.getByText('Open on Twitch')).toBeVisible();
+  await expect(frame).toHaveAttribute('data-playing', 'true');
+  expect((await frame.boundingBox())!.height).toBeGreaterThanOrEqual(300);
+  await expect(page.getByText('Open on Twitch')).toHaveCount(0);
   await page.getByRole('button', { name: 'Reset viewing layout' }).click();
   await expect(frame).toHaveCount(1);
   data.guides.set(18, { ...fixture, serverTime: fixture.reservations[0].startsAt,
