@@ -35,6 +35,22 @@ describe('Channel timeline', () => {
     expect(timelineWindow(boundary, Infinity).end).toBe(after.days[6].until);
   });
 
+  it('shows the next guide reservation past Eastern midnight without making the draft an active owner', () => {
+    const window = { ...weekFixture.days[0].programs[2], kind: 'plannedLive' as const,
+      startsAt: '2026-12-14T05:30:00Z', endsAt: '2026-12-14T07:30:00Z' };
+    const guide = { ...standby, serverTime: '2026-12-14T02:30:00Z', liveWindow: window,
+      nextTransitionAt: window.startsAt };
+    for (const windows of [[], [window]]) {
+      const view = channelListing({ channel, guide, windows, status: 'ready' }, 0, null);
+      expect(view.owner).toBeUndefined();
+      expect(view.stream).toBeNull();
+      expect(view.upcoming.length).toBe(1);
+      expect(view.upcoming[0]).toEqual(jasmine.objectContaining({
+        title: window.title, start: Date.parse(window.startsAt), end: Date.parse(window.endsAt), confirmed: false
+      }));
+    }
+  });
+
   it('handles both Eastern DST changes and keeps five elapsed hours in either case', () => {
     for (const [at, hours] of [['2026-03-08T05:00:00Z', 23], ['2026-11-01T04:00:00Z', 25]] as const) {
       const range = timelineWindow(Date.parse(at), null);

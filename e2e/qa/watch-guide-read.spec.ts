@@ -22,7 +22,7 @@ test('displays the enabled QA channels and current guide states on desktop and m
       if (pathname === '/api/user/Session' && request.frame().page() === page) return route.fulfill({ status: 401, json: {} });
       if (!pathname.startsWith('/api/') && !pathname.startsWith('/junes/')) return route.continue();
       if (pathname === catalogue && !search) return route.continue();
-      if (/^\/junes\/api\/tv\/channels\/\d+\/guide$/.test(pathname) && search === '?missedStart=1') {
+      if (/^\/junes\/api\/tv\/channels\/\d+\/guide$/.test(pathname) && search === '?missedStart=1&corrections=2') {
         if (request.frame().page() !== page) popupGuides.push(pathname);
         return route.continue();
       }
@@ -31,7 +31,7 @@ test('displays the enabled QA channels and current guide states on desktop and m
     return route.abort();
   });
   page.on('response', async response => {
-    if (!response.url().endsWith('/guide?missedStart=1')) return;
+    if (!response.url().endsWith('/guide?missedStart=1&corrections=2')) return;
     if (!response.ok()) {
       console.log('Guide read failed', new URL(response.url()).pathname, response.status());
       return;

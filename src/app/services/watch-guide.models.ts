@@ -36,6 +36,16 @@ export interface ReplaySlot extends ReservedSlot {
 }
 export type LiveWindow = WeekProgram & { kind: 'plannedLive' };
 
+/** One public change to a reservation. Several airings can share an operator version. */
+export interface GuideCorrection extends ReservedSlot {
+  gameId: number;
+  airingId: string;
+  programId: string;
+  originalStartsAt: string;
+  originalEndsAt: string;
+  version: number;
+}
+
 /** A selection for this one reserved airing. Revision is independent of the plan version. */
 export interface MissedStart {
   airingId: string;
@@ -54,6 +64,8 @@ export interface ChannelGuide {
   reservations: ReservedSlot[];
   liveWindow?: LiveWindow | null;
   missedStart?: MissedStart;
+  corrections?: GuideCorrection[];
+  operatorHalted?: boolean;
   slots: ReplaySlot[];
   serverTime: string;
   kind: 'live' | 'reserved' | 'replay' | 'empty';

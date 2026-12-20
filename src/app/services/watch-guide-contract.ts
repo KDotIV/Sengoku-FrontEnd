@@ -1,13 +1,16 @@
 import { parseUtcDate } from '../shared/utc-date';
 import { validateLiveWindow } from './watch-week-contract';
-import { ChannelGuide, GuideProvider, isPlaybackId, LiveStream, MissedStart, ReplaySlot, ReservedSlot } from './watch-guide.models';
+import {
+  ChannelGuide, GuideCorrection, GuideProvider, isPlaybackId, LiveStream, MissedStart, ReplaySlot, ReservedSlot
+} from './watch-guide.models';
 
 function invalid(): never {
   throw new Error('The channel guide response was invalid.');
 }
 
 function instant(value: unknown): number {
-  if (typeof value !== 'string' || !/(Z|\+00:00)$/.test(value) || /^000[01]-/.test(value)) return invalid();
+  if (typeof value !== 'string' || !/:\d\d(?:\.\d{1,7})?(?:Z|\+00:00)$/.test(value) ||
+      /^000[01]-/.test(value)) return invalid();
   const date = parseUtcDate(value);
   // Reject impossible dates that JS would otherwise normalize into the following month.
   if (!date || date.toISOString().slice(0, 19) !== value.slice(0, 19)) return invalid();
@@ -20,6 +23,26 @@ export function elapsedMs(from: string, to: string): number {
   const ms = instant(to) - instant(from);
   const fraction = (value: string) => Number('0.' + (value.match(/\.\d{3}(\d{1,4})/)?.[1] ?? '0'));
   return ms + (fraction(to) - fraction(from));
+}
+
+function validId(id: unknown): boolean {
+  return typeof id === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) &&
+    id !== '00000000-0000-0000-0000-000000000000';
+}
+
+/** Validate the public wire fields before reconciling a batch against this game's retained locks. */
+export function validateCorrections(raw: unknown, gameId: number): asserts raw is GuideCorrection[] {
+  if (!Array.isArray(raw) || raw.length > 64 || !Number.isInteger(gameId) || gameId < 1 || gameId > 2147483647) invalid();
+  for (const change of raw) {
+    if (!change || Object.keys(change).length !== 8 || change.gameId !== gameId ||
+        !validId(change.airingId) || !validId(change.programId) ||
+        !Number.isSafeInteger(change.version) || change.version < 1) invalid();
+    const { originalStartsAt, originalEndsAt, startsAt, endsAt } = change;
+    const before = elapsedMs(originalStartsAt, originalEndsAt);
+    const after = elapsedMs(startsAt, endsAt);
+    if (before <= 0 || before > 86_400_000 || after <= 0 || after > 86_400_000 ||
+        (elapsedMs(originalStartsAt, startsAt) === 0 && elapsedMs(originalEndsAt, endsAt) === 0)) invalid();
+  }
 }
 
 function broadcaster(provider: GuideProvider, id: string): boolean {
@@ -44,13 +67,13 @@ function validateRecording(slot: ReplaySlot, gameId: number, published: number, 
       !isPlaybackId(video.provider, video.videoId, 'replay') || !broadcaster(video.provider, video.broadcasterId) ||
       video.available !== true || !Number.isSafeInteger(video.durationSeconds) || video.durationSeconds < 1 ||
       typeof video.title !== 'string' || !video.title.trim() || video.title.length > 160) return invalid();
-  const start = instant(slot.startsAt), end = instant(slot.endsAt);
   const verified = instant(video.verifiedAt), expiry = instant(video.validUntil);
-  const source = instant(slot.sourceStartsAt ?? slot.startsAt);
-  const sourceEnd = source + video.durationSeconds * 1000;
-  if (source > start || end > sourceEnd || (slot.sourceStartsAt == null && end !== sourceEnd) ||
-      verified > Math.min(source, published) || expiry <= now || expiry < sourceEnd ||
-      expiry - verified > 86_400_000) return invalid();
+  const source = slot.sourceStartsAt ?? slot.startsAt;
+  const duration = video.durationSeconds * 1000;
+  const toEnd = elapsedMs(source, slot.endsAt);
+  if (elapsedMs(source, slot.startsAt) < 0 || toEnd > duration || (slot.sourceStartsAt == null && toEnd !== duration) ||
+      elapsedMs(video.verifiedAt, source) < 0 || verified > published || expiry <= now ||
+      elapsedMs(source, video.validUntil) < duration || elapsedMs(video.verifiedAt, video.validUntil) > 86_400_000) return invalid();
 }
 
 function validateIntervals(entries: ReservedSlot[], start: number, end: number): void {
@@ -82,12 +105,12 @@ function validatePlan(guide: ChannelGuide, now: number): void {
   }
 }
 
-function validateReplay(guide: ChannelGuide, slot: ReplaySlot | undefined, transition: number | null): void {
+function validateReplay(guide: ChannelGuide, slot: ReplaySlot | undefined): void {
   const replay = guide.replay;
   if (!slot || !replay || !replay.video || typeof replay.video !== 'object' ||
       replay.startsAt !== slot.startsAt || replay.endsAt !== slot.endsAt ||
       (replay.sourceStartsAt ?? null) !== (slot.sourceStartsAt ?? null) ||
-      transition !== instant(slot.endsAt) ||
+      !guide.nextTransitionAt || elapsedMs(slot.endsAt, guide.nextTransitionAt) !== 0 ||
       guide.offsetSeconds !== Math.floor(elapsedMs(slot.sourceStartsAt ?? slot.startsAt, guide.serverTime) / 1000) ||
       Object.entries(slot.video).some(([key, field]) => Reflect.get(replay.video, key) !== field)) return invalid();
 }
@@ -116,15 +139,23 @@ export function readChannelGuide(value: unknown, requestedGameId: number): Chann
   const now = instant(guide.serverTime);
   const transition = guide.nextTransitionAt === null ? null : instant(guide.nextTransitionAt);
   if (transition !== null && transition <= now) return invalid();
-  const { kind, live, replay, offsetSeconds, missedStart } = guide;
+  const { kind, live, replay, offsetSeconds, missedStart, corrections, operatorHalted } = guide;
+  if (corrections !== undefined) validateCorrections(corrections, requestedGameId);
+  if (operatorHalted !== undefined && typeof operatorHalted !== 'boolean') return invalid();
   if (kind !== 'replay' && (replay !== null || offsetSeconds !== null)) return invalid();
   const owner = guide.liveWindow;
-  if (owner != null) validateLiveWindow(owner, now);
+  if (owner != null) {
+    validateLiveWindow(owner, now);
+    if (elapsedMs(owner.startsAt, owner.endsAt) > 86_400_000) return invalid();
+  }
+  // A halt withholds all media while preserving the current reservation and its missed-start decision.
+  const active = owner && elapsedMs(owner.startsAt, guide.serverTime) >= 0;
+  if (operatorHalted && (kind !== (active ? 'reserved' : 'empty') || guide.publishedAt !== null || guide.slots.length || live.length ||
+      (!active && guide.reservations.length))) return invalid();
   if (missedStart !== undefined) validateMissedStart(guide, missedStart);
   let boundary = Infinity;
   if (owner != null) {
-    const start = instant(owner.startsAt), end = instant(owner.endsAt);
-    if (start <= now) {
+    if (active) {
       // Only this explicit exception may expose a recording during a protected window.
       if (missedStart?.selection === 'backup-replay') {
         validatePlan(guide, now);
@@ -135,36 +166,43 @@ export function readChannelGuide(value: unknown, requestedGameId: number): Chann
             elapsedMs(slot.sourceStartsAt, slot.startsAt) !== Math.max(0, elapsedMs(slot.sourceStartsAt, missedStart.since)) ||
             elapsedMs(slot.sourceStartsAt, slot.endsAt) !== Math.min(slot.video.durationSeconds * 1000,
               elapsedMs(slot.sourceStartsAt, owner.endsAt))) return invalid();
-        validateReplay(guide, slot, transition);
+        validateReplay(guide, slot);
         return guide;
       }
       // A protected slot can exist even before the first replay publication.
       const [hold] = guide.reservations;
-      if (instant(guide.startsAt) !== start || instant(guide.endsAt) !== end ||
+      if (!guide.startsAt || !guide.endsAt || !guide.nextTransitionAt ||
+          elapsedMs(owner.startsAt, guide.startsAt) !== 0 || elapsedMs(owner.endsAt, guide.endsAt) !== 0 ||
           (guide.publishedAt !== null && instant(guide.publishedAt) > now) ||
           guide.slots.length || guide.reservations.length !== 1 || !hold ||
-          instant(hold.startsAt) !== start || instant(hold.endsAt) !== end) return invalid();
-      if (kind === 'live' && live.length === 1 && transition === Math.min(end, validateLive(live[0], now))) return guide;
-      if (kind === 'reserved' && !live.length && transition === end) return guide;
+          elapsedMs(owner.startsAt, hold.startsAt) !== 0 || elapsedMs(owner.endsAt, hold.endsAt) !== 0) return invalid();
+      if (kind === 'live' && live.length === 1) {
+        validateLive(live[0], now);
+        const expiry = live[0].expiresAt;
+        const next = elapsedMs(owner.endsAt, expiry) < 0 ? expiry : owner.endsAt;
+        if (elapsedMs(next, guide.nextTransitionAt) === 0) return guide;
+      }
+      if (kind === 'reserved' && !live.length && elapsedMs(owner.endsAt, guide.nextTransitionAt) === 0) return guide;
       return invalid();
     }
-    boundary = start;
-    if (transition === null || transition > start) return invalid();
+    boundary = instant(owner.startsAt);
+    if (!guide.nextTransitionAt || elapsedMs(owner.startsAt, guide.nextTransitionAt) > 0) return invalid();
   }
   validatePlan(guide, now);
-  if (owner && guide.slots.some(slot => instant(slot.startsAt) < instant(owner.endsAt) &&
-      instant(slot.endsAt) > boundary)) return invalid();
+  if (owner && guide.slots.some(slot => elapsedMs(slot.startsAt, owner.endsAt) > 0 &&
+      elapsedMs(owner.startsAt, slot.endsAt) > 0)) return invalid();
   if (kind === 'live') {
     if (!live.length || transition !== Math.min(boundary, ...live.map(stream => validateLive(stream, now))) ||
         new Set(live.map(stream => stream.provider + ':' + stream.sessionId)).size !== live.length) return invalid();
     return guide;
   }
   if (live.length) return invalid();
-  const current = (item: ReservedSlot) => Date.parse(item.startsAt) <= now && now < Date.parse(item.endsAt);
+  const current = (item: ReservedSlot) =>
+    elapsedMs(item.startsAt, guide.serverTime) >= 0 && elapsedMs(guide.serverTime, item.endsAt) > 0;
   const reservation = guide.reservations.find(current);
   const slot = guide.slots.find(current);
   if (kind === 'replay') {
-    validateReplay(guide, slot, transition);
+    validateReplay(guide, slot);
   } else if (kind === 'reserved') {
     if (!reservation || transition !== Math.min(boundary, Date.parse(reservation.endsAt))) return invalid();
   } else if (kind !== 'empty' || slot || reservation ||

@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import type { ChannelGuide } from '../../src/app/services/watch-guide.models';
+import { afterGuide, guideRequest, interceptViewers } from './synthetic-viewers';
 
 const roster = [
   { gameId: 114292, name: 'Avatar Legends: The Fighting Game' },
@@ -12,6 +13,7 @@ const roster = [
   { gameId: 18, name: 'Ultimate Marvel vs Capcom 3' }
 ];
 const now = '2026-12-12T18:05:00Z';
+
 function empty(gameId: number): ChannelGuide {
   return { gameId, version: 0, kind: 'empty', serverTime: now, publishedAt: null,
     startsAt: null, endsAt: null, slots: [], reservations: [], replay: null,
@@ -45,124 +47,10 @@ function youtubeReplay(gameId: number): ChannelGuide {
   return guide;
 }
 
-// Synthetic provider controls exercise the browser lifecycle without loading third-party media.
-function installPlayers() {
-  class Media {
-    frame = document.createElement('iframe');
-    position = 0;
-    started?: number;
-    setMuted(value: boolean) { this.frame.dataset['muted'] = String(value); }
-    getMuted() { return this.frame.dataset['muted'] === 'true'; }
-    getCurrentTime() {
-      return this.position + (this.started === undefined ? 0 : (performance.now() - this.started) / 1000);
-    }
-    seek(seconds: number) {
-      this.position = seconds;
-      if (this.started !== undefined) this.started = performance.now();
-      this.frame.dataset['position'] = String(seconds);
-    }
-    start() {
-      const mute = this.getMuted();
-      const block = document.documentElement.dataset['block'];
-      const attempts = this.frame.dataset['attempts'];
-      this.frame.dataset['attempts'] = (attempts ? attempts + ',' : '') + (mute ? 'muted' : 'audible');
-      if (block === 'all' || (block === 'sound' && !mute)) return false;
-      this.started ??= performance.now();
-      this.frame.dataset['playing'] = 'true';
-      return true;
-    }
-    stop() {
-      this.position = this.getCurrentTime();
-      this.started = undefined;
-      this.frame.dataset['playing'] = 'false';
-    }
-    destroy() { this.frame.remove(); }
-  }
-  class Twitch extends Media {
-    static READY = 'ready';
-    static PLAYING = 'playing';
-    static PAUSE = 'pause';
-    static ENDED = 'ended';
-    static PLAYBACK_BLOCKED = 'blocked';
-    static OFFLINE = 'offline';
-    listeners = new Map<string, () => void>();
-    constructor(id: string, options: { channel?: string; video?: string; time?: string; muted?: boolean }) {
-      super();
-      this.setMuted(!!options.muted);
-      this.frame.dataset['media'] = options.channel ?? options.video;
-      this.frame.dataset['time'] = options.time ?? '';
-      document.getElementById(id)!.appendChild(this.frame);
-      queueMicrotask(() => this.listeners.get('ready')?.());
-    }
-    addEventListener(key: string, fn: () => void) { this.listeners.set(key, fn); }
-    play() { this.listeners.get(this.start() ? 'playing' : 'blocked')?.(); }
-    pause() { this.stop(); this.listeners.get('pause')?.(); }
-  }
-  class YouTube extends Media {
-    constructor(element: HTMLElement, private options: { videoId: string; events: {
-      onReady(event: {target: YouTube}): void; onError(event: {data: number}): void;
-      onAutoplayBlocked(): void; onStateChange(event: {data: number}): void;
-    } }) {
-      super();
-      this.frame.dataset['media'] = options.videoId;
-      element.replaceWith(this.frame);
-      this.frame.addEventListener('synthetic-denial', () => options.events.onError({ data: 150 }));
-      this.frame.addEventListener('synthetic-pause', () => this.pauseVideo());
-      this.frame.addEventListener('synthetic-resume', () => this.playVideo());
-      queueMicrotask(() => options.events.onReady({ target: this }));
-    }
-    mute() { this.setMuted(true); }
-    unMute() { this.setMuted(false); }
-    isMuted() { return this.getMuted(); }
-    cueVideoById(video: { startSeconds: number }) {
-      // A real cue finishes asynchronously and can undo an early playVideo().
-      queueMicrotask(() => {
-        this.stop();
-        this.seek(video.startSeconds);
-        this.options.events.onStateChange({ data: 5 });
-      });
-    }
-    seekTo(seconds: number) { this.seek(seconds); }
-    playVideo() {
-      if (this.start()) this.options.events.onStateChange({ data: 1 });
-      else this.options.events.onAutoplayBlocked();
-    }
-    pauseVideo() { this.stop(); this.options.events.onStateChange({ data: 2 }); }
-  }
-  Object.assign(window, { Twitch: { Player: Twitch }, YT: { Player: YouTube } });
-}
-
 async function setup(page: Page) {
-  const data = {
-    channels: roster, rosterError: false, guides: new Map(roster.map(({gameId}) => [gameId, empty(gameId)])),
-    catalogueReads: 0, reads: [] as number[], popupReads: [] as number[], errors: [] as string[]
-  };
-  // Cover the first pop-out navigation and its player before the new page loads.
-  const context = page.context();
-  context.on('weberror', error => data.errors.push(error.error().message));
-  await context.addInitScript(installPlayers);
-  await context.route('**/*', route => {
-    const request = route.request(), url = new URL(request.url()), path = url.pathname;
-    if (url.origin !== 'http://127.0.0.1:4282') return route.abort();
-    if (path === '/api/user/Session' && request.frame().page() === page) return route.fulfill({ status: 401, json: {} });
-    if (path === '/api/leagues/GetAvailableLeagues') return route.fulfill({ json: [] });
-    if (!path.startsWith('/api/') && !path.startsWith('/junes/')) return route.continue();
-    expect(request.method()).toBe('GET');
-    for (const key of ['authorization', 'x-csrf-token', 'x-junes-admin-key']) expect(request.headers()[key]).toBeUndefined();
-    if (path === '/junes/api/tv/channels') {
-      if (request.frame().page() === page) data.catalogueReads++;
-      return route.fulfill({ status: data.rosterError ? 503 : 200, json: data.channels });
-    }
-    const match = path.match(/^\/junes\/api\/tv\/channels\/(\d+)\/guide$/);
-    if (!match) { data.errors.push(path); return route.abort(); }
-    expect(url.search).toBe('?missedStart=1');
-    const gameId = Number(match[1]);
-    if (request.frame().page() === page) data.reads.push(gameId);
-    else data.popupReads.push(gameId);
-    const guide = data.guides.get(gameId);
-    return guide ? route.fulfill({ json: guide }) : route.fulfill({ status: 503, json: {} });
-  });
-  return data;
+  const guides = new Map(roster.map(({ gameId }) => [gameId, empty(gameId)]));
+  const data = await interceptViewers(page, 4282, roster, id => guides.get(id));
+  return Object.assign(data, { guides });
 }
 
 async function popOut(page: Page, gameId: number, initial: 'playing' | 'reserved' = 'playing') {
@@ -309,7 +197,7 @@ test('waits out a guide 429 and recovers only the selected and newly visible cha
   const initial = roster.map(item => item.gameId);
   expect(data.reads).toEqual(initial);
   let rejected = 0;
-  await page.route('**/channels/18/guide?missedStart=1', route => {
+  await page.route(guideRequest(18), route => {
     rejected++;
     return route.fulfill({ status: 429, headers: { 'Retry-After': '10' }, json: {} });
   });
@@ -325,7 +213,7 @@ test('waits out a guide 429 and recovers only the selected and newly visible cha
   await page.clock.fastForward(7000);
   expect(rejected).toBe(1);
   expect(data.reads).toEqual(initial);
-  await page.unroute('**/channels/18/guide?missedStart=1');
+  await page.unroute(guideRequest(18));
   data.guides.set(18, { ...live(18), version: 3, serverTime: '2026-12-12T18:05:30Z' });
   await page.clock.fastForward(3000);
   await expect(frame).toHaveAttribute('data-media', 'fixturechannel');
@@ -719,6 +607,125 @@ function liveWindow(reservation: ChannelGuide['reservations'][number]) {
   };
 }
 
+test.describe('Schedule adjustments', () => {
+  test.use({ timezoneId: 'UTC', locale: 'en-US' });
+
+  test('both open players follow a moved start and an extended live end at one guide version', async ({ page, context }) => {
+    await context.clock.install();
+    const data = await setup(page);
+    const gameId = 49783;
+    data.channels = roster.filter(game => game.gameId === gameId);
+    const recording = youtubeReplay(gameId);
+    const source = recording.replay!;
+    const stamp = (seconds: number) => new Date(Date.parse(now) + seconds * 1000).toISOString();
+    const original = { startsAt: stamp(50), endsAt: stamp(100) };
+    const moved = { startsAt: stamp(350), endsAt: stamp(400) };
+    const extended = { ...moved, endsAt: stamp(460) };
+    const { airingId, programId, title } = liveWindow(original);
+    const move = { gameId, airingId, programId, version: 2,
+      originalStartsAt: original.startsAt, originalEndsAt: original.endsAt, ...moved };
+    const extend = { gameId, airingId, programId, version: 5,
+      originalStartsAt: moved.startsAt, originalEndsAt: moved.endsAt, ...extended };
+    const before = (seconds: number): ChannelGuide => {
+      const bounds = seconds ? moved : original;
+      const first = { ...source, sourceStartsAt: source.startsAt, endsAt: bounds.startsAt };
+      const last = { ...source, sourceStartsAt: source.startsAt, startsAt: bounds.endsAt };
+      return { ...recording, serverTime: stamp(seconds), slots: [first, last], replay: first, offsetSeconds: 300 + seconds,
+        liveWindow: liveWindow(bounds), nextTransitionAt: bounds.startsAt, corrections: seconds ? [move] : [] };
+    };
+    const owner = { ...live(gameId).live[0], broadcasterId: '101', evidence: 'curated',
+      verifiedAt: moved.startsAt, expiresAt: stamp(500) };
+    const coverage = (seconds: number): ChannelGuide => {
+      const bounds = seconds === 350 ? moved : extended;
+      return { ...empty(gameId), ...bounds, serverTime: stamp(seconds), version: recording.version,
+        publishedAt: recording.publishedAt, reservations: [bounds], liveWindow: liveWindow(bounds),
+        kind: 'live', live: [owner], nextTransitionAt: bounds.endsAt, corrections: seconds === 350 ? [move] : [move, extend] };
+    };
+
+    // The built-in detach button intentionally closes the inline player. Open the compact URL
+    // independently, so both surfaces have their own running player before the first edit.
+    const compact = await context.newPage();
+    const both = (check: (target: Page) => Promise<void>) => Promise.all([page, compact].map(check));
+    const frame = (target: Page) => target.locator('.stream-view iframe');
+    data.guides.set(gameId, before(0));
+    await Promise.all([page.goto('/watch-guide'), compact.goto('/watch-guide/popout/' + gameId)]);
+    await both(async target => {
+      await expect(frame(target)).toHaveAttribute('data-media', source.video.videoId);
+      await expect(frame(target)).toHaveAttribute('data-playing', 'true');
+      await frame(target).evaluate(el => el.dataset['mounted'] = 'first');
+    });
+    const slot = page.locator('.track .slot.planned');
+    await expect(slot).toHaveAttribute('data-start', String(Date.parse(original.startsAt)));
+
+    // Advance the shared browser clock to normal polls and exclusive boundaries.
+    // No page reload, extra read, or online event should be needed for the changes.
+    let expectedReads = 1;
+    const advance = async (seconds: number, guide: ChannelGuide) => {
+      data.guides.set(gameId, guide);
+      const received = both(target => afterGuide(target, gameId));
+      await context.clock.fastForward(seconds * 1000);
+      await received;
+      expectedReads++;
+      expect(data.reads).toHaveLength(expectedReads);
+      expect(data.popupReads).toHaveLength(expectedReads);
+    };
+    const crossObsoleteBoundary = async (marker: string) => {
+      await context.clock.fastForward(21_000);
+      await both(async target => {
+        await expect(frame(target)).toHaveAttribute('data-mounted', marker);
+        await expect(frame(target)).toHaveAttribute('data-attempts', 'muted');
+        await expect(frame(target)).toHaveAttribute('data-playing', 'true');
+      });
+      expect(data.reads).toHaveLength(expectedReads);
+      expect(data.popupReads).toHaveLength(expectedReads);
+    };
+    await advance(30, before(30));
+    await expect(slot).toHaveAttribute('data-start', String(Date.parse(moved.startsAt)));
+    await both(async target => {
+      await target.locator('.stream-view').getByRole('button', { name: 'Schedule', exact: true }).click();
+      const scheduled = target.getByRole('dialog').locator('article.planned');
+      await expect(scheduled).toContainText(title);
+      await expect(scheduled).toContainText(/6:10.*6:11/);
+      await target.keyboard.press('Escape');
+    });
+    await crossObsoleteBoundary('first'); // +51s, past the old +50s start.
+    await advance(9, before(60));
+    for (let t = 90; t <= 330; t += 30) await advance(30, before(t));
+    await both(async target => { await expect(frame(target)).toHaveAttribute('data-mounted', 'first'); });
+
+    await advance(20, coverage(350));
+    await both(async target => {
+      await expect(target.locator('.stream-identity h2')).toHaveText(title);
+      await expect(frame(target)).toHaveAttribute('data-media', owner.key);
+      await expect(frame(target)).toHaveAttribute('data-playing', 'true');
+      await frame(target).evaluate(el => el.dataset['mounted'] = 'live');
+    });
+    await advance(30, coverage(380));
+    await both(async target => {
+      await expect(target.locator('.on-air .time')).toHaveAttribute('title', /6:10.*6:12/);
+      await expect(frame(target)).not.toHaveAttribute('data-position', /.+/);
+    });
+    await crossObsoleteBoundary('live'); // +401s, past the former +400s end.
+    await advance(9, { ...coverage(410), operatorHalted: true, publishedAt: null, kind: 'reserved', live: [] });
+    await both(async target => {
+      await expect(target.locator('.stream-identity h2')).toHaveText(title);
+      await expect(frame(target)).toHaveCount(0);
+    });
+    await advance(30, coverage(440));
+    await both(async target => { await expect(frame(target)).toHaveAttribute('data-media', owner.key); });
+    const clipped = { ...source, sourceStartsAt: source.startsAt, startsAt: extended.endsAt };
+    await advance(20, { ...recording, serverTime: extended.endsAt, replay: clipped, slots: [clipped],
+      offsetSeconds: 760, corrections: [] });
+    await both(async target => {
+      await expect(frame(target)).toHaveAttribute('data-media', source.video.videoId);
+      await expect(frame(target)).toHaveAttribute('data-position', /^76[0-4]$/);
+      await expect(frame(target)).toHaveAttribute('data-playing', 'true');
+    });
+    await expect(slot).toHaveCount(0);
+    expect(data.errors).toEqual([]);
+  });
+});
+
 for (const { gameId, detached } of [{ gameId: 114292, detached: false }, { gameId: 49783, detached: true }]) {
   test(`holds game ${gameId} for its live owner during a same-version outage${detached ? ' in a pop-out' : ''}`, async ({ page }) => {
     const data = await setup(page);
@@ -816,18 +823,10 @@ for (const detached of [false, true]) {
     const heading = stream.locator('.stream-identity h2');
     const reads = detached ? data.popupReads : data.reads;
     expect(reads).toEqual([gameId]);
-    const afterGuide = async (target: Page) => {
-      const response = await target.waitForResponse(`**/channels/${gameId}/guide?missedStart=1`);
-      await response.finished();
-      // A rejected update can leave the prior standby label unchanged. Allow
-      // the new response to render before checking for an unauthorized player.
-      await target.evaluate(() => new Promise<void>(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    };
     const refresh = async (guide: ChannelGuide) => {
       const count = reads.length;
       data.guides.set(gameId, guide);
-      const rendered = afterGuide(viewer);
+      const rendered = afterGuide(viewer, gameId);
       await viewer.evaluate(() => window.dispatchEvent(new Event('online')));
       await rendered;
       expect(reads).toHaveLength(count + 1);
@@ -880,7 +879,7 @@ for (const detached of [false, true]) {
     // A fresh parent read or reload must remember the highest revision, even if
     // the popup was the only surface that observed the original's return.
     data.guides.set(gameId, { ...liveBackup, serverTime: '2026-12-12T18:05:50Z' });
-    const returned = afterGuide(page);
+    const returned = afterGuide(page, gameId);
     if (detached) {
       const closed = viewer.waitForEvent('close');
       await viewer.getByRole('button', { name: 'Return to TV_FGC', exact: true }).click();
@@ -911,7 +910,7 @@ test('keeps one player through same-version commentary, a live break and timed r
   await frame.evaluate(el => el.dataset['original'] = 'yes');
   const refresh = async (guide: ChannelGuide) => {
     data.guides.set(18, guide);
-    const response = page.waitForResponse('**/channels/18/guide?missedStart=1');
+    const response = page.waitForResponse(guideRequest(18));
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await (await response).finished();
   };

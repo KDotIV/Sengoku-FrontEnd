@@ -53,7 +53,7 @@ describe('Connected TV_FGC state', () => {
   let receiveRestriction: (id: number, data: unknown) => void;
   const url = environment.junesApiUrl + '/api/tv/channels';
   const catalogue = () => http.expectOne(url);
-  const read = (gameId = 18) => http.expectOne(url + '/' + gameId + '/guide?missedStart=1');
+  const read = (gameId = 18) => http.expectOne(url + '/' + gameId + '/guide?missedStart=1&corrections=2');
   const offline = { status: 503, statusText: 'Unavailable' };
   const limited = { status: 429, statusText: 'Too Many Requests' };
   const visibility = (hide: boolean) => {
@@ -427,6 +427,37 @@ describe('Connected TV_FGC state', () => {
   }));
 
   for (const compact of [false, true]) {
+    it('waits for the guide to switch a delayed bracket directly to backup live and back in ' +
+        (compact ? 'the pop-out' : 'the guide'), scenario(() => {
+      catalogue().flush(lineup.slice(0, 1));
+      const bounds = { startsAt: at(-270), endsAt: at(600) };
+      const active = { ...owner, ...bounds };
+      const held: ChannelGuide = { ...empty(), ...bounds, kind: 'reserved', liveWindow: active,
+        reservations: [bounds], nextTransitionAt: bounds.endsAt };
+      read().flush(held);
+      expect(state.selected()?.owner).toEqual(active);
+      expect(state.media()).toBeNull();
+
+      // Five minutes alone cannot release a shared stream with an unconfirmed game.
+      tick(30_000);
+      read().flush({ ...held, serverTime: at(30) });
+      expect(state.media()).toBeNull();
+      tick(30_000);
+      const miss = { airingId: active.airingId, since: at(55) };
+      const backup = { ...stream, broadcasterId: '555', verifiedAt: at(55) };
+      read().flush({ ...held, kind: 'live', serverTime: at(60), live: [backup], nextTransitionAt: backup.expiresAt,
+        missedStart: { ...miss, revision: 2, selection: 'backup-live' } });
+      expect(state.media()?.id).toBe(backup.key);
+      expect(state.selected()?.owner).toEqual(active);
+
+      tick(30_000);
+      const original = { ...stream, key: 'original', sessionId: '777', broadcasterId: '666', verifiedAt: at(85) };
+      read().flush({ ...held, kind: 'live', serverTime: at(90), live: [original], nextTransitionAt: original.expiresAt,
+        missedStart: { ...miss, revision: 3, selection: 'original' } });
+      expect(state.media()?.id).toBe(original.key);
+      expect(state.selected()?.owner).toEqual(active);
+    }, compact ? '18' : undefined));
+
     it('keeps missed-start progress across week updates, hidden resume, expiry and failure in ' +
         (compact ? 'the pop-out' : 'the guide'), scenario(() => {
       catalogue().flush(lineup.slice(0, 1));
@@ -497,6 +528,81 @@ describe('Connected TV_FGC state', () => {
     tick(5000);
     read().flush(coverage(16));
     expect(state.media()?.kind).toBe('live');
+  }));
+
+  for (const compact of [false, true]) {
+    it('holds corrected times across a hidden resume, stale week and missing chain in ' +
+        (compact ? 'pop-out' : 'main'), scenario(() => {
+      catalogue().flush(lineup.slice(0, 1));
+      read().flush({ ...empty(), liveWindow: owner, nextTransitionAt: owner.startsAt, corrections: [] });
+      visibility(true);
+      tick(12_000);
+      http.expectNone(() => true);
+      visibility(false);
+      if (compact) catalogue().flush(lineup.slice(0, 1));
+      const moved = { ...owner, startsAt: at(20), endsAt: at(60) };
+      const correction = { version: 4, gameId: 18, airingId: owner.airingId, programId: owner.programId,
+        originalStartsAt: owner.startsAt, originalEndsAt: owner.endsAt, startsAt: moved.startsAt, endsAt: moved.endsAt };
+      const response = { ...empty(12), liveWindow: moved, nextTransitionAt: moved.startsAt, corrections: [correction] };
+      read().flush(response);
+      expect(state.selected()?.windows).toEqual([moved]);
+      expect(state.selected()?.owner).toBeUndefined();
+      const week = structuredClone(weekFixture);
+      week.days[0].programs = [owner];
+      state.rememberWeek({ ...week, serverTime: at(12) }, performance.now());
+      expect(state.selected()?.windows).toEqual([moved]);
+      state.retry(18);
+      read().flush({ ...coverage(13), corrections: [] });
+      expect(state.media()).toBeNull();
+      expect(state.selected()?.status).toBe('unavailable');
+      tick(5000);
+      read().flush({ ...response, serverTime: at(17) });
+      tick(3000);
+      const bounds = { startsAt: moved.startsAt, endsAt: moved.endsAt };
+      read().flush({ ...coverage(20), ...bounds, liveWindow: moved, reservations: [bounds],
+        corrections: [correction], nextTransitionAt: bounds.endsAt });
+      expect(state.media()?.id).toBe(stream.key);
+      expect(state.selected()?.owner).toEqual(moved);
+    }, compact ? '18' : undefined));
+  }
+
+  it('keeps the player through its own expiry when the other window announces an extension', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush({ ...coverage(40), corrections: [] });
+    const prior = state.media();
+    expect(prior?.kind).toBe('live');
+    tick(1000);
+    const extend = { gameId: 18, version: 3, airingId: owner.airingId, programId: owner.programId,
+      originalStartsAt: owner.startsAt, originalEndsAt: owner.endsAt, startsAt: owner.startsAt, endsAt: at(80) };
+    receiveRestriction(18, { corrections: [extend], serverTime: at(41) });
+    expect(state.selected()?.owner?.endsAt).toBe(at(80));
+    expect(state.media()).toEqual(prior);
+    http.expectNone(() => true);
+    tick(9000);
+    expect(state.media()).toBeNull();
+    const bounds = { startsAt: owner.startsAt, endsAt: at(80) };
+    read().flush({ ...coverage(50), ...bounds, liveWindow: { ...owner, ...bounds }, reservations: [bounds],
+      nextTransitionAt: bounds.endsAt, corrections: [extend] });
+    expect(state.media()?.identity).toBe(prior?.identity);
+    expect(state.media()?.validUntil).toBe(40_000);
+  }));
+
+  it('accepts a paired restriction without starting a player or adding a request', scenario(() => {
+    catalogue().flush(lineup.slice(0, 1));
+    read().flush({ ...empty(), liveWindow: owner, nextTransitionAt: owner.startsAt, corrections: [] });
+    const correction = { gameId: 18, version: 2, airingId: owner.airingId, programId: owner.programId,
+      originalStartsAt: owner.startsAt, originalEndsAt: owner.endsAt, startsAt: at(5), endsAt: at(45) };
+    tick(1000);
+    receiveRestriction(18, { corrections: [correction], serverTime: at(1) });
+    expect(state.selected()?.windows?.[0].startsAt).toBe(at(5));
+    expect(state.media()).toBeNull();
+    http.expectNone(() => true);
+    tick(4000);
+    const pending = read();
+    expect(state.media()).toBeNull();
+    pending.flush({ ...replay(5), corrections: [] });
+    expect(state.media()).toBeNull();
+    expect(state.selected()?.owner?.endsAt).toBe(at(45));
   }));
 
   it('makes a single read at each protected edge and rejoins the original source clock', scenario(() => {

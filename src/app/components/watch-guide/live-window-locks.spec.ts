@@ -76,6 +76,113 @@ describe('Eastern live window locks', () => {
       .toBeTrue();
   });
 
+  it('keeps a moved slot across reload and Eastern midnight even when a week or guide arrives late', () => {
+    const before = '2026-12-14T04:00:00Z';
+    const future: ChannelGuide = { ...reserved, kind: 'empty', startsAt: null, endsAt: null, reservations: [],
+      serverTime: before, nextTransitionAt: owner.startsAt, corrections: [] };
+    expect(locks.reconcile(future)).toBeTrue();
+    locks.remember(Date.parse(before), [owner]);
+    const moved = { ...owner, startsAt: next.startsAt, endsAt: next.endsAt };
+    const change = { gameId: 18, version: 9, airingId: owner.airingId, programId: owner.programId,
+      originalStartsAt: owner.startsAt, originalEndsAt: owner.endsAt, startsAt: moved.startsAt, endsAt: moved.endsAt };
+    const corrected = { ...future, liveWindow: moved, nextTransitionAt: moved.startsAt,
+      serverTime: '2026-12-14T04:01:00Z', corrections: [change] };
+    expect(locks.reconcile(corrected)).toBeTrue();
+    const restored = new LiveWindowLocks(18);
+    const later = '2026-12-14T05:05:00Z';
+    restored.remember(Date.parse(later), [owner]);
+    expect(restored.windows).toEqual([moved]);
+    expect(restored.reconcile(future)).toBeFalse();
+    expect(restored.reconcile({ ...reserved, serverTime: later })).toBeFalse();
+    expect(restored.reconcile({ ...corrected, serverTime: later, corrections: [] })).toBeFalse();
+    expect(restored.reconcile({ ...corrected, serverTime: later, liveWindow: { ...moved, title: 'Other' } })).toBeFalse();
+    expect(restored.reconcile({ ...corrected, serverTime: later })).toBeTrue();
+    expect(restored.windows).toEqual([moved]);
+  });
+
+  it('reconciles a missed pair of moves after the earlier correction has expired', () => {
+    const before = '2026-12-14T06:00:00Z';
+    const first = { ...owner, startsAt: '2026-12-14T07:00:00Z', endsAt: '2026-12-14T08:00:00Z' };
+    const second = { ...next, startsAt: first.endsAt, endsAt: '2026-12-14T09:00:00Z' };
+    expect(locks.reconcile({ ...reserved, kind: 'empty', startsAt: null, endsAt: null, reservations: [],
+      serverTime: before, nextTransitionAt: first.startsAt, liveWindow: first, corrections: [] })).toBeTrue();
+    locks.remember(Date.parse(before), [first, second]);
+    // While hidden, both reservations move 30 minutes earlier. Only the
+    // second chain remains once the first reservation's original end passes.
+    const bounds = { startsAt: '2026-12-14T07:30:00Z', endsAt: '2026-12-14T08:30:00Z' };
+    const moved = { ...second, ...bounds };
+    const corrections = [{ gameId: 18, version: 8, airingId: second.airingId, programId: second.programId,
+      originalStartsAt: second.startsAt, originalEndsAt: second.endsAt, ...bounds }];
+    const current = { ...reserved, ...bounds, serverTime: '2026-12-14T08:05:00Z', liveWindow: moved,
+      reservations: [bounds], nextTransitionAt: bounds.endsAt, corrections };
+    const restored = new LiveWindowLocks(18);
+    expect(restored.reconcile({ ...current, serverTime: '2026-12-14T07:59:59Z' })).toBeFalse();
+    expect(restored.reconcile({ ...current, liveWindow: { ...moved, title: 'Wrong title' } })).toBeFalse();
+    expect(restored.windows).toEqual([first, second]);
+    expect(restored.reconcile(current)).toBeTrue();
+    expect(restored.windows).toEqual([moved]);
+    expect(restored.accepts(moved, current)).toBeTrue();
+  });
+
+  it('keeps the reclaimed original and revision through extension, reload and a provider break', () => {
+    const first = { ...decision(3, 0, original), corrections: [] };
+    expect(locks.reconcile(first)).toBeTrue();
+    locks.remember(now, [owner]);
+    expect(locks.accepts(owner, first)).toBeTrue();
+    const bounds = { ...interval, endsAt: next.endsAt };
+    const extended = { ...owner, ...bounds };
+    const corrections = [{ gameId: 18, version: 1, airingId: owner.airingId, programId: owner.programId,
+      originalStartsAt: owner.startsAt, originalEndsAt: owner.endsAt, ...bounds }];
+    const updated = (sample: ChannelGuide) => ({ ...sample, ...bounds, corrections,
+      liveWindow: extended, reservations: [bounds], nextTransitionAt: sample.live[0]?.expiresAt ?? bounds.endsAt });
+    const onBreak = updated(decision(3, 1));
+    expect(locks.reconcile(onBreak)).toBeTrue();
+    expect(locks.accepts(extended, onBreak)).toBeTrue();
+    const restored = new LiveWindowLocks(18);
+    restored.remember(now + 2000, [owner]);
+    expect(restored.windows).toEqual([extended]);
+    expect(restored.accepts(extended, updated(decision(2, 2, alternate)))).toBeFalse();
+    expect(restored.accepts(extended, updated(decision(3, 3, alternate)))).toBeFalse();
+    expect(restored.accepts(extended, updated(decision(3, 4, original)))).toBeTrue();
+  });
+
+  it('keeps the source pin if the extension arrives on the old end boundary read', () => {
+    expect(locks.reconcile({ ...live(original), corrections: [] })).toBeTrue();
+    locks.remember(now, [owner]);
+    expect(locks.accepts(owner, live(original))).toBeTrue();
+    locks.remember(Date.parse(owner.endsAt), []);
+    const bounds = { ...interval, endsAt: next.endsAt };
+    const extended = { ...owner, ...bounds };
+    const corrections = [{ gameId: 18, version: 11, airingId: owner.airingId, programId: owner.programId,
+      originalStartsAt: owner.startsAt, originalEndsAt: owner.endsAt, ...bounds }];
+    const renewed = (source: LiveStream) => ({
+      ...live({ ...source, verifiedAt: owner.endsAt, expiresAt: next.endsAt }), serverTime: owner.endsAt,
+      ...bounds, liveWindow: extended, reservations: [bounds], corrections
+    });
+    expect(locks.reconcile(renewed(original))).toBeTrue();
+    expect(locks.windows).toEqual([extended]);
+    expect(locks.accepts(extended, renewed(alternate))).toBeFalse();
+    expect(locks.accepts(extended, renewed(original))).toBeTrue();
+  });
+
+  it('reconciles a skipped original reclaim and extension together without extending a backup', () => {
+    const first = { ...decision(2, 0, alternate), corrections: [] };
+    expect(locks.reconcile(first)).toBeTrue();
+    locks.remember(now, [owner]);
+    expect(locks.accepts(owner, first)).toBeTrue();
+    const bounds = { ...interval, endsAt: next.endsAt };
+    const extended = { ...owner, ...bounds };
+    const corrections = [{ gameId: 18, version: 11, airingId: owner.airingId, programId: owner.programId,
+      originalStartsAt: owner.startsAt, originalEndsAt: owner.endsAt, ...bounds }];
+    const edit = { ...bounds, liveWindow: extended, reservations: [bounds], corrections };
+    expect(locks.reconcile({ ...decision(2, 1, alternate), ...edit })).toBeFalse();
+    expect(locks.windows).toEqual([owner]);
+    const guide = { ...decision(3, 2, original), ...edit };
+    expect(locks.reconcile(guide)).toBeTrue();
+    expect(locks.accepts(extended, guide)).toBeTrue();
+    expect(locks.accepts(extended, { ...decision(2, 3, alternate), ...edit })).toBeFalse();
+  });
+
   it('requires fresh evidence for a single game and session before pinning a source', () => {
     locks.remember(now, [owner]);
     for (const change of [{ gameId: 19 }, { liveWindow: null }, { live: [twitch, youtube] }, { live: [] },

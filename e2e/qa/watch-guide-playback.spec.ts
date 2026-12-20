@@ -31,7 +31,7 @@ test('plays the current approved YouTube replay at its public guide offset', asy
     // Forward the unmodified public response only during the approved replay.
     // Autoplay must never start another game or a newly arrived live broadcast here.
     if (url.pathname.endsWith('/guide')) {
-      if (url.pathname !== path || url.search !== '?missedStart=1') return route.abort();
+      if (url.pathname !== path || url.search !== '?missedStart=1&corrections=2') return route.abort();
       const response = await route.fetch({ maxRedirects: 0 });
       const received = performance.now();
       if (!response.ok()) return route.abort();

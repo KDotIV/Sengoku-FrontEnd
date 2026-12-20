@@ -1,4 +1,5 @@
-import { GuideProvider, LiveStream, ReplaySlot, ReservedSlot } from '../../services/watch-guide.models';
+import { GuideProvider, LiveStream, LiveWindow, ReplaySlot, ReservedSlot } from '../../services/watch-guide.models';
+import type { GuideCorrections } from './guide-corrections';
 import { parseUtcDate } from '../../shared/utc-date';
 import type { ChannelWeek, WeekProgram } from '../../services/watch-week-contract';
 import type { WeeklyListing } from './channel-week.state';
@@ -48,10 +49,13 @@ function slotListing(slot: ReplaySlot | ReservedSlot | WeekProgram) {
 }
 
 /** Split display intervals once per snapshot. The original replay clock belongs to /guide. */
-export function weekListings(week: ChannelWeek) {
+export function weekListings(week: ChannelWeek, edits?: GuideCorrections) {
   const airings = new Map<string, WeekProgram>();
   for (const day of week.days) {
-    for (const program of day.programs) airings.set(program.airingId.toLowerCase(), program);
+    for (const program of day.programs) {
+      const slot = edits && program.kind === 'plannedLive' ? edits.project(program as LiveWindow) : program;
+      if (slot) airings.set(slot.airingId.toLowerCase(), slot);
+    }
   }
   const slots = [...airings.values()].map(slotListing).sort((a, b) => a.start - b.start);
   return protect(slots.filter(slot => !slot.planned), slots.filter(slot => slot.planned));
@@ -106,7 +110,12 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   const airtime = current ? time.formatRange(current.start, current.end) : '';
   const reserved = kind === 'reserved';
   let title: string, label: string, standby: StandbyMessage | null = null;
-  if (kind === 'live') {
+  if (guide?.operatorHalted) {
+    title = owner?.title ?? 'Channel standby';
+    label = owner ? 'Reserved' : 'Standby';
+    standby = { label: 'BROADCAST STANDBY', testPattern: true,
+      description: 'Broadcasting is temporarily paused. Coverage will resume here when available.' };
+  } else if (kind === 'live') {
     title = owner && !backup ? owner.title : stream ? liveName(stream) : live.length + ' live broadcasts';
     label = stream ? (backup ?? 'Live') + ' · ' + providerName(stream.provider) : 'Live';
   } else if (guide?.replay && (!owner || selection === 'backup-replay')) {
@@ -147,8 +156,22 @@ export function channelListing(row: GuideRow, index: number, selectedLive: LiveS
   const weekTime = weekly?.week ? timestamp(weekly.week.serverTime).getTime() : 0;
   const listingTime = Math.max(now, weekTime);
   const todayEnds = weekly?.week ? timestamp(weekly.week.days[0].endsAt).getTime() : 0;
-  const base = weekly?.week ? weekly.plan.filter(slot => slot.end > listingTime && listingTime < todayEnds) : plan;
+  const weekPlan = weekly?.week && row.corrections?.changes.length
+    ? weekListings(weekly.week, row.corrections) : weekly?.plan;
+  const base = weekly?.week ? weekPlan!.filter(slot => slot.end > listingTime && listingTime < todayEnds) : plan;
   const locks = (row.windows ?? (window ? [window] : [])).map(slotListing);
+  // The compact player and local guide have no weekly feed. Show the next
+  // reservation across Eastern midnight without locking a draft for playback.
+  if (!weekly?.week && window && Date.parse(window.startsAt) > now) {
+    const next = row.corrections ? row.corrections.project(window) : window;
+    if (next) {
+      const listing = slotListing(next);
+      if (!locks.some(slot => slot.key === listing.key || (slot.start < listing.end && listing.start < slot.end))) {
+        locks.push(listing);
+        locks.sort((a, b) => a.start - b.start);
+      }
+    }
+  }
   const display = protect(base, locks).filter(slot => slot.end > listingTime);
   if (owner) {
     const active = display.find(slot => slot.key === owner.airingId);

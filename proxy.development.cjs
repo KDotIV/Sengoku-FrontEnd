@@ -2,7 +2,7 @@
 // can leave the dev server, since localhost is outside the QA CORS allowlist.
 module.exports = {
   ...require('./proxy.local.json'),
-  '^/junes/api/tv/channels(?:/[1-9][0-9]*/guide(?:[?]missedStart=1)?)?$': {
+  '^/junes/api/tv/channels(?:/[1-9][0-9]*/guide(?:[?]missedStart=1(?:&corrections=2)?)?)?$': {
     target: 'https://sengoku-junes-api-qa.azurewebsites.net',
     secure: true,
     changeOrigin: true,

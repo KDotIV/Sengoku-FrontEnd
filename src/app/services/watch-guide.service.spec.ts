@@ -2,8 +2,8 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment-api';
-import { readChannelGuide } from './watch-guide-contract';
-import { ChannelGuide, LiveStream, ReplaySlot } from './watch-guide.models';
+import { readChannelGuide, validateCorrections } from './watch-guide-contract';
+import { ChannelGuide, GuideCorrection, LiveStream, ReplaySlot } from './watch-guide.models';
 import { WatchGuideService } from './watch-guide.service';
 import { weekFixture } from './watch-week.fixture';
 
@@ -57,15 +57,15 @@ describe('Anonymous TV_FGC HTTP reads', () => {
     }
     service.guide(27).subscribe(data => seen.push(String(data.gameId)));
     http.expectOne(url).flush([{ gameId: 18, name: 'One' }]);
-    http.expectOne(url + '/18/guide?missedStart=1').flush(replay);
-    http.expectOne(url + '/27/guide?missedStart=1').flush({ ...empty, gameId: 27 });
+    http.expectOne(url + '/18/guide?missedStart=1&corrections=2').flush(replay);
+    http.expectOne(url + '/27/guide?missedStart=1&corrections=2').flush({ ...empty, gameId: 27 });
     service.guide(18).subscribe(data => seen.push(data.kind));
-    http.expectOne(url + '/18/guide?missedStart=1').flush(empty);
+    http.expectOne(url + '/18/guide?missedStart=1&corrections=2').flush(empty);
     expect(seen).toEqual(['One', 'One', 'replay', 'replay', '27', 'empty']);
   });
 
   it('shares a failed read and retains a new retry started in the error callback', () => {
-    const url = environment.junesApiUrl + '/api/tv/channels/18/guide?missedStart=1';
+    const url = environment.junesApiUrl + '/api/tv/channels/18/guide?missedStart=1&corrections=2';
     const result: string[] = [];
     const read = () => service.guide(18).subscribe(data => result.push(data.kind));
     service.guide(18).subscribe({ error: () => read() });
@@ -93,19 +93,20 @@ describe('Anonymous TV_FGC HTTP reads', () => {
     environment.junesApiUrl = 'https://junes.example.test';
     let received: ChannelGuide | undefined;
     service.guide(18).subscribe(guide => received = guide);
-    const request = http.expectOne('https://junes.example.test/api/tv/channels/18/guide?missedStart=1');
+    const request = http.expectOne('https://junes.example.test/api/tv/channels/18/guide?missedStart=1&corrections=2');
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBeFalse();
     expect(request.request.credentials).toBe('omit');
     expect(request.request.headers.keys()).toEqual([]);
-    request.flush(empty);
-    expect(received).toEqual(empty);
+    const guide = { ...empty, corrections: [] };
+    request.flush(guide);
+    expect(received).toEqual(guide);
   });
 
   it('accepts only the development proxy exception and propagates a disabled channel as 404', () => {
     environment.junesApiUrl = '/junes';
     service.guide(18).subscribe({ next: () => fail(), error: (error: HttpErrorResponse) => expect(error.status).toBe(404) });
-    http.expectOne('/junes/api/tv/channels/18/guide?missedStart=1').flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne('/junes/api/tv/channels/18/guide?missedStart=1&corrections=2').flush(null, { status: 404, statusText: 'Not Found' });
     environment.production = true;
     service.channels().subscribe({ next: () => fail(), error: error => expect(error.message).toContain('Junes API address') });
     http.expectNone(() => true);
@@ -117,7 +118,7 @@ describe('Anonymous TV_FGC HTTP reads', () => {
     }
     http.expectNone(() => true);
     service.guide(33945).subscribe({ next: () => fail(), error: error => expect(error.message).toContain('invalid') });
-    http.expectOne('/junes/api/tv/channels/33945/guide?missedStart=1').flush(empty);
+    http.expectOne('/junes/api/tv/channels/33945/guide?missedStart=1&corrections=2').flush(empty);
   });
 });
 
@@ -197,6 +198,75 @@ describe('Public channel guide responses', () => {
     nextTransitionAt: interval.endsAt
   };
   const ownedLive = { ...reserved, kind: 'live' as const, live: [stream], nextTransitionAt: stream.expiresAt };
+
+  describe('operator corrections', () => {
+    const edit: GuideCorrection = {
+      gameId: 18, airingId: liveWindow.airingId, programId: liveWindow.programId, version: 7,
+      originalStartsAt: interval.startsAt, originalEndsAt: '2026-12-12T18:09:59.9999999Z', ...interval
+    };
+
+    it('accepts legacy responses and preserves the complete public batch independently of the guide version', () => {
+      expect(readChannelGuide(empty, 18).corrections).toBeUndefined();
+      expect(readChannelGuide({ ...empty, corrections: [] }, 18).corrections).toEqual([]);
+      const move = {
+        ...edit, airingId: '00000003-0001-4000-8000-000000000003',
+        originalStartsAt: edit.originalEndsAt, originalEndsAt: '2026-12-12T18:20:00Z',
+        startsAt: edit.endsAt, endsAt: '2026-12-12T18:20:00.0000001+00:00'
+      };
+      const corrections = [edit, move];
+      const guide = readChannelGuide({ ...ownedLive, corrections }, 18);
+      expect(guide.version).toBe(0);
+      expect(guide.corrections).toEqual(corrections);
+      expect(guide.live).toEqual([stream]);
+      expect(readChannelGuide({ ...empty, corrections: [move] }, 18).kind).toBe('empty');
+    });
+
+    it('rejects malformed, private, cross-game, oversized and imprecise batches before selecting media', () => {
+      for (const corrections of [null, false, {}, [null], Array(65).fill(edit)]) invalid({ ...ownedLive, corrections });
+      for (const change of [
+        { gameId: 27 }, { gameId: '18' }, { version: 0 }, { version: 1.5 }, { version: Number.MAX_SAFE_INTEGER + 1 },
+        { airingId: 'bad' }, { programId: '00000000-0000-0000-0000-000000000000' }, { reason: 'private' },
+        { originalStartsAt: undefined }, { startsAt: '2026-02-30T18:04:00Z' }, { endsAt: '2026-12-12T18:10:00' },
+        { startsAt: '2026-12-12T18:04:00.12345678Z' }, { endsAt: '2026-12-12T19:10:00+01:00' },
+        { originalEndsAt: edit.originalStartsAt }, { endsAt: edit.startsAt },
+        { endsAt: '2026-12-13T18:04:00.0000001Z' }, { originalEndsAt: '2026-12-12T18:10:00.0000000+00:00' }
+      ]) {
+        const corrections = [{ ...edit, ...change }];
+        expect(() => validateCorrections(corrections, 18)).toThrowError(/invalid/);
+        invalid({ ...ownedLive, corrections });
+      }
+    });
+
+    it('requires exact reservation and playback boundaries even within a millisecond', () => {
+      const endsAt = '2026-12-12T18:10:00.0000001Z';
+      for (const change of [
+        { endsAt }, { liveWindow: { ...liveWindow, endsAt } }, { reservations: [{ ...interval, endsAt }] },
+        { nextTransitionAt: endsAt }, { serverTime: '2026-12-12T18:05:00.12345678Z' }
+      ]) invalid({ ...reserved, corrections: [edit], ...change });
+      invalid({ ...ownedLive, nextTransitionAt: '2026-12-12T18:06:15.0000001Z' });
+      invalid({ ...replay, nextTransitionAt: '2026-12-12T18:30:00.0000001Z' });
+      const clipped = { ...slot, sourceStartsAt: '2026-12-12T18:00:00.0000001Z' };
+      invalid({ ...replay, slots: [clipped], replay: clipped });
+      const late = { ...slot, startsAt: clipped.sourceStartsAt, sourceStartsAt: slot.startsAt };
+      invalid({ ...replay, serverTime: slot.startsAt, slots: [late], replay: late, offsetSeconds: 0 });
+    });
+
+    it('allows only empty or protected standby during an operator halt', () => {
+      expect(readChannelGuide({ ...empty, operatorHalted: true, corrections: [] }, 18).kind).toBe('empty');
+      const held: ChannelGuide = {
+        ...reserved, serverTime: '2026-12-12T18:09:20Z', operatorHalted: true, corrections: [edit],
+        missedStart: { airingId: edit.airingId, revision: 2, since: '2026-12-12T18:09:00Z', selection: 'standby' }
+      };
+      expect(readChannelGuide(held, 18).missedStart).toEqual(held.missedStart);
+      invalid({ ...held, missedStart: { ...held.missedStart, selection: 'backup-live' } });
+      invalid({ ...ownedLive, operatorHalted: true });
+      invalid({ ...replay, operatorHalted: true });
+      invalid({ ...replay, operatorHalted: true, serverTime: replay.publishedAt, kind: 'empty',
+        reservations: [], replay: null, offsetSeconds: null, nextTransitionAt: slot.startsAt });
+      invalid({ ...empty, operatorHalted: 'false' });
+      invalid({ ...empty, operatorHalted: null });
+    });
+  });
 
   describe('missed starts', () => {
     const since = '2026-12-12T18:09:00Z';
