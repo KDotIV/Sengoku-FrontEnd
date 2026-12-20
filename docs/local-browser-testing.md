@@ -64,6 +64,74 @@ The league workflow starts at `/leaderboards/900021/register` with a profile tha
 
 Run the full suite against a fresh disposable harness database: the newcomer fixture becomes linked during the league test and is deliberately not destructively unlinked afterward. Restart the harness before repeating that workflow. No synthetic account or membership is written to QA.
 
+## TV_FGC Admin with paired local services
+
+The [TV_FGC workflow](../e2e/local/tv-admin-workflow.spec.ts) is skipped by default.
+Use it only during an approved, isolated rehearsal with Backend and Junes.
+The ordinary local feed harness alone cannot serve this test.
+
+1. Coordinate a fresh synthetic Junes 023 fixture and a disposable Provider
+   using the [operator runbook](../../Sengoku-Backend/docs/tv-fgc-operator-controls.md#start-the-two-local-hosts).
+   Wait for both readiness messages. Leave the control version at zero and
+   reserve all decisions for the browser. Keep the private connection file
+   with the services. Do not copy it into the frontend or use a hosted URL.
+2. Leave port 4200 free and `PLAYWRIGHT_REUSE_SERVER` unset. From the frontend
+   checkout, run only the paired workflow in a new PowerShell session.
+
+   ```powershell
+   $env:SENGOKU_LOCAL_TV_ADMIN = '1'
+   try { npm.cmd run test:e2e:local -- tv-admin-workflow }
+   finally { Remove-Item Env:SENGOKU_LOCAL_TV_ADMIN }
+   ```
+
+3. Before login, the test checks both local readiness files, Provider's
+   loopback target and the isolated synthetic dataset. It blocks direct
+   Junes and external browser requests. The two tabs share one synthetic
+   Admin session and submit real Provider requests through Angular.
+4. The test reviews the protected SF6 reservation and previews a five-minute
+   move for Tekken 8 and Tōkon across different Eastern dates. A reservation
+   spanning midnight may add a third date to the affected segments. Marking Strive
+   delayed from the other tab should enable a backup replay while retaining
+   the reservation. The stale commit must return 409 with no changes.
+   A new preview and confirmation must move both reservations exactly once
+   and leave six other schedules untouched. It also checks synchronization,
+   receipt recovery after reload and access after sign-out.
+5. Compare the two receipts and affected schedules with the services before
+   shutting down both disposable hosts. If a write outcome is unclear, inspect
+   receipts first. Use a fresh fixture for another run. The local heartbeat
+   and synthetic sources cannot establish hosted playback or live provider behavior.
+
+### Include the main viewer and pop-out
+
+For an approved repeat with both players open, set the following process
+variables **before** running step 2. Use a fresh fixture for this run.
+
+| Variable | Value |
+| --- | --- |
+| `SENGOKU_LOCAL_TV_VIEWERS` | `1` |
+| `SENGOKU_LOCAL_TV_ORIGIN` | The disposable Junes HTTPS origin on 127.0.0.1 with its temporary port |
+| `SENGOKU_LOCAL_TV_PIN` | The public SHA-256 certificate fingerprint supplied independently by the fixture operator |
+
+The [viewer check](../e2e/local/tv-correction-viewers.ts) opens two anonymous
+browser contexts before the preview. Opening the compact route directly keeps
+both players mounted. The regular Pop out button transfers playback to the
+other window. The test forwards only allowlisted anonymous GETs to the pinned
+loopback fixture and simulates the media player. Admin writes stay with Provider.
+Never supply the gateway key or the private connection file to this adapter.
+
+Compare the Tekken 8 entry in both Schedule dialogs before preview and
+after each player's ordinary guide refresh, even if the upcoming slot is
+on the next Eastern date. Verify the new start, retained correction and
+advancing replay offsets with the same muted frame and no additional seek.
+Check the two public weekly projections separately because development
+disables weekly reads. Close the test shell after the run and confirm
+shutdown with both services.
+
+See the [Admin results](tv-fgc-delayed-brackets.md#connected-admin-browser-check)
+and [paired viewer results](tv-fgc-delayed-brackets.md#connected-two-viewer-check).
+
+## Local SDK troubleshooting
+
 On this workstation, .NET SDK 11.0.100 produced a duplicate Blazor static-asset endpoint error while building `LocalEnvironment`. Building the solution with installed SDK 10.0.402 succeeded. To reproduce that workaround without changing the backend's SDK policy, create an ignored temporary directory containing `global.json` with `{"sdk":{"version":"10.0.402","rollForward":"disable"}}`, run `dotnet build <absolute-backend-path>/SengokuProvider.API/SengokuProvider.API.sln -m:1` from that directory, then run `tests/Run-LocalTests.ps1 -Serve -NoBuild` from the backend checkout. Use an SDK actually installed on your machine. If Ctrl+C stops the APIs but leaves the owned PostgreSQL process running on Windows, identify that run's `.local-e2e/run-*/postgres` directory and stop only that cluster with `pg_ctl -D <verified-cluster-path> -m fast -w stop`.
 
 ## Client conventions

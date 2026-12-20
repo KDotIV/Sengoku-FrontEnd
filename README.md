@@ -30,7 +30,9 @@ Run `npm test` for watch mode or `npm run test:unit` for one ChromeHeadless run.
 
 The [TV_FGC completion handoff](docs/watch-guide-integration-handoff.md) separates existing Junes contracts, remaining schedule and source-request requirements, and frontend playback acceptance.
 
-Run `npm run test:e2e:vip` for synthetic VIP Admin browser checks on loopback port 4281; no backend is started.
+Run `npm run test:e2e:vip` for synthetic VIP and TV_FGC Admin browser checks on loopback port 4281. No backend is started.
+For TV_FGC Admin verification through both disposable services, use the
+[paired local Chrome workflow](docs/local-browser-testing.md#tv_fgc-admin-with-paired-local-services).
 
 Run `npm run test:e2e:feeds` for configurable-cooldown browser checks. This suite intercepts API requests with synthetic contracts on frontend port 4280 and needs no backend. See [cooldown integration](docs/feed-cooldown-integration.md) for the supported policy and deployment acceptance.
 
@@ -43,6 +45,8 @@ Start the isolated backend harness, then run `npm run test:e2e:local`. This star
 To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
 
 ## Backend integration status
+
+[TV_FGC Admin](docs/tv-fgc-delayed-brackets.md#hosted-release-order) requires a current administrator session on `https://battleledger.io/admin/tv-fgc`. Provider checks access independently. Verify the main viewer and pop-out before enabling hosted operations. The [local operator runbook](../Sengoku-Backend/docs/tv-fgc-operator-controls.md) covers the isolated workflow.
 
 Admins can manage VIP sources at `/admin/vip-sources` using the existing Provider session/CSRF and versioned PUT contract. Configure the public Junes API origin for enabled game options; see [VIP setup and handoff](docs/vip-source-admin-integration.md).
 

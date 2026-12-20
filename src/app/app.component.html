@@ -8,7 +8,12 @@
       <li><a routerLink="/leaderboards" routerLinkActive="active">Leaderboards</a></li>
       <li><a routerLink="/bracket-runner" routerLinkActive="active">BracketRunner</a></li>
       <li><a routerLink="/watch-guide" routerLinkActive="active" ariaCurrentWhenActive="page">TV_FGC</a></li>
-      @if (users.account()?.isAdmin) { <li><a routerLink="/admin/vip-sources" routerLinkActive="active">VIP Sources</a></li> }
+      @if (users.account()?.isAdmin) {
+        <li><a routerLink="/admin/vip-sources" routerLinkActive="active">VIP Sources</a></li>
+        @if (showTvAdmin) {
+          <li><a routerLink="/admin/tv-fgc" routerLinkActive="active" ariaCurrentWhenActive="page">TV_FGC Admin</a></li>
+        }
+      }
       <li><a routerLink="/co-op" routerLinkActive="active">Co-Ops</a></li>
     </ul>
     <div class="support">

@@ -1,5 +1,21 @@
 # TV_FGC integration — Junes, Backend and Frontend handoff
 
+## December 19–20 · TV_FGC schedule corrections and Admin
+
+The [local admin workflow](tv-fgc-delayed-brackets.md#local-operator-verification-december-19)
+passed through Provider and Junes before the admin page was added. The
+[connected browser check](tv-fgc-delayed-brackets.md#connected-admin-browser-check)
+then verified both decisions, conflict handling and receipt recovery. Mark delayed
+keeps the existing missed-start contract and reservation. The main
+viewer and pop-out now request `/guide?missedStart=1&corrections=2` on
+their normal polling cadence. Both already-open viewers applied a local
+Admin schedule change on the next regular refresh while their simulated
+replays continued. See the [two-viewer results and release gates](tv-fgc-delayed-brackets.md#connected-two-viewer-check)
+and the [Junes contract](../../Sengoku-Junes/docs/operator-controls.md#frontend-playback).
+Follow the [hosted release order](tv-fgc-delayed-brackets.md#hosted-release-order).
+Keep hosted operations disabled until the compatible API, both viewers,
+the exact-origin Provider restriction and the Admin bundle pass verification.
+
 ## December 18 · Missed starts
 
 The [missed-start exception](watch-guide-missed-start.md) applies only to
@@ -18,6 +34,10 @@ gameplay after the pre-roll on the verified owner at 21:52 UTC. Junes
 confirmed a Strive live → reserved → same-owner live sequence after the
 Worker recovery rollout. Viewer outage recovery and slot exit still need
 independent verification.
+
+The [Street Fighter 6 corrections](tv-fgc-early-end-handoff.md)
+were verified in fresh viewers. Older builds can retain the old end.
+The correction reader accepts only an exact authorized timing change.
 
 - Junes supplies an optional `/guide` field `liveWindow` with the
   [weekly program](watch-guide-timeline-handoff.md#exclusive-programming)

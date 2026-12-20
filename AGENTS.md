@@ -211,6 +211,18 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 
 ## Junes integration boundary
 
+- [TV_FGC Admin](docs/tv-fgc-delayed-brackets.md#hosted-release-order) at
+  `/admin/tv-fgc` is restricted to signed-in administrators on the exact
+  `https://battleledger.io` origin with the approved Provider. Keep the
+  development proxy on loopback only. Reuse Provider session and CSRF
+  for `/api/admin/junes/operations`. Recheck the same account after CSRF
+  before any operator POST, including a preview. Keep
+  decisions, previews and reasons private. Recover uncertain writes by
+  request ID. Never submit a plan without a fresh review and explicit
+  confirmation. The [two-viewer check](docs/tv-fgc-delayed-brackets.md#connected-two-viewer-check)
+  passed locally with simulated media. Verify both deployed viewers
+  before hosted activation. Never test with real schedule changes.
+
 - Junes owns broadcast discovery, verification and the VIP registry. Public
   `/api/tv/channels`, editions and live reads are separate from Provider account
   APIs and use no cookie credentials. Editions and weekly VIP windows are not
@@ -286,10 +298,17 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
   [timeline handoff](docs/watch-guide-timeline-handoff.md#exclusive-programming).
 - The [December 18 missed-start exception](docs/watch-guide-missed-start.md)
   applies only when Junes explicitly authorizes backup coverage for a slot
-  the original has never claimed. Both viewers use `/guide?missedStart=1`.
+  the original has never claimed. Both viewers now use
+  `/guide?missedStart=1&corrections=2`.
   Preserve the original listing and the highest revision through the slot.
   After a live backup is pinned, only the original can replace it. Once the
   original claims the slot, keep its exclusive protection through the end.
+- Apply the [Junes correction contract](../Sengoku-Junes/docs/operator-controls.md#frontend-playback)
+  independently per game. Reconcile each whole operator version before checking
+  overlaps. Preserve exact bounds, owner identity and source restrictions through
+  the greatest expiry in each chain. A week, peer message or stored correction
+  cannot authorize playback. Stop on a halt or contradictory chain and await a
+  fresh guide. Never turn a missing corrections field into a release of a known lock.
 - Preserve [paced public reads](docs/watch-guide-integration-handoff.md#frontend-request-controls).
   Refresh selected, visible and open-detail games, defer offscreen work,
   reuse valid weekly snapshots and honor shared cooldowns. Keep synthetic

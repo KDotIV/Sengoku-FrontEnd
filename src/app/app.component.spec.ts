@@ -5,6 +5,32 @@ import { of } from 'rxjs';
 import { AppComponent } from './app.component';
 import { AccountIdentity, UserService } from './services/user.service';
 
+describe('TV_FGC Admin navigation', () => {
+  it('tracks the current admin session and hides the link in the player-only view', () => {
+    const account = signal<AccountIdentity | null>(null);
+    const users = { account, initialize: () => of(null), ready: () => true, sessionError: () => '' };
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: UserService, useValue: users }] });
+    const fixture = TestBed.createComponent(AppComponent);
+    const link = () => {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('nav a[href="/admin/tv-fgc"]');
+    };
+    expect(link()).toBeNull();
+    const admin = { userId: 1, playerId: 2, userName: 'Local admin', isAdmin: true };
+    account.set(admin);
+    expect(link()?.textContent).toContain('TV_FGC Admin');
+    account.set({ ...admin, isAdmin: false });
+    expect(link()).toBeNull();
+    account.set({ ...admin, isAdmin: 'true' as unknown as boolean });
+    expect(link()).toBeNull();
+    account.set({ ...admin, userId: 0 });
+    expect(link()).toBeNull();
+    account.set(admin);
+    fixture.componentInstance.playerOnly = true;
+    expect(link()).toBeNull();
+  });
+});
+
 describe('Support banners in the main navigation', () => {
   it('keeps Patreon and the direct donation notice before the guest and account controls', () => {
     const account = signal<AccountIdentity | null>(null);

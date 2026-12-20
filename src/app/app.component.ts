@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterModule, RouterOutlet } from '@angular/rout
 import { filter, finalize } from 'rxjs';
 import { UserService } from './services/user.service';
 import { apiErrorMessage } from './shared/api-error';
+import { tvAdminEnabled, tvAdministrator } from './shared/tv-admin-enabled';
 
 @Component({
   selector: 'app-root',
@@ -15,6 +16,9 @@ import { apiErrorMessage } from './shared/api-error';
 })
 export class AppComponent implements OnInit {
   readonly users = inject(UserService);
+  get showTvAdmin(): boolean {
+    return tvAdminEnabled() && this.users.ready() && !this.users.sessionError() && tvAdministrator(this.users.account());
+  }
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   playerOnly = location.pathname.startsWith('/watch-guide/popout/');

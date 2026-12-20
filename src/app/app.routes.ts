@@ -6,12 +6,18 @@ import { TournamentFinderComponent } from './components/tournament-finder/tourna
 import { UserRegisterComponent } from './components/user/user-register/user-register.component';
 import { UserLoginComponent } from './components/user/user-login/user-login.component';
 import { LeagueRegisterComponent } from './components/leaderboard/league-register/league-register.component';
+import { matchTvAdmin } from './shared/tv-admin-route';
 
 export const routes: Routes = [
   { path: 'watch-guide/preview', title: 'TV_FGC — Design Preview | BattleLedger', loadComponent: () => import('./components/watch-guide/watch-guide.component').then(m => m.WatchGuideComponent) },
   { path: 'watch-guide/popout/:gameId', title: 'TV_FGC Player | BattleLedger', data: { playerOnly: true }, loadComponent: () => import('./components/watch-guide/channel-guide.component').then(m => m.ChannelGuideComponent) },
   { path: 'watch-guide', title: 'TV_FGC | BattleLedger', loadComponent: () => import('./components/watch-guide/channel-guide.component').then(m => m.ChannelGuideComponent) },
   { path: 'admin/vip-sources', loadComponent: () => import('./components/vip-admin/vip-admin.component').then(m => m.VipAdminComponent) },
+  {
+    path: 'admin/tv-fgc', title: 'TV_FGC Admin | BattleLedger',
+    canMatch: [matchTvAdmin],
+    loadComponent: () => import('./components/tv-admin/tv-admin.component').then(m => m.TvAdminComponent)
+  },
   { path: 'leaderboards/:leagueId/register', component: LeagueRegisterComponent },
   { path: 'leaderboards/:leagueId', loadComponent: () => import('./components/leaderboard/league-details/league-details.component').then(m => m.LeagueDetailsComponent) },
   { path: 'leaderboards', loadComponent: () => import('./components/leaderboard/leaderboard.component').then(m => m.LeaderboardComponent) },

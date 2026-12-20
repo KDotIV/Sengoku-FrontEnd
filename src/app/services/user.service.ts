@@ -85,8 +85,8 @@ export class UserService {
   }
 
   // Only explicit user actions call this. Never replay a mutation after a network/CSRF failure.
-  protectedPost<T>(path: string, body: unknown): Observable<T> {
-    return this.protectedMutation('POST', path, body);
+  protectedPost<T>(path: string, body: unknown, expectedAdmin?: AccountIdentity): Observable<T> {
+    return this.protectedMutation('POST', path, body, expectedAdmin);
   }
 
   protectedPut<T>(path: string, body: unknown): Observable<T> {
@@ -97,10 +97,30 @@ export class UserService {
     return this.protectedMutation('DELETE', path);
   }
 
-  private protectedMutation<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Observable<T> {
+  // Another tab can change the Provider cookie without advancing this tab's epoch.
+  // Check after CSRF so that a token acquired for the new account cannot carry an old draft.
+  private verifyAdmin(expected: AccountIdentity, epoch: number): Observable<void> {
+    return this.authenticatedGet<AccountIdentity>('/user/Session').pipe(
+      map(current => {
+        if (epoch !== this.epoch) throw new Error('Your account changed. Review the request again.');
+        if (current?.isAdmin !== true || current.userId !== expected.userId || current.playerId !== expected.playerId) {
+          this.clearSession();
+          throw new Error('Your administrator account changed. Sign in again to continue.');
+        }
+      })
+    );
+  }
+
+  private protectedMutation<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown,
+                               expectedAdmin?: AccountIdentity): Observable<T> {
     return defer(() => {
       const epoch = this.epoch;
-      return this.csrf().pipe(
+      const csrf = this.csrf();
+      const ready = expectedAdmin ? csrf.pipe(switchMap(token => {
+        if (epoch !== this.epoch) return throwError(() => new Error('Your account changed. Review the request again.'));
+        return this.verifyAdmin(expectedAdmin, epoch).pipe(map(() => token));
+      })) : csrf;
+      return ready.pipe(
         switchMap(token => {
           if (epoch !== this.epoch) return throwError(() => new Error('Your account changed. Review the request before trying again.'));
           if (path === '/user/Startgg/Authorize') startggDebug('CSRF ready; sending authorization POST');

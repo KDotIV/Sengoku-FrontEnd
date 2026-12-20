@@ -1,14 +1,12 @@
 import { expect } from '@playwright/test';
-import { api, test } from './test-support';
+import { api, signInLocalAdmin, test } from './test-support';
 import type { EventFeedDefinition, MajorCalendarEdition } from '../../src/app/services/feeds.models';
 
 test('admin feed and calendar UI handles concurrent edits, withdrawal and deletion', async ({ page }) => {
   await page.goto('/feeds/admin');
   expect((await api(page, '/_local/messages')).status).toBe(200);
   await page.locator('app-feed-admin').getByRole('link', { name: 'Sign in', exact: true }).click();
-  await page.getByLabel('Email', { exact: true }).fill('admin@local.test');
-  await page.getByLabel('Password', { exact: true }).fill('LocalOnly-12345!');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await signInLocalAdmin(page);
   await expect(page).toHaveURL(/\/feeds\/admin$/);
   const token = (await api<{ requestToken: string }>(page, '/api/user/Csrf')).data.requestToken;
   const name = `Admin browser ${Date.now()}`;

@@ -1,0 +1,197 @@
+<header>
+  <div><small>BattleLedger · Admin</small><h1>TV_FGC <span>Broadcast controls</span></h1></div>
+  <a routerLink="/account">Account ↗</a>
+</header>
+@if (enabled) {
+  @if (!access.users.ready()) {
+    <p role="status">Checking your session…</p>
+  } @else if (!access.users.account()) {
+    <p>Sign in with an administrator account to manage broadcasts.</p>
+    <a routerLink="/user-login" [queryParams]="{returnTo: '/admin/tv-fgc'}">Sign in</a>
+  } @else if (!allowed()) {
+    <p role="alert">Administrator access is required.</p>
+    <button (click)="recheck()" [disabled]="busy">Check access again</button>
+  } @else {
+    <div class="bar">
+      @if (status; as s) {
+        <strong>Control v{{ s.version }}</strong>
+        <span>{{ s.apiReady ? 'API ready' : 'API unavailable' }}</span>
+        <span>{{ s.workerFresh ? 'Worker reporting' : 'Worker overdue' }}</span>
+        <span>{{ s.halted ? 'Halted' : s.draining ? 'Draining' : s.synchronized ? 'In sync' : 'Sync pending' }}</span>
+        <span>Checked {{ time(s.serverTime) }}</span>
+      }
+      <button (click)="reload()" [disabled]="busy">Reload status</button>
+    </div>
+    @if (busy) { <p role="status">Checking with Provider…</p> }
+    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+    @if (receipt; as result) {
+      <p role="status" class="notice">Decision recorded · {{ result.action }} · v{{ result.version }} · {{ time(result.serverTime) }}
+        <br>Receipt <code>{{ result.requestId }}</code></p>
+    }
+    @if (unresolved) {
+      <p role="alert" class="error">Outcome unknown for {{ unresolved }}. Check the receipt and audit before any further changes.
+        <button (click)="lookup()" [disabled]="busy">Check receipt</button>
+      </p>
+    }
+    @if (status; as s) {
+      @if (!writable && !busy && !unresolved) {
+        <p class="error">Controls paused. Check service readiness and reload status before making changes.</p>
+      }
+      <div class="layout">
+        <section aria-label="Channels">
+          <h2>Channels <small>{{ s.games.length }}</small></h2>
+          <div class="channels">
+            @for (game of s.games; track game.gameId) {
+              <button [disabled]="busy || !!review" [attr.aria-pressed]="selected === game"
+                      (click)="select(game)">
+                <strong>{{ name(game.gameId) }}</strong>
+                <small>{{ game.state }} · {{ game.gameId }}</small>
+              </button>
+            } @empty { <p>No channels returned.</p> }
+          </div>
+        </section>
+        @if (selected; as game) {
+          <div class="desk">
+            @if (!review) {
+              <section class="panel">
+                <div class="bar">
+                  <small>{{ name(game.gameId) }} · Schedule {{ game.scheduleRevision }}</small>
+                  <strong class="state">{{ game.state }}</strong>
+                </div>
+                @if (game.current; as current) {
+                  <h2>{{ current.title }}</h2>
+                  <p>{{ range(current.startsAt, current.endsAt) }}</p>
+                  @if (game.canMarkDelayed) {
+                    <button (click)="delay()" [disabled]="!writable || !canDelay">Mark delayed</button>
+                    @if (plan.length) { <span>Finish or remove the schedule plan first.</span> }
+                  } @else { <p class="muted">This airing is not eligible for a delay.</p> }
+                } @else { <h2>No current live reservation</h2> }
+                @if (game.scheduleObservedAt) { <p class="muted">Schedule observed {{ time(game.scheduleObservedAt) }}</p> }
+              </section>
+              <section class="panel">
+                <h2>Adjust schedule</h2>
+                @if (options.length) {
+                  <fieldset [disabled]="!writable">
+                    <label>Reservation · Eastern time
+                      <select [ngModel]="window" (ngModelChange)="choose($event)">
+                        @for (slot of options; track slot.airingId) {
+                          <option [ngValue]="slot">{{ time(slot.startsAt) }} · {{ slot.title }}</option>
+                        }
+                      </select>
+                    </label>
+                    @if (window; as slot) {
+                      <p><strong>{{ slot.title }}</strong> · {{ range(slot.startsAt, slot.endsAt) }}</p>
+                      @if (slot.airingId === game.current?.airingId) {
+                        <p>Only the end of a confirmed live broadcast can be extended.</p>
+                      } @else {
+                        <p class="muted">Move both times equally to keep the duration. Use negative minutes for an earlier time.</p>
+                      }
+                      <div class="grid">
+                        <label>Start shift (minutes)
+                          <input type="number" step="1" [(ngModel)]="startShift" [disabled]="slot.airingId === game.current?.airingId">
+                        </label>
+                        <label>End shift (minutes)<input type="number" step="1" [(ngModel)]="endShift"></label>
+                      </div>
+                      @let draft = proposed;
+                      @if (typeof draft === 'string') {
+                        @if (startShift !== 0 || endShift !== 0) { <p class="error">{{ draft }}</p> }
+                      } @else { <p>Proposed · {{ range(draft.startsAt, draft.endsAt) }}</p> }
+                      <button (click)="add()" [disabled]="typeof draft === 'string'">Add to plan</button>
+                    }
+                  </fieldset>
+                } @else { <p>No adjustable reservations for this channel.</p> }
+              </section>
+            }
+            @if (plan.length) {
+              <section class="panel">
+                <h2>Schedule plan · {{ plan.length }}</h2>
+                @for (item of plan; track item) {
+                  @let c = item.change;
+                  <article>
+                    <strong>{{ name(c.gameId) }} · {{ item.title }}</strong>
+                    <div>Before · {{ range(c.originalStartsAt, c.originalEndsAt) }}</div>
+                    <div>After · {{ range(c.startsAt, c.endsAt) }}</div>
+                    <details>
+                      <summary>Exact times and identifiers</summary>
+                      <code>{{ c.originalStartsAt }} – {{ c.originalEndsAt }}<br>{{ c.startsAt }} – {{ c.endsAt }}</code>
+                      <br>Airing {{ c.airingId }} · Program {{ c.programId }} · Schedule {{ c.expectedScheduleRevision }}
+                    </details>
+                    @if (!review) { <button (click)="remove($index)" [disabled]="busy || !!unresolved">Remove</button> }
+                  </article>
+                }
+                @if (stale) {
+                  <p class="error">A reservation changed. Remove the affected entry and select it again.</p>
+                }
+                @if (!review) {
+                  <div class="actions">
+                    <button class="primary" (click)="preview()" [disabled]="!writable || stale">Preview changes</button>
+                    @if (singleTrim) {
+                      <button (click)="trim()" [disabled]="!writable || stale">Review single trim</button>
+                    }
+                  </div>
+                }
+              </section>
+            }
+            @if (review; as decision) {
+              <section class="panel review" aria-label="Review decision">
+                @switch (decision.kind) {
+                  @case ('delay') {
+                    <h2>Mark {{ name(game.gameId) }} delayed?</h2>
+                    <strong>{{ decision.window.title }}</strong>
+                    <p>{{ range(decision.window.startsAt, decision.window.endsAt) }}</p>
+                    <code>{{ decision.window.startsAt }} – {{ decision.window.endsAt }}</code>
+                    <p class="muted">Airing {{ decision.window.airingId }} · Program {{ decision.window.programId }} · Schedule {{ game.scheduleRevision }}</p>
+                    <p>The reservation stays in place. Viewers may see a verified live backup for this game, a timed replay or standby. The original broadcast returns automatically once verified.</p>
+                  }
+                  @case ('trim') {
+                    <h2>Shorten this future reservation?</h2>
+                    <p>This direct edit trims only the listed time. Use Preview changes to review surrounding programs.</p>
+                  }
+                  @case ('schedule') {
+                    <h2>Review every affected segment</h2>
+                    @for (impact of decision.preview.impacts; track $index) {
+                      <article>
+                        <strong>{{ name(impact.gameId) }} · {{ impact.programmingDate }} ET</strong>
+                        <div>{{ range(impact.startsAt, impact.endsAt) }}</div>
+                        <code>{{ impact.startsAt }} – {{ impact.endsAt }}</code>
+                        <div class="grid">
+                          <span>Before · {{ segment(impact.before) }}</span>
+                          <span>After · {{ segment(impact.after) }}</span>
+                        </div>
+                        @if (impact.before.airingId || impact.after.airingId || impact.before.programId || impact.after.programId) {
+                          <details class="muted">
+                            <summary>Segment identifiers</summary>
+                            <div>Before · Airing {{ impact.before.airingId ?? '—' }} · Program {{ impact.before.programId ?? '—' }}</div>
+                            <div>After · Airing {{ impact.after.airingId ?? '—' }} · Program {{ impact.after.programId ?? '—' }}</div>
+                          </details>
+                        }
+                      </article>
+                    }
+                    @if (expired) {
+                      <p class="error" role="alert">Preview expired. Reload status and preview the plan again.</p>
+                    } @else { <p>Applies all changes together. Preview expires {{ time(decision.preview.expiresAt) }}.</p> }
+                  }
+                }
+                <p class="muted">Keep this request ID for receipt lookup · <code>{{ decision.requestId }}</code></p>
+                <label>Reason
+                  <input type="text" autocomplete="off" maxlength="300" [(ngModel)]="reason" [disabled]="busy" required>
+                </label>
+                <div class="actions">
+                  <button class="primary" [disabled]="!canConfirm" (click)="confirm()">
+                    {{ decision.kind === 'delay' ? 'Confirm delay' : decision.kind === 'trim' ? 'Confirm trim' : 'Confirm schedule' }}
+                  </button>
+                  <button (click)="cancel()" [disabled]="busy">Cancel</button>
+                </div>
+              </section>
+            }
+          </div>
+        }
+      </div>
+    }
+    <details class="panel">
+      <summary>Find my receipt</summary>
+      <label>Request ID<input type="text" autocomplete="off" [(ngModel)]="lookupId" [disabled]="busy || !!unresolved"></label>
+      <button (click)="lookup()" [disabled]="busy || !validId(lookupId.trim())">Find receipt</button>
+    </details>
+  }
+}

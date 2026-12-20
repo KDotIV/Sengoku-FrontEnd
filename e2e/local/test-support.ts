@@ -1,5 +1,12 @@
 import { test as base, Page } from '@playwright/test';
 
+// Seeded only by the disposable LocalEnvironment harness. Call after checking isolation.
+export async function signInLocalAdmin(page: Page) {
+  await page.getByLabel('Email', { exact: true }).fill('admin@local.test');
+  await page.getByLabel('Password', { exact: true }).fill('LocalOnly-12345!');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+
 // The real local backend limits account-entry actions to ten per minute. Space
 // workflows without changing that limit or automatically retrying any mutation.
 export const test = base.extend<{ entryWindow: void }, { entryClock: { lastFinished: number } }>({
