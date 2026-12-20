@@ -405,6 +405,29 @@ If a gate fails, keep the outstanding controls disabled and report the
 failing check to the service owners. Do not roll viewers back to a build
 that ignores corrections while any affected reservation is still in force.
 
+### Viewer release receipt, December 20 UTC
+
+- After Backend verified its 023 snapshot, Junes reported API and Worker
+  `8b9fe4c` healthy with hosted controls disabled. All eight v2 guide
+  responses included correction arrays and all 15 reservations kept their
+  original times and identities.
+- [Azure run 50584363519](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/50584363519)
+  built and deployed viewer-only `1deef51`. The public entry was
+  `main-PJHJYAEE.js`. The Admin screen was absent.
+- At 05:12:43 and 05:12:46, Chrome loaded both public routes using the
+  downloaded site assets. All five anonymous Junes reads succeeded.
+  Tekken 8 game `49783`, Fireball #95, airing `30fb72ea-3e79-a23c-5796-124aaedbe02a`
+  was reserved from 05:00 to 06:00. Both windows showed the correct title
+  and standby without a player on guide v58 with `corrections: []`. The main
+  viewer showed weekly schedule revision 151. The pop-out used just the
+  catalogue and guide. Account responses and media were isolated.
+- A separate offline test of the published bundles restored existing
+  reservations in both viewers, applied a five-minute move and a live
+  extension, stopped on halt, resumed from a fresh guide and sought a
+  clipped replay at +760 seconds. The corrections and media were simulated.
+  No hosted schedule was changed. The remaining release dependency at
+  this check was [Backend #45](https://github.com/KDotIV/Sengoku-Backend/pull/45).
+
 ## Acceptance
 
 - **Junes** test matching and conflicting game evidence, mixed Twitch and
