@@ -1,5 +1,33 @@
 # TV_FGC integration — Junes, Backend and Frontend handoff
 
+## December 27 · Current QA handoff
+
+- **Programming.** [Continuous QA](../../Sengoku-Junes/docs/continuous-programming.md#ongoing-qa)
+  continues across all eight channels until stopped. Ignore the expired
+  pilot cutoff below. A new Eastern day advances the roster. Match each
+  airing by identity even if the same program title repeats.
+- **Admission.** [Backend's bracket catalog](../../Sengoku-Backend/docs/junes-bracket-catalog.md)
+  supplies scheduled events. [Junes 024](../../Sengoku-Junes/docs/tournament-inventory.md#bracket-admission)
+  requires eight registered entrants in a single bracket or a qualifying
+  prior edition of the same series and game for new tournament polling
+  and reservations. A deferred scan supplies no absence evidence. Existing
+  locks stay protected. The client never filters games by entrant count.
+- **December 21 evidence.** Junes reported that Worker `8597f75` refreshed
+  eight schedules twice with all 14 existing locks preserved. The two
+  observed eligible feeds qualified directly. The series exception has
+  local coverage. A later recording scan confirmed 74 of 77 recordings,
+  with no excluded tournaments among 37 live reservations and no blocked
+  content in 11 visible replay slots. These checks cover selection only.
+- **Playback.** Use the [current timeline rules](watch-guide-timeline-handoff.md#exclusive-programming)
+  and the [same-airing Firefox checklist](watch-guide-missed-start.md#next-live-observation).
+  A backup already playing when both viewers open verifies playback only.
+  Capture standby, the live backup and the original's return in order.
+- **Operations.** The [Admin release](tv-fgc-delayed-brackets.md#admin-activation-december-20-utc)
+  and [service-only QA monitoring](audience-monitoring-plan.md#release-status)
+  passed their separate checks. The [Backend snapshot follow-up](current-integration-context.md#december-27-release-map)
+  and [hosted capacity checks](mvp-priorities.md#request-limits-and-monitoring)
+  remain open. The pilot records below are historical.
+
 ## December 19–20 · TV_FGC schedule corrections and Admin
 
 The [local admin workflow](tv-fgc-delayed-brackets.md#local-operator-verification-december-19)
@@ -12,14 +40,14 @@ their normal polling cadence. Both already-open viewers applied a local
 Admin schedule change on the next regular refresh while their simulated
 replays continued. See the [two-viewer results and release gates](tv-fgc-delayed-brackets.md#connected-two-viewer-check)
 and the [Junes contract](../../Sengoku-Junes/docs/operator-controls.md#frontend-playback).
-Follow the [hosted release order](tv-fgc-delayed-brackets.md#hosted-release-order).
-Keep hosted operations disabled until the compatible API, both viewers,
-the exact-origin Provider restriction and the Admin bundle pass verification.
+The [hosted release order](tv-fgc-delayed-brackets.md#hosted-release-order)
+kept operations disabled until the compatible API, both viewers, the
+exact-origin Provider restriction and the Admin bundle passed verification.
 
 ## December 18 · Missed starts
 
-The [missed-start exception](watch-guide-missed-start.md) applies only to
-an airing that has never gone live. Only an explicit Junes guide decision
+The [missed-start exception](watch-guide-missed-start.md) applies only
+when the original has never claimed that airing. Only an explicit Junes guide decision
 can open a backup. The exclusive rules below still cover every other case.
 
 ## Sunday, December 13
@@ -35,6 +63,7 @@ confirmed a Strive live → reserved → same-owner live sequence after the
 Worker recovery rollout. Viewer outage recovery and slot exit still need
 independent verification.
 
+The following rules apply outside an explicit [missed-start decision](watch-guide-missed-start.md#how-junes-decides).
 The [Street Fighter 6 corrections](tv-fgc-early-end-handoff.md)
 were verified in fresh viewers. Older builds can retain the old end.
 The correction reader accepts only an exact authorized timing change.
@@ -67,17 +96,17 @@ limits of the isolated 600-client rehearsal.
 deployed `c070d1c`. At 21:24:54–59 UTC Chrome on BattleLedger completed
 10/10 public Junes reads covering one catalogue, eight guides and one weekly
 schedule. At 21:24:57.845873 UTC Tekken game `49783` still returned the
-previous v2 Wild Winter replay. This verifies paced reads only. Confirm
-the new Worker publication, matching live owner, actual provider motion,
-standby and timed exit separately.
+previous v2 Wild Winter replay. This verifies paced reads only. The
+[later Firefox observation](watch-guide-sunday-pilot.md#record-results)
+confirmed Tekken motion after the exclusive ownership release.
 
 ### Earlier Sunday evidence
 
 The [deployed viewer](watch-guide-sunday-pilot.md#deployed-viewer-before-staging)
-at `fde0779` passed anonymous standby checks before staging. Junes reports
+at `fde0779` passed anonymous standby checks before staging. Junes reported
 QA API `dbbd500` and Worker `bcdea58` after the [weekly rollout](../../Sengoku-Junes/docs/watch-guide-week.md#qa-rollout-order).
-4o4 starts at 4 PM Eastern with game `36963`. Check Fatal Fury bracket
-`1773359` at 6 PM Eastern, then Avatar at 7 PM.
+4o4 opened at 4 PM Eastern with game `36963`. Its Fatal Fury bracket
+`1773359` had a separate 6 PM start. The TNS Avatar window opened at 7 PM.
 
 The [five-hour timeline](watch-guide-timeline-handoff.md) shipped in
 `b15cb78` with guide-only listings. Public weekly listings shipped in
@@ -209,13 +238,13 @@ reads at 21:00:35–36 UTC returned `replay` on eight channels, 15 published
 slots in total and zero live items. Strive returned version 1 with two slots.
 UMvC3 returned version 2 with a new slot. These reads verify publication only.
 
-The [continuous schedule](../../Sengoku-Junes/docs/continuous-programming.md#eastern-dates-in-2026)
-supersedes the five-hour demo. Live coverage and replay rotation are planned
-from December 13 at 4 PM EST until December 20 at midnight EST. Final recordings
-can finish later. Check the actual guide at entry, transitions and midnight.
-Junes owns publication and discovery. The [Strive pilot](watch-guide-twitch-pilot.md#before-the-window)
-retains its dated window within this run. Live takeover and timed return
-still require actual playback evidence.
+The [original demo](../../Sengoku-Junes/docs/continuous-programming.md#original-eastern-demo-dates-in-2026)
+started on December 13 at 4 PM EST. [Ongoing QA](../../Sengoku-Junes/docs/continuous-programming.md#ongoing-qa)
+replaced its December 20 cutoff. Check the actual guide at entry,
+transitions and Eastern midnight. Junes owns publication and discovery.
+The [Strive pilot](watch-guide-twitch-pilot.md#before-the-window) remains
+a separate dated check. Live takeover and timed return still require
+actual playback evidence.
 
 ### Viewer behavior
 
@@ -226,8 +255,10 @@ still require actual playback evidence.
 - Use the [Junes replay contract](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md).
   The anonymous game catalogue is shared with the VIP editor. All enabled
   channels stay visible in returned order. Numbers indicate display position.
-  GET `/api/tv/channels/{gameId}/guide` supplies the per-channel state. There
-  is no extra live query. The lineup shows current and upcoming programming.
+  [The viewer service](../src/app/services/watch-guide.service.ts) reads
+  `GET /api/tv/channels/{gameId}/guide?missedStart=1&corrections=2` for
+  each channel. There is no extra live query. The lineup shows current
+  and upcoming programming.
   **Schedule** opens the full upcoming list in local time without tuning away.
   **Back to TV_FGC** closes the schedule.
   A reservation alone cannot authorize playback. Failed reads remove playable media.
@@ -504,13 +535,13 @@ and mobile. A successful guide read alone cannot verify playback.
 
 ### Release checks still open
 
-1. **Sunday, December 13.** Follow the [pilot checklist](watch-guide-sunday-pilot.md)
-   for the database and schedule preflight, real player checks, fresh guide
-   recovery, midnight rollover and evidence by game.
-2. **Monday Twitch tournament.** Follow the [Strive #235 checklist](watch-guide-twitch-pilot.md)
-   for approval, operator checks, both public reads, actual playback and exit.
-   Verify interruption and timed return only if that channel also has an
-   approved replay. A curated live podcast needs separate dated approval.
+1. **Continuous QA.** Carry the [remaining pilot checks](watch-guide-sunday-pilot.md#follow-through-the-run)
+   into eligible windows. Verify fresh guide recovery, Eastern midnight
+   rollover, playback on a physical phone and a timed return separately.
+2. **Live observation.** Use [both Firefox windows](watch-guide-missed-start.md#next-live-observation)
+   before a natural takeover. Preserve the December 14
+   [Strive #235 checklist](watch-guide-twitch-pilot.md) as a dated record.
+   Do not replay expired events. A live podcast needs separate approval.
 3. **Further YouTube checks.** During a future approved replay, check playback
    on the Azure default hostname if served directly, audio preference,
    fullscreen and narrow-screen recovery. The opt-in local QA test uses
@@ -523,8 +554,10 @@ and mobile. A successful guide read alone cannot verify playback.
 
 ## Historical integration assessment — December 6
 
-December 6, 2026. Frontend-owned record of the approved direction, contracts and remaining
-work. It changes no configuration, sibling source, deployment, database or polling policy.
+The December 6 assessment through “Deployment evidence and remaining
+activation” preserves the early proposals and API inventory. For current
+guide reads, weekly schedules and operator access, use the
+[December 27 handoff](#december-27--current-qa-handoff).
 
 ## Reviewed baseline and evidence limits
 

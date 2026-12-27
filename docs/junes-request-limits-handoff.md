@@ -1,5 +1,29 @@
 # Sengoku-Junes handoff for TV_FGC request limits
 
+## December 27, 2026 review
+
+**Hosted capacity for 600 viewers and shared venue reliability remain open.**
+The [three-hour QA baseline](../../Sengoku-Backend/docs/aud-03-capacity.md)
+peaked at 49 reads in one minute. The eight-game model for 600 visible
+browsers estimates 1,620–10,860 reads per minute depending on visible rows.
+An approved representative run or observed peak needs independently known
+concurrency, a mix of shared and independent addresses, and measurements
+through restarts, reconnects and programming transitions.
+
+- Both [viewers](../src/app/services/watch-guide.service.ts) request
+  `/guide?missedStart=1&corrections=2` in the existing polling cycle. The
+  same IP budget applies across query variants, tabs and pop-outs.
+  The [Junes reader](../../Sengoku-Junes/docs/watch-guide-request-limits.md#earlier-observations)
+  groups identical overlapping requests before the storage snapshot.
+  Each admitted HTTP request still counts toward the quota. A later read
+  needs a fresh snapshot even at the same guide version.
+- [AUD-04 reached QA on December 20](../../Sengoku-Backend/docs/tv-fgc-operator-controls.md#december-20-qa-verification).
+  The private workbook reports aggregate activity across admitted public
+  TV reads. Junes expires entries in the separate Admin-only service list
+  after five minutes of inactivity. Neither viewer nor the Admin UI
+  queries this list. Keep [network counts](audience-monitoring-junes-handoff.md),
+  quota buckets, browser sessions and actual playback separate.
+
 ## December 13 P0 mitigation for 600 expected viewers
 
 **Two independent networks verified. Hosted capacity remains open.** On
@@ -12,33 +36,43 @@ total includes idle entries and does not measure viewers.
 
 ### Incident evidence and ownership
 
-From 21:25 to 22:00 UTC, the final Junes public read operations recorded
-729 HTTP 200 and ten guide 503 responses in 739 reads, with zero 429s.
-The two clusters at 21:34 and 21:57:59–21:58:03 contained three connection
-acquisition failures (up to 6,716 ms) and seven failures with no PostgreSQL
-timing. Backend saw no corresponding server connection failures and no
-inbound 429 or 5xx. The next 225 Junes reads observed from 22:00 to 22:12
-all returned 200. This traffic was below the expected peak.
+The [Azure baseline](audience-monitoring-azure.md#baseline) covers
+December 13 at 21:25 to December 14 at 00:25 UTC, end exclusive.
+Of 2,956 final public TV reads, 2,945 returned 200 and **11 guide
+requests returned 503**. There were zero 429s in that interval. The
+[earlier opening](#opening-baseline) falls outside these totals.
 
-- **Junes** distinguish physical connection establishment, pool checkout,
-  batch waiting and shared query failures. A missing database timing alone
-  cannot identify a queue timeout. Verify the remedy against cold and warm
-  requests, retaining fresh guide decisions and the four-connection cap.
-- **Backend** correlate the same UTC windows with database sessions, failed
-  connections and query durations. Keep Dispatcher outbound throttles
-  separate from public TV_FGC responses.
-- **Frontend** prioritize the current game, respect server retry advice and
-  stop expired playback even when the guide is unavailable. Check aggregate
-  response codes, acquisition delays and playback recovery after deployment.
+- **21:25–22:00 UTC.** Of 739 reads, 729 returned 200. The ten 503s at
+  21:34 and 21:57:59–21:58:03 included three acquisition failures
+  (up to 6,716 ms) and seven without PostgreSQL timing. Their exact causes
+  remain unresolved. The next 225 reads observed from 22:00 to 22:12
+  all returned 200.
+- **22:32:10 UTC.** The [API `6000d3a` rollout](../../Sengoku-Junes/docs/watch-guide-request-limits.md#client-attribution-and-connection-setup)
+  recorded the remaining 503. Two physical connection attempts took
+  4,282 ms in total before any SQL executed. Only a confirmed physical
+  timeout before the guide command permits one sequential replacement
+  checkout within the remaining budget. The guide queue allows 4.5 seconds.
+- **22:33–00:25 UTC.** All 1,749 reads returned 200. The longest gap
+  between public completions was 52.021 seconds. [Backend](../../Sengoku-Backend/docs/aud-03-capacity.md#what-happened-on-the-guide)
+  could not establish idle connector pruning from this sample.
+  None of the 11 guide failures coincided with a minute reporting
+  PostgreSQL server connection failures.
+
+For subsequent failures, Junes should compare `ReadLimit`, `ReadFailure`
+and `PgOpen` on final `Junes.Read.*` HTTP operations. A missing database
+timing alone cannot identify a queue timeout. Backend owns the
+[shared connection budget](../../Sengoku-Backend/docs/aud-03-capacity.md#connection-budget)
+review with Junes. Frontend should verify fresh guide recovery after
+backoff, including stopping expired playback during an outage.
 
 Junes reported **42,960 successful isolated HTTP reads** with 600 synthetic
 peers, five 30-second refresh waves (two staggered, three synchronized),
 the four-connection pool and enforcement enabled. Same-version live,
 standby and return passed. These were loopback clients and a disposable
-database. No public load test was run. Keep hosted capacity open until a
-representative approved run or observed peak demonstrates distribution
-across trusted clients, successful cold starts, refreshes and transitions
-without recurring guide 503s, and acceptable database and API headroom.
+database. Each [refresh wave](../../Sengoku-Junes/docs/watch-guide-request-limits.md#earlier-observations)
+of 5,280 requests required 5,096–5,280 database reads when staggered
+and just 32–45 when synchronized. Include both patterns in capacity
+checks. No public load test was run.
 
 ### Viewer behavior
 
@@ -114,7 +148,8 @@ and production readiness remain open.
 ## What Junes measures
 
 One client IP shares each rolling window across games, queries, tabs, pop-outs
-and users. Each matching GET counts once in every applicable window.
+and users. In `Observe`, each matching attempt counts once per applicable
+window. In `Enforce`, only admitted requests consume the allowance.
 
 | Scope | Measurement threshold | Junes setting |
 | --- | ---: | --- |
@@ -122,8 +157,8 @@ and users. Each matching GET counts once in every applicable window.
 | Same five public GETs | 20/second | `RequestLimits__BurstPerSecond` |
 | Catalogue including the VIP game picker, guides and schedules | 60/minute | `RequestLimits__GuidePerMinute` |
 
-Preflight, health, private VIP operations and unmatched routes are outside
-these policies. The December 12 [visible guide](../src/app/components/watch-guide/watch-guide.state.ts)
+Preflight, health, private VIP and operator calls and unmatched routes are
+outside these policies. The December 12 [visible guide](../src/app/components/watch-guide/watch-guide.state.ts)
 read one catalogue and eight guides every 30 seconds. The
 [pop-out](watch-guide-integration-handoff.md#pop-out-player) reads the catalogue
 and one guide at startup, then only that guide. Hidden windows stop polling.
@@ -164,6 +199,8 @@ catalogue growth. Production thresholds remain undecided.
 - Two local API processes used one disposable Redis. With a **test** allowance
   of eight catalogue/guide reads, 14 concurrent reads yielded eight successes
   and six 429s. Two live reads filled the shared public allowance of ten.
+  On December 27 Junes repeated the two-process test locally, including
+  expiry and burst recovery. All 80 reported checks passed with no skips.
   Azure counter sharing remains unverified.
 
 ## QA rollout
@@ -200,44 +237,40 @@ database client disconnected had already succeeded. At 10:52 PM there were
 to 10:52:52 PM all 53 reads returned 200, with 95th percentile latency of
 10.3 ms. These observations cover ordinary traffic only.
 
-Before the [Sunday 3 PM preflight](watch-guide-sunday-pilot.md#preflight),
-Backend and Junes should agree on capacity for all pools, instances,
-concurrent jobs and restarts. Keep unused tools disconnected, avoid concurrent
-imports or restarts, and review new connection failures and guide 5xx responses.
-The [Junes preflight report](../../Sengoku-Junes/docs/watch-guide-request-limits.md#before-the-december-13-preflight)
-confirms QA reduced the API pool from 10 to four, kept enforcement active
-and verified both hosts' readiness. The two Worker pools remain at 10 each.
-Recheck the active package, pool limits and read latency before staging.
+The [preflight report](../../Sengoku-Junes/docs/watch-guide-request-limits.md#before-the-december-13-preflight)
+confirms QA reduced the API pool from ten to four with enforcement active.
+The two Worker pools later moved to three each. Allow for all ten Junes
+connections alongside Backend demand, operator sessions, jobs and restart
+overlap. Recheck actual pool use and readiness before any change.
 
-Junes `9347c5b` also adds [uncached 503 responses](../../Sengoku-Junes/docs/watch-guide-request-limits.md#postgresql-diagnostics-and-recovery)
-for temporary database connection failures. The deployment record still
-identified `3b63bea` at review time. Verify the new behavior separately from
-counter outages. A 503 requires read backoff and a fresh guide. Only a 429
-starts the quota cooldown.
-Report failures without retrying a publication or changing server settings.
+Junes `9347c5b` added [uncached 503 responses](../../Sengoku-Junes/docs/watch-guide-request-limits.md#postgresql-diagnostics-and-recovery)
+for temporary database connection failures. Separate those failures from
+counter and queue outages. A 503 requires read backoff and a fresh guide.
+Only a 429 starts the quota cooldown. Never retry a publication to repair
+a failed read.
 
 ## Remaining verification
 
 The QA rollout decision is recorded above. Track each check independently
 and distinguish operator reports, isolated tests and actual browser results.
 
-- [ ] **Junes and Azure operations — identify the client.** Confirm the trusted
-  proxy hops and normalized peer seen through App Service, direct access and
-  any edge. Verify different public IPs receive independent allowances and
-  clients behind one public IP share one. Ignore arbitrary forwarded addresses. The QA
-  inventory showed a single instance and an allow-all main-site rule. No shared
-  Redis, Front Door or API Management was visible in the inspected subscription.
+- [ ] **Junes and Azure operations — verify ingress beyond the tested pair.**
+  Confirm trusted proxy hops and normalized peers through App Service,
+  direct access and any edge. Check independent allowances and clients
+  sharing one public IP at a venue. Ignore arbitrary forwarded addresses.
+  Preserve [single-instance AUD-04 coverage](../../Sengoku-Junes/docs/audience-monitoring.md#qa-coverage-check)
+  or disable the affected measurement before changing topology.
 - [ ] **Junes — verify counter behavior.** Monitor bounded local capacity
   and the reset on restart. Before scale-out verify a shared store
   with consistent limits, mode and key material across replicas, expiry and
   no silent eviction. Rehearse missing peer, exhausted capacity and store
   outage in isolation. `Observe` records an unavailable decision and permits
   the read. `Enforce` returns an uncached `503` before storage.
-- [ ] **Junes and operations — verify capacity and alerts.** Confirm export
-  of `Junes.Api.PublicReads` and delivery of alerts. Investigate startup
-  and later guide failures. The
-  cause is unconfirmed. Junes found no enabled directly scoped metric alerts
-  on the three checked resources. Broader coverage remains unknown.
+- [ ] **Junes and operations — verify capacity and alerts.** The private
+  [health workbook](audience-monitoring-azure.md) uses exported final HTTP
+  events. One owner test email passed. Confirm raw `Junes.Api.PublicReads`
+  meter export and ongoing alert rules, recipients and delivery separately.
+  Recheck cold startup and idle reopen with measured pool state.
   Track crossings by policy and route, unavailable decisions, actual 429s and
   5xx separately. Correlate latency and in-flight reads with database pool
   usage, waits and timeouts. The [Worker rollout](../../Sengoku-Junes/docs/worker-azure-deployment.md#vip-discovery-rollout)
@@ -253,8 +286,10 @@ and distinguish operator reports, isolated tests and actual browser results.
 - [ ] **Frontend and Junes — verify recovery.** Complete the
   [browser checks](watch-guide-integration-handoff.md#rate-limit-browser-checks)
   against an authorized controlled deployment. `Observe` alone cannot produce
-  policy 429s. Record real provider takeover and timed return separately
-  during approved programming. Never induce failures during a tournament.
+  policy 429s. Check the [missed-start rules](watch-guide-missed-start.md)
+  on both viewers. Preserve the pinned owner during breaks and verify
+  a backup takeover and original reclaim within the same airing separately.
+  Never induce failures during a tournament.
 - [ ] **Owner and operations — verify rollback.** Record effective thresholds,
   operator, alert and rollback triggers, and the mode decision. Rehearse switching
   all instances to `RequestLimits__Mode=Observe` to stop blocking or `Disabled`

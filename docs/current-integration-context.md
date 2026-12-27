@@ -1,4 +1,32 @@
-# Current integration context — December 6, 2026
+# Current integration context
+
+## December 27 release map
+
+These revisions distinguish the source branches reviewed on December 27,
+2026 from the latest deployment evidence in each team's handoff.
+
+| Repository | Source reviewed | Verified scope |
+| --- | --- | --- |
+| Frontend | `main` at `ac2d9f5` before this refresh | [Cleanup safeguards](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/52167468388) changed only `AGENTS.md`. [Both viewers](tv-fgc-delayed-brackets.md#viewer-release-receipt-december-20-utc) shipped in `1deef51`, then [TV_FGC Admin](tv-fgc-delayed-brackets.md#admin-activation-december-20-utc) in `ca546c4`. BattleLedger uses the QA services. |
+| Junes | `main` at `f37d0ff` | December 20 [network monitoring](../../Sengoku-Junes/docs/audience-monitoring.md#aud-04-release-december-20) release `04f0775`. December 21 Worker `8597f75` added [bracket admission](../../Sengoku-Junes/docs/tournament-inventory.md#bracket-admission) on QA schema 024. The later cleanup instructions do not change the public contract. |
+| Backend | `master` at `3a54ce3` after [PR #50](https://github.com/KDotIV/Sengoku-Backend/pull/50) | [Provider](https://github.com/KDotIV/Sengoku-Backend/actions/runs/52168531372) and [Dispatcher](https://github.com/KDotIV/Sengoku-Backend/actions/runs/52168531384) passed deployment and readiness checks. Snapshot publication runs separately. |
+
+**Backend snapshot recovery.** The [PR #49 capture](https://github.com/KDotIV/Sengoku-Backend/actions/runs/50863581437/job/156994778265)
+failed after both hosts deployed `f87e4a8`. Backend verified the QA 024
+reader grants and tested the [v19 policy package](https://github.com/KDotIV/Sengoku-Backend/blob/3a54ce366d1ac4c9c6eb6302933591360048ce79/docs/local-database-artifacts.md#junes-024-snapshot-policy)
+with a PostgreSQL 18 restore of sanitized 023 data and synthetic 024 checks.
+PR #50 merged that pin and policy at 20:41 UTC. By 20:55 UTC the
+[first fresh 024 snapshot job](https://github.com/KDotIV/Sengoku-Backend/actions/runs/52169354174/job/161322258732)
+had passed capture, sanitization, publication and download verification.
+Backend owns independent restore verification and the new pin. Do not
+rerun the old capture, migration or history import. Local Admin exercises
+use separate disposable fixtures.
+
+Start with [MVP priorities](mvp-priorities.md), [TV_FGC playback](watch-guide-integration-handoff.md)
+and the [monitoring tracker](audience-monitoring-plan.md). Older pilot
+dates, holds and deployment records below describe those checks only.
+
+## December 6–12 historical baseline
 
 **December 12 update.** [Azure deployed frontend `3767261`](watch-guide-integration-handoff.md#december-12-pilot-baseline)
 with the application from `0f20cf2`. [Junes' local measurements](junes-request-limits-handoff.md)

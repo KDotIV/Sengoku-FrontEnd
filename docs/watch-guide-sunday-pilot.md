@@ -1,10 +1,14 @@
 # TV_FGC pilot · Sunday, December 13, 2026
 
-**December 13 — early viewer checks passed.** Staging and on-air checks remain open.
-Use [BattleLedger TV_FGC](https://battleledger.io/watch-guide) with
-the [Junes continuous QA schedule](../../Sengoku-Junes/docs/continuous-programming.md#eastern-dates-in-2026).
-Times below are Eastern Standard Time. Record observations in UTC.
-The owner and Junes operator control monitoring, programming and emergency stops.
+**The December 13 staging check and desktop playback of Tekken and TNS
+Avatar passed.** The 4 PM opening encountered throttling and guide failures.
+See the [recorded observations](#record-results) for the exact coverage.
+
+This checklist records the original [BattleLedger TV_FGC](https://battleledger.io/watch-guide)
+pilot. Schedule times are Eastern Standard Time. Observations use UTC.
+The owner and team now monitor [continuous QA on all eight channels](../../Sengoku-Junes/docs/continuous-programming.md#ongoing-qa)
+until stopped. See [follow-up checks](#follow-through-the-run) for the
+current rules. Do not repeat the dated staging steps.
 
 ## Sunday schedule
 
@@ -62,7 +66,7 @@ Actual provider playback and transitions still require on-air evidence.
 ## Preflight
 
 - [ ] **Owner and operations, before 3 PM.** Reconfirm monitoring coverage,
-  the person making the stop decision and the [Junes stop plan](../../Sengoku-Junes/docs/continuous-programming.md#controls-and-acceptance).
+  the person making the stop decision and the [Junes stop plan](../../Sengoku-Junes/docs/continuous-programming.md#stop-and-rollback).
   Backend and Junes should review [shared database capacity](junes-request-limits-handoff.md#sunday-database-readiness),
   the four-connection API pool, new connection failures, guide latency and
   5xx responses, alert coverage and both hosts' readiness. Escalate recurring
@@ -73,10 +77,13 @@ Actual provider playback and transitions still require on-air evidence.
   Expect game `18` at version 2, the other seven at version 1, and no early
   live items. Report discrepancies to Junes. Do not require the previous
   night's replay selections to persist.
-- [ ] **Junes and Backend, 3 PM.** Junes checks the dated stream roster
-  and stages the first two recordings per channel. Recheck each edition's
-  parent, game, start and confirmed end across all pages using `nextAfter`.
-  Refer missing or conflicting records to Backend without repeating intake.
+- [x] **Junes, 3 PM.** At 20:00:42–51 UTC all 16 opening slots were
+  contiguous in pairs. The 20:06 weekly check matched all 16 by identity,
+  title and timing. The guides had no active selection before 21:00.
+- [ ] **Catalogue reconciliation.** Recheck each edition's parent, game,
+  start and confirmed end across all pages using `nextAfter`. Refer missing
+  or conflicting records to Backend without repeating intake. A complete
+  guide alone cannot verify the entire source catalogue.
 - [x] **Frontend, after staging.** At 20:08 UTC [the public viewer](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026)
   matched both recordings for every game, version 3 for game 18 and
   version 2 elsewhere. All eight standby clocks pointed to 21:00 UTC.
@@ -84,7 +91,8 @@ Actual provider playback and transitions still require on-air evidence.
 
 ## On-air checks
 
-Repeat at both candidate starts. Use ordinary viewing traffic only.
+These were the checks for the two candidate starts. Unchecked items lack
+complete evidence across both events. Use ordinary viewing traffic only.
 
 - [ ] **Establish the starting point.** Tune to the game before the expected
   start. Capture the current kind, slot, offset and next transition. Verify
@@ -93,10 +101,9 @@ Repeat at both candidate starts. Use ordinary viewing traffic only.
 - [ ] **Match the broadcast.** Junes confirms the registered feed, fresh
   provider evidence and eligible game. Under the December 13 live-priority
   change, a qualifying single-game feed can carry commentary and breaks
-  without a current set. Confirm the Junes rollout before claiming that path.
-  Compare anonymous
+  without a current set. For the original pilot Junes compared anonymous
   `/api/tv/channels/{gameId}/live` and `/api/tv/channels/{gameId}/guide`
-  reads in sequence. Match
+  responses separately from viewer checks. Match
   provider, key, session, game, broadcaster and returned evidence. Record
   `curated` and `startgg-active-set` separately.
   Require `verifiedAt ≤ serverTime < expiresAt` on each response. Recheck
@@ -125,33 +132,50 @@ Repeat at both candidate starts. Use ordinary viewing traffic only.
 
 ## Record results
 
-Use **passed**, **failed** or **unobserved** for each check. Keep missing
-coverage open. Record public IDs, timestamps and outcomes only. Exclude
-tokens, raw payloads, private source data and media URLs.
+**4 PM opening.** At 20:59:36 UTC the browser received HTTP 429 on the
+first weekly read after nine successful reads. It exposed an 18-second
+`Retry-After`. Junes recorded nine 429s through 21:00:34 and three separate
+guide 503s at 21:02:31. A fresh visit at 21:02:45 passed 17/17 reads.
+[Recovery in the original session](junes-request-limits-handoff.md#opening-baseline)
+remains unobserved. These opening errors preceded the later
+[capacity baseline](audience-monitoring-azure.md#baseline).
 
-| Game | Entry on desktop and mobile | Transition | Midnight revision |
-| --- | --- | --- | --- |
-| Avatar Legends `114292` | Pending | Pending | Pending |
-| Fatal Fury `73221` | Pending | Pending | Pending |
-| Granblue `48548` | Pending | Pending | Pending |
-| Strive `33945` | Pending | Pending | Pending |
-| Marvel Tōkon `107706` | Pending | Pending | Pending |
-| Street Fighter 6 `43868` | Pending | Pending | Pending |
-| Tekken 8 `49783` | Pending | Pending | Pending |
-| UMvC3 `18` | Pending | Pending | Pending |
+**Channel evidence.** Times through 23:59 are December 13 UTC, then
+December 14 UTC. The eight-channel staging pass above covered every row.
+No physical phone results or complete per-game browser comparisons at
+the first Eastern midnight (05:00 UTC) are recorded here.
 
-Record desktop and phone results separately in each cell. Include UTC times.
+| Game | Observed coverage | Transition or gap |
+| --- | --- | --- |
+| Avatar Legends `114292` | Desktop live at 00:01:30–00:02:12. | Same player through guide refresh. Slot end unobserved. |
+| Fatal Fury `73221` | Junes confirmed protected standby at 23:00:21. | No assigned game at 23:15. First playback unobserved. |
+| Granblue `48548` | Countdown before opening. | On-air motion and return unobserved. |
+| Strive `33945` | Junes saw live at 22:00:10, standby at 22:02:05, live at 22:02:39. | Same owner and guide v2 with no replay slots. API evidence only. |
+| Marvel Tōkon `107706` | Countdown before opening. | On-air motion and return unobserved. |
+| Street Fighter 6 `43868` | [Fresh viewers](tv-fgc-early-end-handoff.md#street-fighter-6-evidence) saw a reservation, then the ICFC replay selection after two scoped corrections. | YouTube motion unconfirmed. The owner independently confirmed live Sunday Streets #57. |
+| Tekken 8 `49783` | Firefox reached gameplay after the Twitch ad at 21:52. Chrome offered Play. | THE MOVE MONTHLY had exclusive coverage through 23:00. Junes then reported VIPERS with no intervening VOD. The browser handoff was unobserved. |
+| UMvC3 `18` | Countdown before opening. | On-air motion and return unobserved. |
+
+See the Junes [exclusive ownership checks](../../Sengoku-Junes/docs/worker-azure-deployment.md#exclusive-live-ownership-and-restart-recovery)
+and [shared bracket checks](../../Sengoku-Junes/docs/worker-azure-deployment.md#shared-brackets-and-live-only-series).
+Keep UTC timestamps, public IDs and outcomes separate by source and device.
+Exclude tokens, raw payloads, private source data and media URLs.
 
 | Evidence | 4o4 SNK Sundays | TNS Avatar #8 |
 | --- | --- | --- |
-| Origin, build, browser, device and viewport | Pending | Pending |
-| Game, parent, provider, broadcaster and session | Pending | Pending |
-| Live and guide server times, guide version and kind | Pending | Pending |
-| First motion, sound, mute, fullscreen and mobile fallback | Pending | Pending |
-| Pop-out, background, return and single-player check | Pending | Pending |
-| Replay interruption and live expiry or withdrawal | Pending | Pending |
-| Returned program, expected offset and observed position | Pending | Pending |
-| Outcome, unresolved issues and responsible owner | Pending | Pending |
+| Origin, build, browser, device and viewport | Junes QA checks only. | BattleLedger `06e2141`, Firefox 159 desktop, 1440 × 860. |
+| Game, parent, provider, broadcaster and session | `73221`, `983206`, Twitch `4o4esports`. No confirmed Fatal Fury session in the sample. | `114292`, `981818`, Twitch `tampaneversleeps`, `32645411`, session `321660570460`. |
+| Live and guide server times, guide version and kind | At 23:00:21, guide v2 reserved for 23:00–03:00, airing `710b8da5`. | Dec 14 UTC. Junes saw protected standby at 00:00:01. Browser guides v2 live at 00:01:30.959 and 00:02:01.073. Weekly revision 10. |
+| First motion, sound, mute, fullscreen and mobile fallback | Unobserved. | Muted autoplay, moving commentary and upcoming matchup. All 22 motion samples advanced. First live frame, audible sound, fullscreen and mobile unobserved. |
+| Pop-out, background, return and single-player check | Unobserved. | One Twitch iframe retained across refresh. Other window checks unobserved. |
+| Replay interruption and live expiry or withdrawal | No VOD slots on standby. Expiry unobserved. | Zero VOD slots on both reads. No rival, replay or player replacement during the visit. Expiry unobserved. |
+| Returned program, expected offset and observed position | Unobserved. | Unobserved. |
+| Outcome and remaining work | Junes confirmed protection. First playback remains unobserved. | Opening sample passed. Frontend and Junes still need transition evidence. |
+
+The TNS browser visit made four successful TV reads. Junes still saw the
+same live session at 01:00:15 UTC. The [API baseline](audience-monitoring-azure.md#baseline)
+covers all channels. These samples establish neither an audience count
+nor uninterrupted playback for all four hours.
 
 Report catalogue discrepancies to Backend, missing or stale guide evidence
 to Junes, and a correct guide with a failed or incorrect player to Frontend.
@@ -165,9 +189,22 @@ outside the pilot.
 
 - [ ] Confirm a newly discovered recording actually reaches a public slot
   and plays. Ask Junes to correlate its identity with discovery evidence.
-- [ ] Carry unobserved live coverage, overlap or return checks into the next
-  eligible window. Recheck the [Strive roster](watch-guide-twitch-pilot.md#before-the-window)
-  on Monday. Sunday's results cannot establish that broadcast.
-- [ ] At midnight starting December 20 EST, Junes stops new live claims and
-  replay starts. Verify final standby on each channel after its last recording
-  finishes. Leave programming and shutdown actions to the operator.
+- [ ] Carry unobserved live coverage, pop-out, physical phone and timed
+  return checks into an eligible window. Keep the
+  [December 14 Strive pilot](watch-guide-twitch-pilot.md#before-the-window)
+  separate. Sunday's results cannot establish that broadcast.
+- [x] **December 20 cutoff superseded.** Junes verified
+  [ongoing mode on December 19](../../Sengoku-Junes/docs/worker-azure-deployment.md#continuous-worker-verification-on-december-19).
+  Roster revision 18 appeared at the December 20 Eastern midnight.
+  The [05:12 UTC viewer check](tv-fgc-delayed-brackets.md#viewer-release-receipt-december-20-utc)
+  confirmed a new Tekken reservation on both surfaces. Leave any future
+  shutdown to the operator.
+- [ ] At a coordinated [Eastern rollover](../../Sengoku-Junes/docs/continuous-programming.md#rollover-and-recovery),
+  compare all eight fresh guides and weeks across midnight. Confirm the
+  new locked date and six drafts. Verify any crossing owner's identity,
+  offsets for replays and actual playback after fresh evidence.
+- [ ] For [missed starts](watch-guide-missed-start.md#next-live-observation)
+  use the current `/guide?missedStart=1&corrections=2` selection on both
+  surfaces. Record a live backup and the original reclaiming the same
+  airing in two already-open windows. A normal start or a new airing
+  cannot complete the check. No schedule edits are needed.

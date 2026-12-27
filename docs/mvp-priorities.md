@@ -1,40 +1,59 @@
 # BattleLedger MVP priorities
 
-**December 13, 2026 · TV_FGC traffic is P0.** Junes verified two
-independent network paths in Azure and 600 simulated peers locally.
-The hosted 600-viewer target and guide 503 recovery remain open.
+**December 27, 2026 · TV_FGC.** The hosted viewers and Admin controls are
+enabled. QA runs across eight channels until stopped. The two main gaps
+are a complete live takeover and reclaim in both players and evidence that
+Azure can sustain 600 concurrent viewers. See the
+[revision map](current-integration-context.md#december-27-release-map).
 
 ## P0 — release gates for TV_FGC
 
-1. **Junes and Backend** diagnose the [guide 503 clusters](junes-request-limits-handoff.md#incident-evidence-and-ownership),
-   verify recovery in Azure and correlate batch waits, pool checkouts,
-   new connections and database headroom. Separate shared venue limits
-   from distinct network traffic. Keep the 600-viewer gate open.
-2. **Frontend and Junes** preserve [exclusive live windows](watch-guide-integration-handoff.md#exclusive-live-windows)
-   during recovery. Verify the deployed grid, details, inline player
-   and pop-out agree. Observe moving video, commentary and breaks. Verify
-   standby on lost proof, same-owner return and a fresh guide at the end.
-   Test a clipped replay against `sourceStartsAt` and the returned offset.
-3. **Operations** confirm database headroom and monitoring. Keep release
-   capacity open until representative shared-address and Azure traffic checks.
+| Owner | Next acceptance check | Evidence so far |
+| --- | --- | --- |
+| Frontend, Junes and owner | Open both Firefox windows during standby for [one eligible airing](watch-guide-missed-start.md#next-live-observation). Record the live backup and original returning with moving video and UTC times in each window. | SF6 was already moving when the owner joined. Junes recorded both claims on a separate Tekken airing. Neither establishes the full browser sequence. |
+| Frontend and Junes | Verify [exclusive ownership](watch-guide-integration-handoff.md#exclusive-live-windows) through breaks, loss of proof, recovery and expiry. Check both players, lineup and details against fresh guides. Check clipped replay offsets from `sourceStartsAt`. | Firefox showed live Tekken after the pre-roll. The owner confirmed Sunday Streets #57. The earlier [ICFC replay](tv-fgc-early-end-handoff.md) and automated motion remain open. |
+| Frontend and owner | Check [physical iPhone playback](watch-guide-integration-handoff.md#mobile-player) on Twitch and YouTube, including Play, sound, rotation, expanded view and return. | Chrome and WebKit passed with synthetic media at phone widths. Device playback remains open. |
+| Junes, Backend and operations | Validate [shared Wi-Fi, cold and idle recovery and 600 hosted viewers](#request-limits-and-monitoring) with known concurrency, latency, failure and pool measurements. Verify alert delivery and rollback. | Two independent Azure paths passed. The 600-peer test ran locally. One cold physical connection timeout was confirmed. |
+| Junes | Check a smaller bracket admitted through [verified history](../../Sengoku-Junes/docs/tournament-inventory.md#bracket-admission) and confirm existing locks survive polling and Eastern rollover. | Worker `8597f75` refreshed eight schedules twice and kept 14 locks. Both observed eligible feeds qualified directly. The history exception passed locally. |
+| Backend | Independently restore the fresh 024 package and update the repository pin. Keep [snapshot evidence](current-integration-context.md#december-27-release-map) separate from real playback. | [PR #50](https://github.com/KDotIV/Sengoku-Backend/pull/50) deployed both hosts. The [first 024 job](https://github.com/KDotIV/Sengoku-Backend/actions/runs/52169354174/job/161322258732) passed capture, sanitization, publication and download verification. |
+
+**Hosted Admin verification passed.** Both viewers use
+`missedStart=1&corrections=2`. The [deployed viewer check](tv-fgc-delayed-brackets.md#viewer-release-receipt-december-20-utc)
+preceded [Admin activation](tv-fgc-delayed-brackets.md#admin-activation-december-20-utc).
+The owner saw the synchronized Worker and all eight channels. Keep Mark
+delayed, stale-plan rejection, multi-channel confirmation and receipt
+recovery in the [isolated browser suite](tv-fgc-delayed-brackets.md#connected-admin-browser-check).
+The [two open viewers](tv-fgc-delayed-brackets.md#connected-two-viewer-check)
+applied a local schedule change with simulated media. Never use a real
+schedule change as a test.
+
+## Audience monitoring
+
+The [monitoring tracker](audience-monitoring-plan.md#work-tracker) separates
+service activity, browser estimates, actual playback and database demand.
+The current MVP covers services only.
+
+| Work | Status and remaining decisions |
+| --- | --- |
+| AUD-01 and AUD-04 | Backend verified the [private health workbook](audience-monitoring-azure.md#operator-view) and one Owner test email. [Junes](audience-monitoring-junes-handoff.md) supplies aggregate active, peak, daily and weekly network counts. [Provider](audience-monitoring-backend-handoff.md#admin-network-read) separately verified a restricted Admin read with five-minute inactivity expiry. The dashboard contains no address list. |
+| P0 · AUD-02 and AUD-03 | Review access, retention, cost and rollback for scope changes. Validate pool demand and capacity. Agree on ongoing alert rules, owner and backup delivery. |
+| Deferred · AUD-05–09 | Browser SDK, deduplicated heartbeat, playback by channel, audience history and optional analytics require a separate decision. No Frontend IP list or visitor collection is part of this MVP. |
+
+## Pilot evidence
 
 The [December 12 baseline](watch-guide-integration-handoff.md#december-12-pilot-baseline)
-passed 24 synthetic Chrome checks and 19 connected Firefox checks.
-BattleLedger showed eight channels at 1440px and 390px. All three dated tournament
-records matched. Real media was blocked during that deployed check.
+passed 24 synthetic Chrome and 19 connected Firefox checks. The deployed
+check showed eight channels at 1440px and 390px with real media blocked.
+The [December 13 pilot](watch-guide-sunday-pilot.md#record-results) matched
+all 16 staged recordings and eight countdowns. TNS opening playback was
+verified in one desktop browser. Keep missing results for the
+[separate Strive pilot](watch-guide-twitch-pilot.md) unobserved.
 
-| When (EST) | Owner | Evidence needed |
-| --- | --- | --- |
-| Sunday before 3 PM | Owner, Backend and Junes | Confirm monitoring and stop coverage, [database headroom](junes-request-limits-handoff.md#sunday-database-readiness), no recurring guide failures and healthy hosts. |
-| Sunday 3 PM | Junes and Frontend | [All 16 staged recordings](watch-guide-timeline-handoff.md#qa-browser-evidence--december-13-2026) matched the weekly grid and all eight countdowns passed. |
-| Sunday 4 PM, 6 PM and 7 PM | Frontend and Junes | Check all eight channels at launch. Watch 4o4 Fatal Fury bracket `1773359` at 6 PM, then TNS Avatar #8. [Match the live session](watch-guide-sunday-pilot.md#on-air-checks), confirm moving video, audio, fullscreen, pop-out and mobile fallback. Record replay interruption and timed return separately. |
-| Midnight into Monday and across the run | Frontend and Junes | [Record each game's entry, transition and midnight revision](watch-guide-sunday-pilot.md#record-results). Verify a newly discovered recording reaches air. Confirm final standby after the December 20 cutoff and any final recording. |
-| Monday 7:30–11:59 PM | Owner, Junes and Frontend | Follow the separate [Strive #235 checklist](watch-guide-twitch-pilot.md) for the approved Twitch feed, owner, player and expiry. Apply the exclusive rule throughout the approved interval. |
-
-Keep missing live coverage **unobserved**. The [continuous run](../../Sengoku-Junes/docs/continuous-programming.md)
-does not schedule a podcast. Junes confirmed [per-video YouTube eligibility](watch-guide-integration-handoff.md#december-12-pilot-baseline).
-An unscheduled arrival can take one 30-second poll plus request time to appear.
-Faster detection would require a [Junes notification contract](watch-guide-integration-handoff.md#junes-handoff-for-immediate-live-interruptions).
+[Continuous QA](../../Sengoku-Junes/docs/continuous-programming.md#ongoing-qa)
+supersedes the December 20 cutoff. Check transitions against the current
+airing and Eastern date. A newly eligible live selection can take one
+30-second poll plus request time to appear. Faster detection would require a
+[Junes notification contract](watch-guide-integration-handoff.md#junes-handoff-for-immediate-live-interruptions).
 
 ## Seven-day TV_FGC acceptance
 
@@ -107,8 +126,12 @@ authenticated accounts are outside the current plan.
 ## Request limits and monitoring
 
 Junes' [600-viewer rehearsal](../../Sengoku-Junes/docs/watch-guide-request-limits.md#december-13-traffic-response)
-passed 16,560 reads with distinct synthetic peers on loopback. Real Azure
-capacity, venue Wi-Fi, client attribution and provider playback remain open.
+passed 42,960 loopback reads, including the initial 16,560 and five
+refresh waves. Two external paths on one Azure instance were distinguished.
+Hosted capacity, shared Wi-Fi, broader ingress checks and reliable cold
+starts remain open. Three full-lineup starts behind one IP can demand
+[75 reads in the first minute](junes-request-limits-handoff.md#opening-baseline)
+against a shared allowance of 60.
 See the [opening incidents](junes-request-limits-handoff.md#december-13-p0-mitigation-for-600-expected-viewers)
 for the observed 429s and database acquisition 503s.
 
@@ -119,11 +142,14 @@ Four staggered viewers exceeded 60 catalogue/guide reads per minute on
 12 of 72. Four synchronized viewers crossed at least one threshold on
 32 of 72. A single viewer, including pop-out and return, stayed within limits.
 Junes [verified `3b63bea` in Enforce mode on QA](junes-request-limits-handoff.md#qa-rollout).
-The extended sample of 153 admitted reads included two guide 500s after
-startup, with no 429s or counter failures. A later 53-read sample succeeded.
-Database reliability remains open. Keep deliberate rejection tests, venue
-load simulations and rollback rehearsals separate from Sunday's viewing.
-The P0 items below remain release requirements.
+The earlier sample of 153 admitted reads included two guide 500s after
+startup. The later [three-hour baseline](../../Sengoku-Backend/docs/aud-03-capacity.md)
+covered 2,956 TV reads with 11 guide 503s and zero 429s. That interval
+started after the nine opening 429s. The 1,749 successful steady-state
+reads did not include a long idle interval. Verify cold opens, idle
+reopens and pool waits separately. Junes also passed a local two-process
+Redis check. Hosted counter sharing still needs evidence before scale-out.
+Keep deliberate rejection and load tests separate from public viewing.
 
 The [QA rollout decision](junes-request-limits-handoff.md) retains 100/minute,
 20/second and 60 combined catalogue, guide and schedule reads per minute per IP. Track results in

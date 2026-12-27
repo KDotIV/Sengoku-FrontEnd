@@ -1,35 +1,43 @@
 # Sengoku-Backend handoff for Provider request limits
 
-**December 12, 2026 · Proposed for Provider and Azure operations.** Validate
-the thresholds below against legitimate traffic before enforcement. Backend
-owns the implementation and rollout. This review changed no service or Azure
-settings and sent no load to deployed APIs. The
-[Junes handoff](junes-request-limits-handoff.md) covers TV_FGC separately.
+**December 27, 2026 review · Provider-wide limits remain proposed.** The Backend
+source reviewed at `e18dcaf` and merged in [PR #50](https://github.com/KDotIV/Sengoku-Backend/pull/50)
+still has the two named policies below.
+Backend owns rollout and must validate the proposed thresholds against
+Provider traffic. [Junes public TV limits](junes-request-limits-handoff.md)
+apply to a separate API.
 
-**Shared venue follow-up.** [Junes simulations](junes-request-limits-handoff.md#isolated-results)
-found burst crossings with three simultaneous viewers. The Provider proposal
-still needs its own traffic measurements. Include staggered and synchronized
-arrivals behind one IP, plus independent clients. Keep Junes TV reads and
-outbound Start.gg calls out of the Provider inbound counts.
+## Evidence since the December 12 proposal
 
-**Sunday, December 13.** Before [3 PM EST](watch-guide-sunday-pilot.md#preflight),
-coordinate the [PostgreSQL capacity review](junes-request-limits-handoff.md#sunday-database-readiness)
-with Junes. Confirm Provider and Dispatcher pool demand, replica counts,
-concurrent work and restart margin. Distinguish service connections from
-manual database clients. Unlabelled sessions cannot be attributed reliably.
-Leave the separate Provider traffic and rollback exercises outside the pilot.
+- The [AUD-03 baseline](../../Sengoku-Backend/docs/aud-03-capacity.md#separate-service-boundaries)
+  covers December 13 at 21:25 to December 14 at 00:25 UTC, end exclusive.
+  Provider recorded zero 429s in 71 final HTTP operations, including 16
+  signed-out Session responses (401). During deployment jobs, Provider
+  recorded seven 503s and Dispatcher one. Dispatcher separately recorded 400
+  outbound Start.gg 429s in 4,837 attempts, including retries. Keep each
+  series separate when investigating a visitor report.
+- The [December 14 pool review](../../Sengoku-Backend/docs/aud-03-capacity.md#connection-budget)
+  found maximums of 100 each for the Provider and Dispatcher main pools,
+  plus separate data sources, against 35 ordinary PostgreSQL slots.
+  The proposed combined Backend budget is 12 connections. Measure
+  actual occupancy, nested readiness calls, concurrent jobs and overlap
+  during restarts before choosing caps. See the
+  [audience monitoring handoff](audience-monitoring-backend-handoff.md).
+- The [December 20 QA verification](../../Sengoku-Backend/docs/tv-fgc-operator-controls.md#december-20-qa-verification)
+  covers a separate Admin-only read of recent Junes TV addresses. It
+  requires the exact BattleLedger origin and a current Admin session.
+  The private workbook contains aggregate counts only. This service-only
+  feature supplies no Provider traffic threshold or browser count.
+- **Open venue check.** [Junes simulations](junes-request-limits-handoff.md#isolated-results)
+  found burst crossings with three simultaneous viewers. Measure Provider
+  independently for staggered and synchronized arrivals behind one IP
+  and for clients on separate networks.
 
 ## Current behavior
 
-**December 12 handback.** Backend confirmed the scope below at `717060e`.
-Inbound global and burst limits, venue testing, Azure client attribution,
-shared counters, database headroom, alerts, browser recovery, rollback and
-approval remain open for Provider. [Junes QA enforcement](junes-request-limits-handoff.md#qa-rollout)
-applies only to public TV reads. [Frontend QA](watch-guide-integration-handoff.md#qa-preview-and-api-access)
-confirmed that public leagues were readable from BattleLedger. The temporary
-preview origin received no usable CORS grant.
-
-Reviewed frontend `0f20cf2` and Backend `717060e`. The
+The December 12 review of Frontend `0f20cf2` and Backend `717060e`
+[confirmed public league reads](watch-guide-integration-handoff.md#qa-preview-and-api-access)
+from BattleLedger. The temporary preview origin received no usable CORS grant. The
 [deployed browser controls](watch-guide-integration-handoff.md#frontend-request-controls)
 cover repeated searches. Provider rejection and recovery remain unverified
 on the deployed service. The [Start.gg request throttler](../../Sengoku-Backend/SengokuProvider.Library/Services/Common/RequestThrottler.cs)
@@ -48,9 +56,9 @@ reject excess requests immediately with HTTP 429 in fixed 60,000 ms windows.
 Neither policy covers public [Tournament Finder searches](../../Sengoku-Backend/SengokuProvider.API/Controllers/EventController.cs),
 [league standings](../../Sengoku-Backend/SengokuProvider.API/Controllers/LeagueController.cs)
 or [shared snapshot reads](../../Sengoku-Backend/SengokuProvider.API/Controllers/PlayerController.cs).
-No application-wide request limit was found. A read-only review of the active
-Azure subscription found no visible Front Door, WAF or API Management resource.
-This does not establish the deployed API revision or coverage outside that subscription.
+The December 12 read-only Azure review found no visible Front Door, WAF
+or API Management resource in the inspected subscription. Recheck the
+current ingress and counter topology before an enforcement decision.
 
 ## Proposed limits
 

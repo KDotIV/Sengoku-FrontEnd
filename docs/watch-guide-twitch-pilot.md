@@ -1,13 +1,15 @@
 # TV_FGC Twitch pilot — TNS Guilty Gear Strive #235
 
-**December 12, 2026 — continuous QA armed.** The [Junes schedule](../../Sengoku-Junes/docs/continuous-programming.md)
-retains the exact #235 window. The owner confirmed monitoring coverage and
-owns emergency stops. Twitch live acceptance remains open.
+**Historical checklist for December 14, 2026.** The dated #235 window
+has closed. The preflight below established registration only. No paired
+browser and provider result for this particular airing is recorded here.
+Do not repeat these dated steps. For ongoing QA, use the
+[Junes rollover plan](../../Sengoku-Junes/docs/continuous-programming.md#ongoing-qa)
+and the [next eligible observation](watch-guide-missed-start.md#next-live-observation).
 
-Use the [Sunday checklist](watch-guide-sunday-pilot.md) for December 13.
-This checklist covers Monday's separate Twitch session. The
-[latest catalogue read](watch-guide-integration-handoff.md#december-12-pilot-baseline)
-confirmed the Strive edition and monitoring end. Recheck before the window.
+The [Sunday results](watch-guide-sunday-pilot.md#record-results) cover
+December 13. The [December 12 catalogue read](watch-guide-integration-handoff.md#december-12-pilot-baseline)
+confirmed the separate Strive edition and monitoring end.
 
 **Observe normal viewing only.** Keep [rate limit testing](watch-guide-integration-handoff.md#rate-limit-browser-checks)
 separate from this pilot. Do not induce rejections or change enforcement.

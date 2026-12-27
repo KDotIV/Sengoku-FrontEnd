@@ -1,9 +1,11 @@
 # TV_FGC handoff for an exceptional early end
 
-**December 13, 2026 · Fresh-session boundaries verified.** The owner chose
-two scoped schedule corrections and fresh sessions for tonight. No client or
-API release. The [exclusive live rule](watch-guide-integration-handoff.md#exclusive-live-windows)
-still applies to every game, including breaks and loss of signal.
+**December 20 update.** Both deployed viewers now reconcile
+[versioned corrections](tv-fgc-delayed-brackets.md#schedule-corrections-in-open-viewers).
+The December 13 decision below allowed two exceptional changes with fresh
+sessions. The current Admin workflow protects active broadcasts. A direct
+trim requires a future unclaimed window. A confirmed active original may
+only extend its end through a reviewed plan.
 
 ## Street Fighter 6 evidence
 
@@ -44,22 +46,17 @@ end. The main page can learn a lock from today's schedule or the guide.
 The pop-out checks its own guide. A weekly revision alone cannot release
 either window. Already loaded code needs a client update to handle corrections.
 
-## Proposed work pending a Junes contract
+## Current verification
 
-- [ ] **Junes** if repeatable corrections are approved, audit each decision.
-  Define how a fresh `/guide` can identify the game, airing, program, original
-  bounds, shorter end and correction revision through the original expiry,
-  including on a later replay or empty selection. Republish the matching
-  weekly interval. [Today's contract](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md#exclusive-playback-contract-from-migration-014)
-  has no explicit release signal.
-- [ ] **Frontend** validate only that exact correction against Junes time.
-  Re-arm the boundary, preserve all other locks and remember the correction
-  through the original expiry so stale guides or weeks cannot restore it.
-  Stop the old player at the corrected end, or on receipt if already past.
-  Only a fresh guide at or after the end can select media. Honor the
-  server offset and `sourceStartsAt` for clipped replays. Never clear all
-  session locks or infer an exception from missing evidence.
-- [ ] **Joint acceptance** test inline and pop-out sessions opened before
+- [x] **Junes** implemented [ordered corrections](../../Sengoku-Junes/docs/operator-controls.md#frontend-playback).
+  Each link matches the original game, airing, program and precise bounds.
+  Keep the chain until the latest end reached by that airing.
+- [x] **Frontend** reconciles each complete operator version from a fresh
+  `/guide?missedStart=1&corrections=2` and rejects stale or contradictory
+  releases. A weekly entry cannot select a player. Preserve the original
+  source clock for a clipped replay. See the [two open viewers](tv-fgc-delayed-brackets.md#connected-two-viewer-check)
+  and [published viewer checks](tv-fgc-delayed-brackets.md#viewer-release-receipt-december-20-utc).
+- [ ] **Joint regression** keep local coverage for sessions opened before
   and after the correction, reload, hidden resume, stale same-version reads,
   wrong airing, failed reads and unaffected neighboring channels. Verify
   the timeline, details and single player agree. Record the UTC cutover,

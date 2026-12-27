@@ -1,10 +1,10 @@
 # TV_FGC five-hour timeline — Frontend to Junes
 
-December 13, 2026 · Junes acknowledged the [rolling week MVP task](../../Sengoku-Junes/docs/watch-guide-week.md).
-The [weekly read](../../Sengoku-Junes/docs/watch-guide-week.md#anonymous-read)
-was checked on Junes QA with API `dbbd500` and Worker `bcdea58` for the public demo.
-The public build enables weekly listings for the demo. Development
-keeps the catalogue and guide proxy unchanged.
+**December 27, 2026 review.** The [weekly read](../../Sengoku-Junes/docs/watch-guide-week.md#anonymous-read)
+supplies seven Eastern dates on the public build. [Continuous QA](../../Sengoku-Junes/docs/continuous-programming.md#ongoing-qa)
+replaced the pilot cutoff. The demo measurements below used API
+`dbbd500` and Worker `bcdea58` on December 13. See the
+[release map](current-integration-context.md#december-27-release-map) for later deployments.
 
 ## What the public guide supports
 
@@ -18,7 +18,8 @@ The [QA rotation](../../Sengoku-Junes/docs/continuous-programming.md#how-recordi
 commits up to two whole recordings at a time. Short recordings can leave part
 of the window unpublished. The frontend cannot predict the next recording.
 Tournament dates and monitoring windows do not establish broadcast times.
-Live evidence expiry determines when to recheck a stream. Its end is unknown.
+Live evidence expiry determines when to recheck a stream. The end of a
+reservation can be known before the actual live feed ends.
 
 ## Seven-day acceptance
 
@@ -38,42 +39,49 @@ Live evidence expiry determines when to recheck a stream. Its end is unknown.
 
 ## Exclusive programming
 
-The December 13 owner decision applies to every game. The scheduled live
-program occupies the full interval on the grid, in details and in the
-player header. Clip recordings at the edges and remove overlaps from older
-snapshots. Never list an alternate program inside the protected interval.
+The scheduled live program owns its interval on every channel. Clip
+recordings at the edges. The weekly grid and Schedule retain the original
+listing throughout a [missed start](watch-guide-missed-start.md#what-both-viewers-read).
+The [current channel and player](../src/app/components/watch-guide/channel-listing.ts)
+show the actual media selected by the fresh guide. A row can say
+**Reserved · Backup live** or **Reserved · Backup replay** while the player
+shows the backup title. A reservation alone never starts media.
 
-The optional `guide.liveWindow` carries `kind: plannedLive`, `airingId`,
-`programId`, `title`, `startsAt` and `endsAt` from the weekly contract.
-Use UTC bounds and the two public UUIDs to identify the owner. Keep the
-same title and bounds across midnight. A draft can change. Preserve today's
-locked owner until the exclusive end, including during missing or conflicting
-updates. Session storage may retain the owner and verified provider/key to
-prevent substitution. It can never supply playable media.
+Match `guide.liveWindow` to the weekly program by `airingId`, `programId`
+and exact UTC bounds. A draft can change. A locked owner retains the same
+title and interval across midnight unless the [guide correction chain](tv-fgc-delayed-brackets.md#schedule-corrections-in-open-viewers)
+explicitly changes the bounds. Apply each whole operator version per game
+before checking overlaps. A stale week, missing field or stored owner
+cannot release a lock or provide playable media.
 
-Show **Expected live** in advance, **Live now** only with the matching
-verified guide, and **Reserved** on standby otherwise. At the end use a
-fresh guide and honor the original `sourceStartsAt` of a clipped recording.
+Show **Expected live** in advance, **Live now** on confirmation of the
+original and **Reserved** on standby. At the end read the guide again
+and honor the original `sourceStartsAt` of a clipped recording.
 See [playback acceptance](watch-guide-integration-handoff.md#exclusive-live-windows).
 
 ## Requested order
 
-Junes ranks eligible YouTube and Twitch broadcasts for each game. The viewer
-must never infer priority from a name or a tournament date.
+Junes owns [weekly planning priorities](../../Sengoku-Junes/docs/watch-guide-week.md#weekly-planning-priorities).
+The viewer never ranks programs. The [024 admission rule](../../Sengoku-Junes/docs/tournament-inventory.md#bracket-admission)
+applies to new live polling and reservations. Evaluate eight entrants
+per bracket or a qualifying prior edition of the series for that game.
+Tournament-wide counts serve a separate purpose in major classification.
 
-1. In-person streams for recognized majors such as Combo Breaker, Frosty
-   Faustings and EVO, or events with more than 500 unique entrants across
-   the entire tournament.
-2. In-person US streams.
-3. Online streams, US and international at equal priority.
-4. In-person US tournament recordings from the past seven days.
-5. Online US tournament recordings from the past seven days.
+1. Rank eligible live events by in-person major, in-person US, online
+   across regions, then other qualifying registered coverage. A recognized
+   major or more than 500 unique tournament entrants qualifies for the
+   first tier when held in person. Existing live locks stay protected.
+2. Prefer unseen admitted recordings, then least recently aired repeats.
+   Break ties by recent US in-person, recent US online, then other eligible
+   recordings. Recent priority ends 168 hours after tournament completion.
+   A start exactly 168 hours after the first actual Junes airing is allowed.
+   Later starts are barred. Honor one-pass restrictions.
+3. Keep unfilled time visible. A live-only registration cannot supply an
+   archive. A VIP listing on its own cannot authorize a takeover.
 
-The owner clarified these rules with Junes on December 13. A recording loses
-recent US priority after 168 hours from tournament completion. Other admitted,
-technically eligible recordings can fill gaps outside protected windows. Junes bars starts
-more than 168 hours after the first actual airing. See
-[classification and eligibility](../../Sengoku-Junes/docs/watch-guide-week.md#weekly-planning-priorities).
+Junes lists [VIP live priority](../../Sengoku-Junes/docs/tournament-inventory.md#vip-live-priority)
+as pending. The December 27 proposal for lower-priority live sources
+is a local draft for 025. Neither gives the viewer a new selection rule.
 
 ## Frontend release boundary
 
@@ -153,8 +161,11 @@ anonymous Junes reads, all successful.
 recordings against 391 forecast airings. Each channel counted down to
 21:00 UTC without media. Five later Sunday forecast gaps affected Strive,
 Granblue and Tekken. These were projections beyond both commitments.
-Neither public check included a planned live program. Verify the live-first
-display after Junes publishes one, separately from actual provider playback.
+Neither check included a planned live program. The later
+[December 20 viewer check](tv-fgc-delayed-brackets.md#viewer-release-receipt-december-20-utc)
+showed the reserved Tekken program in both windows. The
+[SF6 observation](watch-guide-missed-start.md#december-19--street-fighter-6)
+verified moving backup footage in both windows after joining.
 
 ## Local and remaining acceptance
 
@@ -174,8 +185,9 @@ display after Junes publishes one, separately from actual provider playback.
 - Verify short consecutive recordings, a program spanning a window edge,
   an unpublished gap and a withdrawal at an unchanged version. A failed
   guide read must remain distinguishable from an empty schedule.
-- Verify revised drafts, owner continuity across Eastern midnight, and
-  late starts or early finishes without a replacement program.
+- Verify revised drafts, owner continuity across Eastern midnight and
+  protected standby after proof expires. Check a late start with an
+  explicit backup separately from an owner returning after a break.
 - Only the [current guide selection](../../Sengoku-Junes/docs/watch-guide-replay-handoff.md#selection-and-playback-identity)
   can switch playback to live. After the protected interval ends, follow the fresh guide
   and its replay offset, including zero, or show standby as directed.

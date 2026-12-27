@@ -6,8 +6,9 @@ The [Junes operator controls](../../Sengoku-Junes/docs/operator-controls.md)
 and Provider routes passed [local verification](#local-operator-verification-december-19)
 before the [frontend admin screen](#local-admin-screen) was started.
 The [connected admin browser check](#connected-admin-browser-check) also passed.
-The owner approved a [staged hosted release](#hosted-release-order).
-No live reservation was changed by this work.
+The [staged hosted release](#hosted-release-order) completed with a
+[signed-in status check](#admin-activation-december-20-utc). No live
+reservation was changed by this verification.
 
 ## Why SF6 stayed on standby
 
@@ -78,15 +79,15 @@ Never shift anything automatically. Support multiple channels and dates.
    program and date, old and new intervals, affected recordings, gaps
    and collisions. Display Eastern dates and unambiguous local times.
    Protect broadcasts already in progress. Block unresolved overlaps.
-2. Require a separate confirmation of the listed changes. The local
+2. Require a separate confirmation of the listed changes. The operator
    contract binds an expiring preview to the actor, reviewed changes,
    exact UTC bounds, identities and revisions of all affected windows.
    Recheck every claim, clock and version at commit. Apply together or
    return a conflict and request a new preview. Never partially shift.
 3. Publish matching guide boundaries and weekly listings. Widening or
    moving slots requires both viewers to support the Junes `corrections=2` contract.
-   The [early-end design](tv-fgc-early-end-handoff.md) cannot authorize it.
-   Keep this release separate from fallback with unchanged times.
+   The [December 13 exception](tv-fgc-early-end-handoff.md) applied only
+   to those airings. Fallback at unchanged times needs no schedule edit.
 
 Provider owns current `sengoku_admin` authorization, CSRF and the human
 audit trail. Use [UserService](../src/app/services/user.service.ts) for
@@ -427,6 +428,33 @@ that ignores corrections while any affected reservation is still in force.
   clipped replay at +760 seconds. The corrections and media were simulated.
   No hosted schedule was changed. The remaining release dependency at
   this check was [Backend #45](https://github.com/KDotIV/Sengoku-Backend/pull/45).
+
+### Admin activation, December 20 UTC
+
+1. [Backend #45](https://github.com/KDotIV/Sengoku-Backend/pull/45)
+   deployed `32c7ce4` with the operator routes restricted to
+   `https://battleledger.io`. The disabled deployment and sanitized 023
+   snapshot passed before the Admin UI release.
+2. [Azure run 50586592678](https://github.com/KDotIV/Sengoku-FrontEnd/actions/runs/50586592678)
+   deployed `ca546c4`, containing [Admin code `b0ca2a8`](https://github.com/KDotIV/Sengoku-FrontEnd/commit/b0ca2a831db179068617e02171415968b6dc7508)
+   and the viewer verification notes. All 19 served scripts and styles
+   matched the tested build. The published code passed 14 offline access
+   checks and the paired viewer simulation. These used synthetic sessions
+   and media.
+3. Junes enabled the Worker, then the API, in quiet windows. Backend
+   enabled Provider last at 05:53:49. The anonymous status request returned
+   401 with `no-store`. The approved site passed the origin check. At
+   05:58:11 Junes reported eight fresh schedules, a synchronized Worker
+   at version zero and no decisions. All 16 protected windows were preserved.
+4. The owner saw all eight channels and synchronized status on
+   [TV_FGC Admin](https://battleledger.io/admin/tv-fgc). Through 05:59:27
+   Backend observed four signed-in status reads from one account, all
+   HTTP 200, with zero signed-in failures, status 5xx or decision events.
+
+Keep hosted verification read-only. Use the [isolated workflow](#connected-admin-browser-check)
+to exercise approvals, conflicts and receipt recovery. Provider's
+[later network read](audience-monitoring-backend-handoff.md#admin-network-read)
+is independent of the five scheduling routes and has no Angular UI.
 
 ## Acceptance
 

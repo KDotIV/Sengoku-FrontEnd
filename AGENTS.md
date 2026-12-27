@@ -2,10 +2,15 @@
 
 ## Start here
 
-- For December 12 and the connected TV_FGC page, start with the
+- For the connected TV_FGC page, start with the
   [MVP priorities](docs/mvp-priorities.md) and [playback handoff](docs/watch-guide-integration-handoff.md).
+- For audience and capacity work, resume from the [monitoring tracker](docs/audience-monitoring-plan.md).
+  Keep browser estimates, confirmed playback, active network addresses and database
+  connections separate. Record aggregate evidence and distinguish proposed telemetry
+  from measurements available today. The monitoring MVP is service-only.
+  Keep individual addresses out of Frontend, Azure dashboards and handoffs.
 - Read [current integration context](docs/current-integration-context.md) for the
-  December 6, 2026 revision map, accepted handoffs, verified gaps and evidence limits.
+  December 27, 2026 release map, accepted handoffs, verified gaps and evidence limits.
   Recheck repository revisions before carrying its deployment observations forward.
 - Read the actual routes, services and current sibling handoffs before acting on
   older chat history. November's feed backlog and October's main BracketRunner flow

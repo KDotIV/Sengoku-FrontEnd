@@ -2,6 +2,8 @@
 
 Angular 22 frontend. Use Node 26 (matching CI and `.nvmrc`), or a compatible Node 22.22.3+/24.15.0+ release. Node 20 cannot run this Angular CLI. Run `npm ci` after selecting Node.
 
+See [MVP priorities](docs/mvp-priorities.md) and the [monitoring tracker](docs/audience-monitoring-plan.md) for the private Azure workbook, service handoffs and remaining capacity checks. The workbook counts network addresses. Browser and playback reporting are outside this MVP.
+
 ## Development server
 
 Run `npm run dev:https` and open `https://localhost:4200/`. The application reloads when source files change. The development configuration proxies `/api`, `/health`, `/_local`, and `/assets/game-headers` to the isolated local Provider on port 7028. See [local browser testing](docs/local-browser-testing.md) for backend startup, certificates, and repeatable browser tests.
@@ -46,7 +48,7 @@ To get more help on the Angular CLI use `ng help` or go check out the [Angular C
 
 ## Backend integration status
 
-[TV_FGC Admin](docs/tv-fgc-delayed-brackets.md#hosted-release-order) requires a current administrator session on `https://battleledger.io/admin/tv-fgc`. Provider checks access independently. Verify the main viewer and pop-out before enabling hosted operations. The [local operator runbook](../Sengoku-Backend/docs/tv-fgc-operator-controls.md) covers the isolated workflow.
+[TV_FGC Admin](docs/tv-fgc-delayed-brackets.md#admin-activation-december-20-utc) is enabled at `https://battleledger.io/admin/tv-fgc`. Provider verifies the exact origin and current administrator session. Use the [local operator runbook](../Sengoku-Backend/docs/tv-fgc-operator-controls.md) for isolated schedule changes. Keep hosted verification read-only.
 
 Admins can manage VIP sources at `/admin/vip-sources` using the existing Provider session/CSRF and versioned PUT contract. Configure the public Junes API origin for enabled game options; see [VIP setup and handoff](docs/vip-source-admin-integration.md).
 
