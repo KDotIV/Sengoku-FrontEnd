@@ -54,6 +54,23 @@ code, configuration, migrations, fixtures, branches or worktrees as a side effec
 - Preserve earlier authorized work. Revert only edits made for the current task,
   using targeted reverse patches or a reviewed backup when needed.
 
+## Local cleanup
+
+Preserve local settings, private tools, audit reports, verification fixtures,
+handoffs and rollback copies. Never sweep `tmp/`, `docs/`, `.local-e2e/` or all
+ignored files. Keep private inputs and helpers out of Git and site builds.
+
+Before deleting generated output, list the exact disposable paths and check
+that no build, viewer test or development server still uses them. Resolve
+each path inside this checkout. Reject wildcards, links, protected files and
+their parent directories. Use only the approved literal paths. Verify retained
+inputs against their SHA-256 fingerprints before and after cleanup. Stop if a
+required input is missing or changed.
+
+Leave sibling checkouts untouched. For separately authorized Junes cleanup,
+follow its `AGENTS.md` and run its private guard from the Junes root before
+and after cleanup. Keep the lineup and trust bundle read-only in Junes.
+
 ## Repository hygiene and history
 
 - Keep private/local operational scripts, database migrations/assets and credentials
