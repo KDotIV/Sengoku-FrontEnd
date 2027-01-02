@@ -726,15 +726,19 @@ test.describe('Schedule adjustments', () => {
   });
 });
 
-for (const { gameId, detached } of [{ gameId: 114292, detached: false }, { gameId: 49783, detached: true }]) {
+for (const { gameId, detached, title } of [
+  { gameId: 114292, detached: false, title: '架空大会 第３回・決勝' },
+  { gameId: 49783, detached: true, title: '가상 대회 한일 교류전 · 日韓交流戦' }
+]) {
   test(`holds game ${gameId} for its live owner during a same-version outage${detached ? ' in a pop-out' : ''}`, async ({ page }) => {
     const data = await setup(page);
     const reservation = { startsAt: '2026-12-12T18:00:00Z', endsAt: '2026-12-12T19:00:00Z' };
     const reserved: ChannelGuide = {
       ...empty(gameId), ...reservation, version: 3, publishedAt: '2026-12-12T17:55:00Z',
-      reservations: [reservation], liveWindow: liveWindow(reservation), kind: 'reserved', nextTransitionAt: reservation.endsAt
+      reservations: [reservation], liveWindow: { ...liveWindow(reservation), title },
+      kind: 'reserved', nextTransitionAt: reservation.endsAt
     };
-    const owner = { ...live(gameId).live[detached ? 1 : 0], title: 'Tournament coverage' };
+    const owner = { ...live(gameId).live[detached ? 1 : 0], title };
     const onAir: ChannelGuide = { ...reserved, kind: 'live', live: [owner], nextTransitionAt: owner.expiresAt };
     data.guides.set(gameId, onAir);
     // A playable recording on a different channel must never fill this reservation.
@@ -742,6 +746,8 @@ for (const { gameId, detached } of [{ gameId: 114292, detached: false }, { gameI
     await page.goto('/watch-guide');
     const selected = page.locator(`[data-game="${gameId}"]`);
     await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.stream-identity h2')).toHaveText(title);
+    await expect(page.locator('.track .slot strong').filter({ hasText: title })).toHaveCount(1);
     const viewer = detached ? await popOut(page, gameId) : page;
     const stream = viewer.locator('.stream-view');
     const frame = stream.locator('iframe');
@@ -1104,7 +1110,9 @@ test('recovers an unavailable roster and keeps the 390px player and lineup withi
   expect(data.errors).toEqual([]);
 });
 
-for (const [timezoneId, localDay] of [['America/Los_Angeles', 'Sun, Dec 13'], ['Asia/Tokyo', 'Mon, Dec 14']]) {
+for (const [timezoneId, localDay] of [
+  ['America/Los_Angeles', 'Sun, Dec 13'], ['Asia/Tokyo', 'Mon, Dec 14'], ['Asia/Seoul', 'Mon, Dec 14']
+]) {
   test.describe(timezoneId, () => {
     test.use({ timezoneId, locale: 'en-US' });
     test('keeps Eastern dates and local airtimes on opposite sides of midnight', async ({ page }) => {

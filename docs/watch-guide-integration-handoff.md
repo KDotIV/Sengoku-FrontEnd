@@ -1,5 +1,12 @@
 # TV_FGC integration — Junes, Backend and Frontend handoff
 
+## January 2, 2027 · External tournament review
+
+The [four-source integration](tv-fgc-external-discovery.md) passed a local
+Backend-to-Junes check with synthetic organizer records. The private review
+snapshot has no route into the lineup, player, VIP registry or Admin controls.
+Keep playback on the existing Junes guide.
+
 ## December 27 · Current QA handoff
 
 - **Programming.** [Continuous QA](../../Sengoku-Junes/docs/continuous-programming.md#ongoing-qa)

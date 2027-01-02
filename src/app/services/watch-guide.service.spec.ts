@@ -485,6 +485,27 @@ describe('Public channel guide responses', () => {
     }
   });
 
+  it('keeps tournament discovery references out of playback identities', () => {
+    for (const provider of ['tonamel', 'taiyoro', 'challonge', 'soop']) {
+      invalid({ ...ownedLive, live: [{ ...stream, provider }] });
+      const recording = { ...slot, video: { ...slot.video, provider } };
+      invalid({ ...replay, slots: [recording], replay: recording });
+    }
+    const lead = { ...slot, video: { ...slot.video, tournamentId: 'review:jp-a' } };
+    invalid({ ...replay, slots: [lead], replay: lead });
+  });
+
+  it('preserves native program titles without relaxing the shorter recording title limit', () => {
+    const title = '日韓交流戦'.repeat(40);
+    const window = { ...liveWindow, title };
+    expect(readChannelGuide({ ...reserved, liveWindow: window }, 18).liveWindow?.title).toBe(title);
+    const recording = { ...slot, video: { ...slot.video, title: '한일교류'.repeat(40) } };
+    const airing = { ...replay, slots: [recording], replay: recording };
+    expect(readChannelGuide(airing, 18).replay?.video.title).toBe(recording.video.title);
+    recording.video.title += '전';
+    invalid(airing);
+  });
+
   it('rejects malformed, expired, conflicting and cross-game schedules', () => {
     for (const change of [
       { kind: 'unknown' }, { kind: 'empty' }, { offsetSeconds: null }, { offsetSeconds: 0 },
